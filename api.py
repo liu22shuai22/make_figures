@@ -210,8 +210,6 @@ def bearer_token(authorization: str | None) -> str:
 def auth_email_code(body: EmailCodeRequest):
     try:
         issue_email_code(body.email)
-    except EmailTakenError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from None
     except CodeRateError as error:
         raise HTTPException(status_code=429, detail=str(error)) from None
     except InvalidEmailError as error:
@@ -220,7 +218,7 @@ def auth_email_code(body: EmailCodeRequest):
         raise HTTPException(status_code=503, detail=str(error)) from None
     except (MailDeliveryError, AuthError) as error:
         raise HTTPException(status_code=502, detail=str(error)) from None
-    return {"ok": True}
+    return {"ok": True, "message": "验证码请求已处理，请检查邮箱；已有账号请直接登录。"}
 
 
 @app.post("/api/auth/register", status_code=201)
@@ -432,7 +430,7 @@ def assistant_turn(body: AssistantTurnRequest, authorization: str | None = Heade
         try:
             username = session_username(token)
         except AuthError:
-            pass
+            raise HTTPException(401, "登录已失效，请重新登录") from None
 
     if body.spec is not None and len(render_request_body(body.spec, "png")) > RENDER_REQUEST_LIMIT:
         raise HTTPException(413, "规格太大")

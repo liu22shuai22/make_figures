@@ -35,13 +35,20 @@ function saveSession(session: AuthSession): void {
     window.sessionStorage.removeItem('erflow-channels:' + previous.username)
   }
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
+  window.dispatchEvent(new Event('erflow-auth-change'))
 }
 
 export function clearSession(session: AuthSession): void {
   if (loadSession()?.token === session.token) {
     window.sessionStorage.removeItem('erflow-channels:' + session.username)
     window.localStorage.removeItem(STORAGE_KEY)
+    window.dispatchEvent(new Event('erflow-auth-change'))
   }
+}
+
+export function invalidateSession(token?: string): void {
+  const session = loadSession()
+  if (session && session.token === token) clearSession(session)
 }
 
 // Logout/account switches in another tab must clear this tab's old credentials too.

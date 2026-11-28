@@ -36,6 +36,12 @@ def is_check_intent(message: str) -> bool:
 
 
 def is_edit_intent(message: str) -> bool:
+    # Product capacity questions are not instructions to edit a draft.
+    if re.search(r"(?:实体|联系|属性|用例|参与者).*(?:最多|上限|不超过).*(?:多少|几个|几条|多大)|"
+                 r"(?:最多|上限).*(?:多少|几个|几条).*(?:实体|联系|属性|用例|参与者)|"
+                 r"\b(?:how many|maximum number|limit of)\b.*\b(?:entities|relations|attributes|use cases|actors)\b",
+                 message, re.I):
+        return False
     return bool(_EDIT_RE.search(message.strip()))
 
 
@@ -86,7 +92,7 @@ _ACCESS = {
     "usage.explain_channel": ({"welcome", "workbench"}, False, None),
     "usage.explain": ({"welcome", "workbench"}, False, None),
     "scope.refuse": ({"welcome", "workbench"}, False, None),
-    "web.lookup": ({"welcome", "workbench"}, False, None),
+    "web.lookup": ({"welcome", "workbench"}, True, None),
     "draft.open_review": ({"workbench"}, False, {"er", "usecase"}),
     "draft.propose_cardinality": ({"workbench"}, True, {"er"}),
 }
@@ -102,7 +108,11 @@ def check_access(name: str, ctx: TurnContext) -> TurnResult | None:
     elif kinds and ctx.diagram_kind not in kinds:
         reason, zh, en = "diagram_kind", "这个操作需要 E-R 图草稿。", "This operation requires an E-R draft."
     elif login and not ctx.authenticated:
-        reason, zh, en = "auth", "请先登录，再让我修改基数。", "Sign in before requesting a cardinality change."
+        reason = "auth"
+        if name == "web.lookup":
+            zh, en = "请先登录，再查询外部百科。", "Sign in before looking up external sources."
+        else:
+            zh, en = "请先登录，再让我修改基数。", "Sign in before requesting a cardinality change."
     else:
         return None
     band = "open_review" if name == "draft.open_review" else "product_tool"

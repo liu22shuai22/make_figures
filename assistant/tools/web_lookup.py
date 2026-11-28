@@ -27,6 +27,11 @@ _TRAIL_RE = re.compile(r"[?？!！。.\s]+$|(?:吗|呢|啊|呀)+$")
 
 
 def lookup(ctx: TurnContext) -> TurnResult:
+    # Also guard direct invocations, not just registry dispatch.
+    from ..policy import check_access
+    blocked = check_access("web.lookup", ctx)
+    if blocked:
+        return blocked
     from ..memory import resolve_lookup_query
 
     locale: Locale = ctx.locale if ctx.locale in ("zh", "en") else "zh"

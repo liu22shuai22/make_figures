@@ -46,10 +46,19 @@ python start_backend.py
 
 后端默认监听 `http://127.0.0.1:8000`。
 
+Windows 上若直接敲 `python` 立刻退出、毫无输出，多半是 Microsoft Store 占位程序：先建并激活上面的 `.venv`，或改用启动器：
+
+```bash
+py -3 -m venv .venv
+.\.venv\Scripts\activate
+pip install -r requirements.txt
+py -3 start_backend.py
+```
+
 也可直接：
 
 ```bash
-uvicorn api:app --host 127.0.0.1 --port 8000
+python -m uvicorn api:app --host 127.0.0.1 --port 8000
 ```
 
 ### 2. Frontend
@@ -117,6 +126,9 @@ cp smtp.local.example.json smtp.local.json
 - 速率：每账号实际模型调用 30 次/分（重试、续写也计数），排版 60 次/分，助手对话另限 60 次/分；渠道探测独立限流，登录注册及验证码每 IP 共 10 次/分。并发繁忙统一返回 429 与 `Retry-After`。
 - 模型名额在实际 `llm_chat` 调用期间申请，纯本地 FAQ 和结构审查不占名额；同一生成任务两次模型调用之间会释放名额。渠道探测仍有独立并发保护。
 - 助手可选的模型路由忙时回退规则路由，模型续跑忙时直接保留已完成的回复和操作；用户明确请求的模型工具忙时仍返回 429。
+- 外部百科查询要求登录，欢迎页游客仍可使用本地问答。
+- 验证码发送对已有/新邮箱使用相同冷却和投递流程，不返回邮箱占用状态；已有账号不会被验证码注册覆盖。登录失败统一提示，缺失用户同样执行 PBKDF2 与恒定时间摘要比较。
+- 用例图生成、审查及出图检查同类依赖环；ERFlow 的支持范围不包含循环 `extend`（产品限制），普通多级扩展链仍可使用。
 - 并发容量在进程启动时统一读取，调整配置后重启。排版内部 `ERFLOW_LAYOUT_WORKERS` 默认 1（串行），范围 1–16，小服务器建议保持默认。
 - 认证接口始终按来源 IP 计数，不能通过更换登录 token 重置计数。应用只信任 ASGI 提供的客户端地址，反向代理转发地址需由服务器限定受信任代理。
 - SQLite 准入与会话查验在线程池执行，避免数据库等待堵塞异步请求；请求体最大 256 KiB，上传限时 15 秒。现有并发租约有效期 240 秒，长任务仍需在现有生成/排版超时预算内结束。
@@ -155,7 +167,7 @@ python -m unittest discover -s tests -p test_multiuser.py
 
 | Command | Description |
 | --- | --- |
-| `python start_backend.py` | 启动后端（可 `--no-reload`） |
+| `python start_backend.py` | 启动后端（可 `--no-reload`；Windows 若 `python` 无效用 `py -3`） |
 | `cd frontend && npm run dev` | 前端开发服务器 |
 | `cd frontend && npm run build` | 类型检查并构建前端 |
 | `python -X utf8 benchmark_usecase.py …` | 用例排版基准 |

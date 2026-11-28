@@ -1,4 +1,5 @@
 import { channelHeaders, saveBrowserChannels } from './channelSession'
+import { invalidateSession } from './auth'
 /** API 平台：New API 风格多模型渠道接入 */
 
 export interface ProviderPreset {
@@ -79,6 +80,7 @@ async function sendChannelRequest(path: string, token: string, init?: RequestIni
       },
     })
     const data = await readJson(response)
+    if (response.status === 401) invalidateSession(token)
     if (response.ok) saveBrowserChannels(token, data)
     return { response, data }
   } catch (error) {

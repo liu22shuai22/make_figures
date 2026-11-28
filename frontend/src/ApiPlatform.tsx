@@ -1441,7 +1441,7 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
                           clearProbeEcho()
                           setForm({ ...form, base_url: event.target.value })
                         }}
-                        placeholder="http://127.0.0.1:3000/v1"
+                        placeholder="https://api.example.com/v1"
                         disabled={busy}
                       />
                     </label>

@@ -199,6 +199,77 @@ class MultiuserTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertTrue(response.json()["messages"])
 
+    def test_invalid_assistant_token_is_not_treated_as_guest(self):
+        response = self.client.post("/api/assistant/turn", headers=header("expired-token"),
+                                    json={"message": "怎么开始"})
+        self.assertEqual(response.status_code, 401)
+        guest = self.client.post("/api/assistant/turn", json={"message": "怎么开始"})
+        self.assertEqual(guest.status_code, 200)
+
+    def test_guest_external_lookup_is_blocked_at_both_entry_points(self):
+        from assistant.registry import run_tool
+        from assistant.tools.web_lookup import lookup
+        from assistant.types import TurnContext
+        ctx = TurnContext(message="什么是数据库范式", authenticated=False)
+        for call in (lambda: run_tool("web.lookup", ctx), lambda: lookup(ctx)):
+            result = call()
+            self.assertEqual(result.trace["blocked"], "auth")
+            self.assertIn("登录", result.messages[0].text)
+
+    def test_extend_cycles_rejected_but_chains_allowed(self):
+        from usecase_generator import validate_usecase_workflow
+        from er_generator import SpecError
+        model = {"actors": [{"name": "用户"}], "use_cases": [{"name": x} for x in ("基础", "扩展甲", "扩展乙")],
+                 "links": [{"actor": 0, "use_case": 0}],
+                 "dependencies": [{"kind": "extend", "from": 1, "to": 0}, {"kind": "extend", "from": 2, "to": 1}]}
+        validate_usecase_workflow(model)
+        model["dependencies"].append({"kind": "extend", "from": 0, "to": 2})
+        with self.assertRaisesRegex(SpecError, "循环扩展"):
+            validate_usecase_workflow(model)
+        from usecase_generator import render_usecase_spec
+        with self.assertRaisesRegex(SpecError, "循环扩展"):
+            render_usecase_spec(model)
+
+    def test_login_hashes_missing_and_existing_users_and_compares_digests(self):
+        salt = "a" * 32
+        password = "correct-password"
+        with closing(sqlite3.connect(auth.DB_PATH)) as db, db:
+            db.execute("INSERT INTO users(username,password_hash,salt,created_at,email) VALUES(?,?,?,?,?)",
+                       ("realuser", auth._hash_password(password, salt), salt, "2026-01-01", "real@example.com"))
+        # Spies wrap the real hash and comparison; no authentication result is substituted.
+        with patch.object(auth, "_hash_password", wraps=auth._hash_password) as hashed, \
+             patch.object(auth.secrets, "compare_digest", wraps=auth.secrets.compare_digest) as compared:
+            auth.verify_login("realuser", password)
+            for username in ("realuser", "missinguser"):
+                with self.assertRaises(auth.BadCredentialsError):
+                    auth.verify_login(username, "wrong-password")
+            self.assertEqual(hashed.call_count, 3)
+            self.assertEqual(compared.call_count, 3)
+
+    def test_email_code_cooldown_does_not_reveal_existing_email(self):
+        created = auth._now().isoformat(timespec="seconds")
+        with closing(sqlite3.connect(auth.DB_PATH)) as db, db:
+            db.execute("INSERT INTO users(username,password_hash,salt,created_at,email) VALUES(?,?,?,?,?)",
+                       ("existing", "unused", "a" * 32, created, "existing@example.com"))
+            for email in ("existing@example.com", "new@example.com"):
+                db.execute("INSERT INTO email_codes(email,code_hash,created_at,expires_at,attempts) VALUES(?,?,?,?,0)",
+                           (email, "unused", created, created))
+        responses = [self.client.post("/api/auth/email-code", json={"email": email})
+                     for email in ("existing@example.com", "new@example.com")]
+        self.assertEqual(responses[0].status_code, 429)
+        self.assertEqual(responses[0].json(), responses[1].json())
+
+    def test_capacity_question_does_not_trigger_cardinality_edit(self):
+        from assistant.policy import is_edit_intent
+        for message in ("实体最多多少", "最多支持多少个实体", "联系上限是多少", "How many entities are supported?"):
+            with self.subTest(message=message):
+                self.assertFalse(is_edit_intent(message))
+                response = self.client.post("/api/assistant/turn", headers=header(self.a), json={"message": message})
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertNotIn("draft.propose_cardinality", response.json()["trace"]["tools"])
+        for message in ("每个学生最多选一门课", "限制每个学生只能选一门课", "帮我改基数"):
+            self.assertTrue(is_edit_intent(message), message)
+
     def test_busy_continue_preserves_completed_messages_and_actions(self):
         config = store("unused")
         config["providers"][0]["base_url"] = "https://1.1.1.1/v1"

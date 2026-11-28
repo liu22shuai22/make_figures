@@ -105,6 +105,19 @@ function Root() {
     }
   }, [auth])
 
+  useEffect(() => {
+    const sync = () => setAuth(loadSession())
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'erflow-auth' || event.key === null) sync()
+    }
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('erflow-auth-change', sync)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('erflow-auth-change', sync)
+    }
+  }, [])
+
   const handleLogout = () => {
     if (auth) void logoutSession(auth)
     setAuth(null)

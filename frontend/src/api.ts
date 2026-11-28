@@ -1,4 +1,5 @@
 import { channelHeaders } from './channelSession'
+import { invalidateSession } from './auth'
 import type {
   CanvasRatio,
   RenderStyle,
@@ -31,7 +32,7 @@ const RENDER_TIMEOUT_MS = 90_000
 const GENERATE_TIMEOUT_MS = 135_000
 
 const NETWORK_HINT =
-  '连不上后端服务。请确认已在 D:\\make_figures 下运行 python -m uvicorn api:app，并且 http://127.0.0.1:8000/docs 能打开。'
+  '暂时连不上服务，请检查网络或稍后重试。'
 
 interface RawResponse {
   status: number
@@ -218,6 +219,7 @@ async function postJson(
         body: JSON.stringify(payload),
         signal: controller.signal,
       })
+      if (response.status === 401) invalidateSession(options.token)
     } catch (error) {
       if ((error as Error)?.name === 'AbortError') throw new ApiError(options.timeoutMessage, 'timeout')
       throw new ApiError(NETWORK_HINT, 'network')
@@ -279,7 +281,7 @@ function messageForRenderFailure(status: number, detail: unknown, rawBody: strin
     case 401:
       return detailText || '请先登录，再生成或排版 E-R 图。'
     case 413:
-      return '规格太大（超过 64 KB），请减少实体、属性或联系后再试。'
+      return '规格请求太大（排版上限 128 KiB），请减少实体、属性或联系后再试。'
     case 422:
       if (detailText?.includes('零交叉')) return detailText
       return detailText

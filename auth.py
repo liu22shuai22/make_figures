@@ -144,8 +144,8 @@ def issue_email_code(email: str) -> None:
     email = normalize_email(email)
     now = _now()
     with closing(_connect()) as db:
-        if db.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone() is not None:
-            raise EmailTakenError
+        # Existing and new addresses follow the same cooldown and delivery path.
+        # Issuing a code does not authorize registration over an existing account.
         last = db.execute(
             "SELECT created_at FROM email_codes WHERE email = ? ORDER BY id DESC LIMIT 1",
             (email,),
@@ -205,7 +205,11 @@ def verify_login(username: str, password: str) -> None:
         row = db.execute(
             "SELECT password_hash, salt FROM users WHERE username = ?", (username,)
         ).fetchone()
-    if row is None or _hash_password(password, row["salt"]) != row["password_hash"]:
+    salt = row["salt"] if row is not None else "0" * 32
+    expected = row["password_hash"] if row is not None else "0" * 64
+    actual = _hash_password(password, salt)
+    matches = secrets.compare_digest(actual, expected)
+    if row is None or not matches:
         raise BadCredentialsError
 
 

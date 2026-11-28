@@ -299,14 +299,23 @@ def validate_usecase_workflow(model):
             names = "、".join(model["use_cases"][index]["name"] for index in sorted(component))
             issues.append(f"用例「{names}」没有连接到任何参与者的业务流程")
 
-    for kind in ("include", "generalize"):
+    issues.extend(usecase_dependency_cycle_issues(model))
+    if issues:
+        raise SpecError("。".join(issues))
+
+
+def usecase_dependency_cycle_issues(model):
+    issues = []
+    # ERFlow's supported workflow subset disallows recursive extension chains;
+    # this is a product constraint, not a claim about all UML Extend models.
+    for kind in ("include", "generalize", "extend"):
         dependencies = nx.DiGraph((dep["from"], dep["to"]) for dep in model["dependencies"] if dep["kind"] == kind)
         if not nx.is_directed_acyclic_graph(dependencies):
             cycle = nx.find_cycle(dependencies)
             names = " → ".join(model["use_cases"][index]["name"] for index in [cycle[0][0], *(target for _, target in cycle)])
-            issues.append(f"{kind} 依赖形成循环：{names}")
-    if issues:
-        raise SpecError("。".join(issues))
+            prefix = "ERFlow 不支持循环扩展：" if kind == "extend" else f"{kind} 依赖形成循环："
+            issues.append(prefix + names)
+    return issues
 
 
 def _parse_generated_usecase(reply):
@@ -1653,6 +1662,9 @@ def draw_usecase(model, scene, out, image_format="png", canvas_ratio=None):
 
 def render_usecase_spec(model, output_dir=None, *, image_format="png", font=None, dpi=300,
                         chapter="1", canvas_ratio=None, positions=None, label_positions=None):
+    issues = usecase_dependency_cycle_issues(model)
+    if issues:
+        raise SpecError("。".join(issues))
     er.DPI = dpi
     init_font(font)
     diagrams = []

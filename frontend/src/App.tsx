@@ -706,18 +706,25 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
         setNotice({ title: copy.current.cancelledKeepDraft, items: [] })
         return
       }
-      if (!rendered && (!emptyDraft || currentSpec.current !== spec)) return
-      if (!rendered) adoptSpec()
+      const needsRestore = !rendered && (!emptyDraft || currentSpec.current !== spec)
+      if (!rendered && !needsRestore) adoptSpec()
       if (rendered && descriptionVersion.current === submittedVersion) setDescribe('')
       setNotice({
         title: copy.current.genErDone(rendered, parsed.spec.entities.length, parsed.spec.relations.length),
-        items: [rendered ? copy.current.nextSystem : copy.current.specKept, ...parsed.notices],
+        items: [rendered ? copy.current.nextSystem : needsRestore ? copy.current.newSpecNotRendered : copy.current.specKept, ...parsed.notices],
         action: rendered
           ? {
               label: copy.current.viewResult,
               run: () => document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
             }
-          : undefined,
+          : needsRestore ? {
+              label: copy.current.loadGenerated,
+              run: () => {
+                if (submitting.current || generatingRef.current || !window.confirm(copy.current.confirmLoadGenerated)) return
+                adoptSpec()
+                setNotice({ title: copy.current.loadedErSpec, items: [...parsed.notices] })
+              },
+            } : undefined,
       })
     } catch (caught) {
       const detail = caught instanceof ApiError ? caught.message : ((caught as Error)?.message ?? copy.current.unknownError)
