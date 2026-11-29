@@ -58,10 +58,13 @@ class MultiuserTests(unittest.TestCase):
 
     def test_browser_channels_do_not_read_or_write_server_credentials(self):
         original = providers.CONFIG_PATH.read_bytes() if providers.CONFIG_PATH.exists() else None
-        a = self.client.get("/api/providers/export?secrets=true", headers=header(self.a, store("alpha")))
+        a = self.client.get("/api/providers/export?include_keys=true", headers=header(self.a, store("alpha")))
         b = self.client.get("/api/providers/export?secrets=true", headers=header(self.b, store("beta")))
         self.assertEqual(a.json()["providers"][0]["api_key"], "alpha")
         self.assertEqual(b.json()["providers"][0]["api_key"], "beta")
+        legacy = self.client.get("/api/providers/export?secrets=true&include_keys=false",
+                                 headers=header(self.a, store("gamma")))
+        self.assertEqual(legacy.json()["providers"][0]["api_key"], "gamma")
         self.assertEqual(self.client.get("/api/providers", headers=header(self.a)).json()["providers"], [])
         saved = self.client.post("/api/providers", headers=header(self.a, store("alpha")),
                                  json={"name": "second", "base_url": "https://api.deepseek.com/v1",
@@ -361,6 +364,33 @@ except request_limits.BusyError:
                         result = await pending
                     self.assertEqual(result.status_code, 422)
         asyncio.run(check())
+
+
+class FontAvailabilityTests(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(api.app)
+
+    def tearDown(self):
+        self.client.close()
+
+    def test_fonts_endpoint_lists_only_resolvable_ids(self):
+        response = self.client.get("/api/fonts")
+        self.assertEqual(response.status_code, 200)
+        fonts = response.json()["fonts"]
+        self.assertIsInstance(fonts, list)
+        self.assertTrue(fonts, "at least one CJK font must resolve on the test host")
+        ids = {item["id"] for item in fonts}
+        self.assertTrue(ids <= set(api.RENDER_FONT_CANDIDATES))
+        for item in fonts:
+            self.assertTrue(api.resolve_render_font(item["id"]).is_file())
+
+    def test_missing_optional_font_message_lists_available(self):
+        import er_generator as er
+
+        with patch.object(api, "resolve_render_font", return_value=None), \
+             patch.object(api, "list_render_fonts", return_value=[{"id": "simsun", "label": "宋体", "file": "simsun.ttc"}]):
+            with self.assertRaisesRegex(er.SpecError, r"未安装所选字体.*宋体"):
+                api.read_render_style({"renderStyle": {"font": "simkai", "fontSize": 10.5, "lineWidth": 0.5}})
 
 
 if __name__ == "__main__":

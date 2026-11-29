@@ -112,6 +112,7 @@ cp smtp.local.example.json smtp.local.json
 - 在 **API 平台** 导入渠道；密钥按登录账号存在当前标签页 `sessionStorage`，刷新仍可用，关闭标签页后需重新导入。
 - 退出、切换账号时清理旧账号的标签页密钥；其他已打开标签页收到登录状态变化后也会清理。渠道操作串行提交，超时 30 秒，防止旧响应覆盖新设置。
 - 请求通过 `X-Erflow-Providers` 把头里的渠道交给后端；后端用请求级 ContextVar 隔离，生成与助手共用当前渠道。
+- 渠道「导出」在浏览器本地打包：选「确定」写入明文 Key，选「取消」只导出模板。不依赖服务端回显密钥，也不依赖可能被 WAF 剥离的 `secrets` 查询参数。
 - 排版请求不发送模型密钥。API 响应（包括准入错误）带 `Cache-Control: no-store`、`nosniff`；422 参数校验不回显输入值。
 
 ### Outbound model calls
@@ -134,7 +135,9 @@ cp smtp.local.example.json smtp.local.json
 - 并发容量在进程启动时统一读取，调整配置后重启。排版内部 `ERFLOW_LAYOUT_WORKERS` 默认 1（串行），范围 1–16，小服务器建议保持默认。
 - 认证接口始终按来源 IP 计数，不能通过更换登录 token 重置计数。应用只信任 ASGI 提供的客户端地址，反向代理转发地址需由服务器限定受信任代理。
 - SQLite 准入与会话查验在线程池执行，避免数据库等待堵塞异步请求；请求体最大 256 KiB，上传限时 15 秒。现有并发租约有效期 240 秒，长任务仍需在现有生成/排版超时预算内结束。
-- 部署需可写运行数据目录、HTTPS 与受信任反向代理；代理需接纳最长约 32 KB 的渠道请求头。多机扩容时请将 SQLite 准入换成共享服务。
+- 部署需可写运行数据目录、**HTTPS** 与受信任反向代理；代理需接纳最长约 32 KB 的渠道请求头。多机扩容时请将 SQLite 准入换成共享服务。
+- 生产入口示例见 [`deploy/nginx-https.example.conf`](deploy/nginx-https.example.conf)（80→443 跳转、静态前端、`/api` 反代、放大请求头缓冲）。裸 HTTP IP 访问不符合生产要求，也会触发浏览器对下载与混合内容的额外拦截。
+- 图表字体由 `GET /api/fonts` 按本机实际文件动态列出；Linux 需安装中文字体（如 `fonts-noto-cjk`，楷体可另装 `fonts-arphic-ukai`）。界面不再展示服务端打不开的字体。
 
 回归检查：
 
@@ -159,6 +162,7 @@ python -m unittest discover -s tests -p test_multiuser.py
 ├── start_backend.py       # 后端启动（可自动重载）
 ├── assistant/             # 语义沙执行面
 ├── benchmarks/            # 用例排版基准
+├── deploy/                # HTTPS 反代等部署示例
 ├── docs/                  # 设计与验收说明
 ├── examples/              # 选课 E-R / 图书借阅用例样例
 ├── tests/                 # 多用户等回归

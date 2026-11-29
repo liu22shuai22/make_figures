@@ -16,7 +16,16 @@ import { reframeDiagrams } from './canvasRatio'
 import BrandMark from './components/BrandMark'
 import ProviderIcon from './components/ProviderIcon'
 import { useLocale } from './LocaleContext'
-import { ApiError, generateSpec, generateUseCaseSpec, renderSpec, renderUseCaseSpec, reviewUseCaseSpec } from './api'
+import {
+  ApiError,
+  fetchRenderFonts,
+  generateSpec,
+  generateUseCaseSpec,
+  renderSpec,
+  renderUseCaseSpec,
+  reviewUseCaseSpec,
+  type RenderFontOption,
+} from './api'
 import UseCaseReviewPanel, { type UseCaseReviewOutcome } from './components/UseCaseReviewPanel'
 import { fetchProviders, type ProviderPublic } from './providersApi'
 import { downloadDataUrl, downloadText, safeFileName } from './download'
@@ -144,6 +153,13 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   const [ucLabelPositionsById, setUcLabelPositionsById] = useState<DiagramPositions>()
   const [format, setFormat] = useState<ImageFormat>('png')
   const [renderStyle, setRenderStyle] = useState<RenderStyle>(DEFAULT_RENDER_STYLE)
+  const [fontOptions, setFontOptions] = useState<RenderFontOption[]>([
+    { id: 'simsun', label: '宋体' },
+    { id: 'simhei', label: '黑体' },
+    { id: 'msyh', label: '微软雅黑' },
+    { id: 'simkai', label: '楷体' },
+    { id: 'simfang', label: '仿宋' },
+  ])
   const [ratio, setRatio] = useState<CanvasRatio>('auto')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<RenderResult | null>(null)
@@ -192,6 +208,19 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   useEffect(() => {
     void refreshActiveChannel()
   }, [refreshActiveChannel])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetchRenderFonts(controller.signal).then((fonts) => {
+      setFontOptions(fonts)
+      setRenderStyle((current) =>
+        fonts.some((item) => item.id === current.font)
+          ? current
+          : { ...current, font: fonts[0]?.id || DEFAULT_RENDER_STYLE.font },
+      )
+    })
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     const onFocus = () => void refreshActiveChannel()
@@ -1830,6 +1859,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
             hasSavedLayout={!!activeSavedPositions}
             renderLabel={renderLabel}
             renderStyle={renderStyle}
+            fontOptions={fontOptions}
             onStyleChange={setRenderStyle}
             stylePending={stylePending}
             format={format}

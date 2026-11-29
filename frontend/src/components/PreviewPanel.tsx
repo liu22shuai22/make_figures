@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import CanvasRatioSelect from './CanvasRatioSelect'
+import type { RenderFontOption } from '../api'
 import type { CanvasRatio, DiagramKind, DiagramLayout, ImageFormat, RenderResult, RenderStyle } from '../types'
 import DragOverlay from './DragOverlay'
 import { useLocale } from '../LocaleContext'
 
 interface PreviewPanelProps {
   renderStyle: RenderStyle
+  fontOptions: RenderFontOption[]
   stylePending: boolean
   onStyleChange: (style: RenderStyle) => void
   result: RenderResult | null
@@ -42,6 +44,7 @@ interface PreviewPanelProps {
 
 export default function PreviewPanel({
   renderStyle,
+  fontOptions,
   stylePending,
   onStyleChange,
   result,
@@ -133,10 +136,9 @@ export default function PreviewPanel({
     <section className="panel preview" id="preview-panel">
       <div className="foot-settings" style={{ padding: '10px 14px' }}>
         <label className="canvas-ratio">{locale === 'zh' ? '字体' : 'Font'}
-          <select value={renderStyle.font} disabled={loading || generating}
+          <select value={renderStyle.font} disabled={loading || generating || fontOptions.length === 0}
             onChange={event => onStyleChange({ ...renderStyle, font: event.target.value as RenderStyle['font'] })}>
-            {([['simsun', '宋体'], ['simhei', '黑体'], ['msyh', '微软雅黑'], ['simkai', '楷体'], ['simfang', '仿宋']] as const)
-              .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {fontOptions.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>
         </label>
         <label className="canvas-ratio">{locale === 'zh' ? '字号' : 'Font size'}

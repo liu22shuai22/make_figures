@@ -543,7 +543,7 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
     }
   }
 
-  const onExport = async () => {
+  const onExport = () => {
     if (!token) return
     const withSecrets =
       providers.length > 0 &&
@@ -551,7 +551,13 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
     setBusy(true)
     setError(null)
     try {
-      const bundle = await exportProviders(token, withSecrets)
+      const bundle = exportProviders(token, withSecrets)
+      if (withSecrets) {
+        const missing = bundle.providers.filter((item) => !String(item.api_key || '').trim())
+        if (missing.length === bundle.providers.length && bundle.providers.length > 0) {
+          throw new Error(a.exportSecretsEmpty)
+        }
+      }
       const stamp = new Date().toISOString().slice(0, 10)
       const suffix = withSecrets ? 'secrets' : 'template'
       downloadText(

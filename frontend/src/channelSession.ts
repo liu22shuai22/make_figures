@@ -1,12 +1,18 @@
 /** Channels belong to an account in this browser tab and expire when the tab session ends. */
 import { loadSession } from './auth'
 
-interface BrowserProvider {
+export interface BrowserProvider {
   id: string
+  name?: string
+  kind?: 'openai' | 'anthropic'
+  base_url?: string
+  model?: string
+  preset?: string
+  api_key?: string
   [key: string]: unknown
 }
 
-interface BrowserStore {
+export interface BrowserStore {
   active_id: string | null
   providers: BrowserProvider[]
 }
@@ -27,6 +33,11 @@ function readStore(token: string): BrowserStore {
   } catch {
     throw new Error('本地渠道配置无效，请重新导入')
   }
+}
+
+/** Raw tab-local channel store, including plaintext API keys when present. */
+export function loadBrowserChannels(token: string): BrowserStore {
+  return readStore(token)
 }
 
 export function channelHeaders(token?: string, all = false): Record<string, string> {

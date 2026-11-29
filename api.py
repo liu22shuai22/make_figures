@@ -312,6 +312,12 @@ class ProviderImportRequest(BaseModel):
     mode: Literal["merge", "replace"] = "merge"
 
 
+@app.get("/api/fonts")
+def get_render_fonts():
+    """Fonts the render workers can actually open on this host."""
+    return {"fonts": list_render_fonts()}
+
+
 @app.get("/api/providers", dependencies=[Depends(require_render_account)])
 def get_providers():
     from llm_providers import public_store
@@ -320,10 +326,11 @@ def get_providers():
 
 
 @app.get("/api/providers/export", dependencies=[Depends(require_render_account)])
-def export_providers(secrets: bool = False):
+def export_providers(include_keys: bool = False, secrets: bool | None = None):
+    # Prefer include_keys: some reverse proxies / WAFs strip query names containing "secret".
     from llm_providers import export_bundle
 
-    return export_bundle(include_secrets=secrets)
+    return export_bundle(include_secrets=include_keys if secrets is None else (include_keys or secrets))
 
 
 @app.post("/api/providers/import", dependencies=[Depends(require_render_account)])
@@ -739,30 +746,109 @@ def read_positions(spec, model):
     return ordered
 
 
+# Logical chart fonts → candidate files (Windows first, then common Linux CJK packages).
+RENDER_FONT_CANDIDATES = {
+    "simsun": [
+        "simsun.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSerifCJKsc-Regular.otf",
+        "/usr/share/fonts/truetype/noto/NotoSerifCJKsc-Regular.otf",
+        "/usr/share/fonts/truetype/arphic/uming.ttc",
+    ],
+    "simhei": [
+        "simhei.ttf",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJKsc-Bold.otf",
+    ],
+    "msyh": [
+        "msyh.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJKsc-Regular.otf",
+        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+    ],
+    "simkai": [
+        "simkai.ttf",
+        "/usr/share/fonts/truetype/arphic/ukai.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSerifCJKsc-Regular.otf",
+    ],
+    "simfang": [
+        "simfang.ttf",
+        "/usr/share/fonts/truetype/arphic/uming.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSerifCJKsc-Regular.otf",
+    ],
+}
+RENDER_FONT_LABELS = {
+    "simsun": "宋体",
+    "simhei": "黑体",
+    "msyh": "微软雅黑",
+    "simkai": "楷体",
+    "simfang": "仿宋",
+}
+
+
+def _windows_fonts_dir() -> Path:
+    return Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+
+
+def resolve_render_font(name: str) -> Path | None:
+    """Return the first installed file for a logical font id, or None."""
+    import er_generator as er
+
+    candidates = list(RENDER_FONT_CANDIDATES.get(name) or [])
+    if name == "simsun":
+        candidates.extend(er.FONT_CANDIDATES)
+        env = os.environ.get("FONT_PATH")
+        if env:
+            candidates.insert(0, env)
+    windir = _windows_fonts_dir()
+    seen: set[str] = set()
+    for item in candidates:
+        path = Path(item)
+        if not path.is_absolute():
+            path = windir / item
+        key = str(path).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        if path.is_file():
+            return path
+    return None
+
+
+def list_render_fonts() -> list[dict]:
+    fonts = []
+    for font_id, label in RENDER_FONT_LABELS.items():
+        path = resolve_render_font(font_id)
+        if path is None:
+            continue
+        fonts.append({"id": font_id, "label": label, "file": path.name})
+    return fonts
+
+
 def read_render_style(spec):
-    import os
     import er_generator as er
     import usecase_generator as uc
 
     style = spec.get("renderStyle", {})
     if not isinstance(style, dict):
         raise er.SpecError("绘图样式必须是对象")
-    fonts = {"simsun": "simsun.ttc", "simhei": "simhei.ttf", "msyh": "msyh.ttc",
-             "simkai": "simkai.ttf", "simfang": "simfang.ttf"}
     name = style.get("font", "simsun")
     size = style.get("fontSize", 10.5)
     width = style.get("lineWidth", 0.5)
-    if not isinstance(name, str) or name not in fonts:
+    if not isinstance(name, str) or name not in RENDER_FONT_CANDIDATES:
         raise er.SpecError("不支持的字体")
     if type(size) not in (int, float) or size not in (9, 10.5, 12, 14, 16, 18):
         raise er.SpecError("字号须选择 9、10.5、12、14、16 或 18 磅")
     if type(width) not in (int, float) or width not in (0.25, 0.5, 0.75, 1, 1.5, 2):
         raise er.SpecError("线宽须选择 0.25、0.5、0.75、1、1.5 或 2 磅")
-    font = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts" / fonts[name]
-    if not font.is_file():
-        if name != "simsun":
-            raise er.SpecError("服务器未安装所选字体")
-        font = Path(er.find_font())
+    font = resolve_render_font(name)
+    if font is None:
+        available = "、".join(item["label"] for item in list_render_fonts()) or "无"
+        raise er.SpecError(f"服务器未安装所选字体（当前可用：{available}）")
     er.FONT_SIZE = uc.USECASE_TEXT_SIZE = float(size)
     er.LINE_W = uc.USECASE_LINE_WIDTH = float(width)
     return str(font)

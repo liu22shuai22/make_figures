@@ -305,6 +305,37 @@ function messageForRenderFailure(status: number, detail: unknown, rawBody: strin
   return `请求失败（HTTP ${status}）${detailText ? `：${detailText}` : ''}。`
 }
 
+export type RenderFontOption = {
+  id: RenderStyle['font']
+  label: string
+  file?: string
+}
+
+const FONT_FALLBACK: RenderFontOption[] = [
+  { id: 'simsun', label: '宋体' },
+  { id: 'simhei', label: '黑体' },
+  { id: 'msyh', label: '微软雅黑' },
+  { id: 'simkai', label: '楷体' },
+  { id: 'simfang', label: '仿宋' },
+]
+
+/** GET /api/fonts — only fonts the current host can open. */
+export async function fetchRenderFonts(signal?: AbortSignal): Promise<RenderFontOption[]> {
+  try {
+    const response = await fetch('/api/fonts', { signal, cache: 'no-store' })
+    if (!response.ok) return FONT_FALLBACK
+    const data = await response.json() as { fonts?: Array<{ id?: string; label?: string; file?: string }> }
+    const allowed = new Set(FONT_FALLBACK.map((item) => item.id))
+    const fonts = (data.fonts || [])
+      .filter((item): item is { id: RenderStyle['font']; label: string; file?: string } =>
+        typeof item?.id === 'string' && allowed.has(item.id as RenderStyle['font']) && typeof item.label === 'string')
+      .map((item) => ({ id: item.id, label: item.label, file: item.file }))
+    return fonts.length ? fonts : FONT_FALLBACK
+  } catch {
+    return FONT_FALLBACK
+  }
+}
+
 interface RenderResponse {
   overview: RenderedImage
   entities: RenderedEntityImage[]

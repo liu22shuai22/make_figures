@@ -1,4 +1,4 @@
-import { channelHeaders, saveBrowserChannels } from './channelSession'
+import { channelHeaders, loadBrowserChannels, saveBrowserChannels } from './channelSession'
 import { invalidateSession } from './auth'
 /** API 平台：New API 风格多模型渠道接入 */
 
@@ -115,14 +115,33 @@ export type ProviderBundle = {
   }>
 }
 
-export async function exportProviders(token: string, secrets = false): Promise<ProviderBundle> {
-  const { response, data } = await authFetch(
-    `/api/providers/export?secrets=${secrets ? 'true' : 'false'}`,
-    token,
-    { method: 'GET' },
-  )
-  if (!response.ok) throw new Error(detailMessage(data, '导出渠道失败'))
-  return data as ProviderBundle
+/**
+ * Export from the tab-local store. Keys already live in sessionStorage; building the
+ * file here avoids WAF/proxy stripping of `secrets` query params and server echo gaps.
+ */
+export function exportProviders(token: string, includeSecrets = false): ProviderBundle {
+  const store = loadBrowserChannels(token)
+  return {
+    format: 'erflow-providers',
+    version: 1,
+    exported_at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
+    include_secrets: includeSecrets,
+    active_id: store.active_id,
+    providers: store.providers.map((item) => {
+      const row: ProviderBundle['providers'][number] = {
+        id: item.id,
+        name: typeof item.name === 'string' ? item.name : '未命名渠道',
+        kind: item.kind === 'anthropic' ? 'anthropic' : 'openai',
+        base_url: typeof item.base_url === 'string' ? item.base_url : '',
+        model: typeof item.model === 'string' ? item.model : '',
+        preset: typeof item.preset === 'string' ? item.preset : 'custom',
+      }
+      const key = typeof item.api_key === 'string' ? item.api_key : ''
+      if (includeSecrets) row.api_key = key
+      else row.has_key = Boolean(key.trim())
+      return row
+    }),
+  }
 }
 
 export async function importProviders(
