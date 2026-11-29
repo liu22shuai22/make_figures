@@ -4,6 +4,8 @@
 
 欢迎页支持中 / 英文与浅色 / 深色主题。
 
+测试与反馈：请使用 [9 类 Issue 模板](https://github.com/liu22shuai22/make_figures/issues/new/choose)，详见 [测试反馈指引](docs/testing-feedback.md)。
+
 ## Features
 
 - 自然语言生成 E-R 与 UML 用例图规格
