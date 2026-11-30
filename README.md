@@ -1,12 +1,12 @@
-# ERFlow
+# Semantic Sand
 
 用自然语言生成可编辑的 **E-R 图** 与 **UML 用例图**。描述系统后，可在工作台改规格、拖拽微调布局，并导出 PNG / SVG / PDF / JSON。
 
-欢迎页支持中 / 英文与浅色 / 深色主题。
+欢迎页支持中 / 英文与浅色 / 深色主题。产品品牌为 Semantic Sand；仓库与部分内部模块仍沿用历史名 ERFlow。
 
 测试与反馈：请使用 [9 类 Issue 模板](https://github.com/liu22shuai22/make_figures/issues/new/choose)，详见 [测试反馈指引](docs/testing-feedback.md)。
 
-AI 助手操作与验收：见 [语义沙使用说明](docs/assistant-user-guide.md)。
+AI 助手操作与验收：见 [语义沙使用说明](docs/assistant-user-guide.md)；执行面设计见 [`docs/assistant-execution-plane.md`](docs/assistant-execution-plane.md)。
 
 ## Features
 
@@ -14,10 +14,10 @@ AI 助手操作与验收：见 [语义沙使用说明](docs/assistant-user-guide
 - 可视化编辑实体 / 联系 / 参与者 / 用例 / include·extend·泛化
 - 自动排版与拖拽微调；画布比例、字体与线宽可调
 - 规格 JSON 导入导出；E-R 可保存实体与联系位置
-- 多模型渠道（硅基流动、DeepSeek、New API、Ollama 等）
+- 多模型渠道（硅基流动、DeepSeek、New API、Ollama 等）；API 平台可一键打开渠道官网获取密钥
 - 账号登录、邮箱验证码注册；按账号统计 Token 用量（含服务商分项）
 - 网页渠道密钥按标签页会话隔离；命令行仍可用本机 `llm.local.json`
-- 语义沙助手：使用问答、受控外联、草稿工具与执行记录（见 [`docs/assistant-execution-plane.md`](docs/assistant-execution-plane.md)）
+- 语义沙助手：问答 / 检查 / 执行记录；可确认的改名、属性增删、基数建议，以及用例关联与节点新增（见使用说明）
 
 ## Stack
 
@@ -73,9 +73,9 @@ npm install
 npm run dev
 ```
 
-浏览器打开 `http://127.0.0.1:5173`。开发模式下 `/api` 会代理到后端 `8000` 端口。
+浏览器打开 `http://127.0.0.1:5173`。开发模式下 `/api` 会代理到后端 `8000` 端口。前端开发服固定监听 `127.0.0.1`（避免仅绑 IPv6 时本机打不开）；若提示端口占用，先结束旧的 Vite / `node` 进程再启动。
 
-首次使用：注册 / 登录 → 打开 **API 平台** 导入并启用自己的模型渠道 → 回到工作台出图。网页渠道保存在当前标签页的 `sessionStorage`，不会写入仓库。
+首次使用：注册 / 登录 → 打开 **API 平台** 导入并启用自己的模型渠道（可用「获取密钥」跳转官网）→ 回到工作台出图。网页渠道保存在当前标签页的 `sessionStorage`，不会写入仓库。
 
 ### 3. CLI 模型配置（可选）
 
@@ -177,8 +177,9 @@ python -m unittest discover -s tests -p test_multiuser.py
 | Command | Description |
 | --- | --- |
 | `python start_backend.py` | 启动后端（可 `--no-reload`；Windows 若 `python` 无效用 `py -3`） |
-| `cd frontend && npm run dev` | 前端开发服务器 |
+| `cd frontend && npm run dev` | 前端开发服务器（`127.0.0.1:5173`） |
 | `cd frontend && npm run build` | 类型检查并构建前端 |
+| `node frontend/scripts/check-assistant-*.cjs` | 助手改名 / 属性 / 用例关联草稿校验 |
 | `python -X utf8 benchmark_usecase.py …` | 用例排版基准 |
 | `python -m unittest discover -s tests -p test_multiuser.py` | 多用户回归 |
 
