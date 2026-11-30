@@ -56,7 +56,7 @@ export type AssistantBand = 'local_faq' | 'product_tool' | 'refuse' | 'open_revi
 export interface AssistantTurnResult {
   band: AssistantBand
   messages: Array<{ role: 'bot'; text: string; band?: AssistantBand; trace?: Record<string, unknown> }>
-  actions: Array<{ type: string }>
+  actions: Array<{ type: string; choices?: import('./assistantRename').RenameChoice[] }>
   cardinality: { choices: CardinalityChoice[]; model: string } | null
   trace?: Record<string, unknown>
 }
@@ -88,7 +88,7 @@ export async function assistantTurn(input: {
   surface: 'welcome' | 'workbench'
   locale: 'zh' | 'en'
   diagram_kind?: string
-  spec?: JsonSpec | null
+  spec?: JsonSpec | UseCaseJsonSpec | null
   token?: string
   history?: Array<{ role: 'user' | 'bot'; text: string; band?: string; topic?: string }>
 }): Promise<AssistantTurnResult> {

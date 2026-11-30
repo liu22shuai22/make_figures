@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from .tools import cardinality, faq, review, usage_info, web_lookup
+from .tools import cardinality, faq, review, usage_info, web_lookup, rename
 from .policy import check_access
 from .types import TurnContext, TurnResult
 
@@ -15,6 +15,7 @@ TOOLS: dict[str, ToolFn] = {
     "usage.explain_channel": usage_info.explain_channel,
     "usage.explain": usage_info.explain_usage,
     "draft.propose_cardinality": cardinality.propose_cardinality,
+    "draft.propose_rename": rename.propose_rename,
     "draft.open_review": review.open_review,
     "web.lookup": web_lookup.lookup,
 }

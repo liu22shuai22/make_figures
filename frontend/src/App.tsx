@@ -1,3 +1,4 @@
+import type { RenameDraft } from './assistantRename'
 import { DEFAULT_RENDER_STYLE, type RenderStyle } from './types'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
@@ -394,12 +395,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     }, savedRelationPositions)
   }, [renderDraft, savedPositions, savedRelationPositions])
 
-  useLayoutEffect(() => {
-    onAssistantDraft(isUseCase
-      ? { diagramKind: 'usecase', spec: EMPTY_SPEC, issues: ucIssues,
-          useCaseCount: ucSpec.useCases.length, onLocate: locateSpec }
-      : { spec, issues: erIssues, onLocate: locateSpec, applyCardinality })
-  }, [isUseCase, spec, erIssues, ucIssues, ucSpec.useCases.length, locateSpec, onAssistantDraft, applyCardinality])
+
 
   const handleRender = (positions?: DiagramPositions, relationPositions = savedRelationPositions) => {
     if (!generatingRef.current) return renderDraft(spec, positions, undefined, positions ? relationPositions : undefined)
@@ -494,6 +490,45 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       setLoading(false)
     }
   }, [renderStyle, format, ratio, token, ucPositionsById, ucLabelPositionsById])
+
+  const activeKind = useRef(isUseCase)
+  useLayoutEffect(() => { activeKind.current = isUseCase }, [isUseCase])
+  const applyRename = useCallback(async (source: RenameDraft, draft: RenameDraft, kind: 'er' | 'usecase') => {
+    if (generatingRef.current || submitting.current || activeKind.current !== (kind === 'usecase')) return false
+    if (kind === 'usecase' && 'actors' in source && 'actors' in draft) {
+      if (currentUcSpec.current !== source) return false
+      const oldNodes = [...source.actors, ...source.useCases]
+      const points = savedUcPositions && Object.fromEntries([...draft.actors, ...draft.useCases].map(node => {
+        const old = oldNodes.find(item => item.id === node.id)!
+        return [node.name, savedUcPositions[old.name]]
+      }))
+      return renderUseCaseDraft(draft, points, () => {
+        if (!activeKind.current || currentUcSpec.current !== source) return false
+        setUcSpec(draft)
+        return true
+      }, savedUcLabelPositions)
+    }
+    if (kind === 'er' && 'entities' in source && 'entities' in draft) {
+      if (currentSpec.current !== source) return false
+      const points = savedPositions && Object.fromEntries(draft.entities.map(node => {
+        const old = source.entities.find(item => item.id === node.id)!
+        return [node.name, savedPositions[old.name]]
+      }))
+      return renderDraft(draft, points, () => {
+        if (activeKind.current || currentSpec.current !== source) return false
+        setSpec(draft)
+        return true
+      }, savedRelationPositions)
+    }
+    return false
+  }, [renderDraft, renderUseCaseDraft, savedPositions, savedRelationPositions, savedUcPositions, savedUcLabelPositions])
+
+  useLayoutEffect(() => {
+    onAssistantDraft(isUseCase
+      ? { diagramKind: 'usecase', spec: EMPTY_SPEC, useCaseSpec: ucSpec, issues: ucIssues,
+          useCaseCount: ucSpec.useCases.length, onLocate: locateSpec, applyRename }
+      : { diagramKind: 'er', spec, issues: erIssues, onLocate: locateSpec, applyCardinality, applyRename })
+  }, [isUseCase, spec, ucSpec, erIssues, ucIssues, locateSpec, onAssistantDraft, applyCardinality, applyRename])
 
   const renderCurrent = () => {
     if (ratioOnly) void applyRatio()

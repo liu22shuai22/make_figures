@@ -52,7 +52,7 @@ def decide_continue(
     """Return the next plan, or None to stop."""
     if len(tools_run) >= MAX_AGENT_STEPS:
         return None
-    if last_tool == "draft.propose_cardinality":
+    if last_tool in {"draft.propose_cardinality", "draft.propose_rename"}:
         return None
     if last_tool == "scope.refuse":
         return None

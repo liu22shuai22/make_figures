@@ -81,6 +81,8 @@ def force_plan(ctx: TurnContext) -> RoutePlan | None:
         return RoutePlan(band="open_review", tool="draft.open_review", reason="check_intent")
     if is_model_identity(text):
         return RoutePlan(band="local_faq", tool="usage.explain_channel", reason="model_identity")
+    if re.search(r"重命名|改名|名称.*改|\brename\b|(?:把|将).*(?:改成|改为)", text, re.I) and not re.search(r"基数|最多|只能|一对多|多对多", text):
+        return RoutePlan("product_tool", "draft.propose_rename", "rename_intent")
     if is_edit_intent(text):
         return RoutePlan(band="product_tool", tool="draft.propose_cardinality", reason="edit_intent")
     return None
@@ -95,6 +97,7 @@ _ACCESS = {
     "web.lookup": ({"welcome", "workbench"}, True, None),
     "draft.open_review": ({"workbench"}, False, {"er", "usecase"}),
     "draft.propose_cardinality": ({"workbench"}, True, {"er"}),
+    "draft.propose_rename": ({"workbench"}, True, {"er", "usecase"}),
 }
 
 
@@ -111,6 +114,8 @@ def check_access(name: str, ctx: TurnContext) -> TurnResult | None:
         reason = "auth"
         if name == "web.lookup":
             zh, en = "请先登录，再查询外部百科。", "Sign in before looking up external sources."
+        elif name == "draft.propose_rename":
+            zh, en = "请先登录，再让我提出改名建议。", "Sign in before requesting a rename."
         else:
             zh, en = "请先登录，再让我修改基数。", "Sign in before requesting a cardinality change."
     else:

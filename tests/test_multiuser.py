@@ -37,6 +37,29 @@ def header(token, config=None):
 
 
 class MultiuserTests(unittest.TestCase):
+    def test_rename_suggestions_are_read_only_and_ambiguous_targets_remain_choices(self):
+        spec = {"entities": [{"name": "学生", "attrs": ["*编号", "姓名"]},
+                             {"name": "教师", "attrs": ["*编号", "姓名"]}], "relations": []}
+        original = json.loads(json.dumps(spec))
+        response = self.client.post("/api/assistant/turn", headers=header(self.a),
+                                    json={"message": "把姓名改名为称呼", "surface": "workbench", "spec": spec})
+        self.assertEqual(response.status_code, 200, response.text)
+        choices = response.json()["actions"][0]["choices"]
+        self.assertEqual(len(choices), 2)
+        self.assertEqual({c["owner"] for c in choices}, {"学生", "教师"})
+        self.assertEqual(spec, original)
+
+    def test_usecase_rename_and_duplicate_protection(self):
+        from assistant.tools.rename import catalog, resolve
+        spec = {"actors": [{"name": "读者"}], "useCases": [{"name": "借书"}, {"name": "还书"}]}
+        response = self.client.post("/api/assistant/turn", headers=header(self.a),
+                                    json={"message": "把借书改名为借阅", "surface": "workbench", "diagram_kind": "usecase", "spec": spec})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["actions"][0]["choices"][0]["target"], "usecase:0")
+        self.assertEqual(resolve({"oldName": "借书", "newName": "读者"}, catalog(spec, "usecase")), [])
+        guest = self.client.post("/api/assistant/turn", json={"message": "把借书改名为借阅", "surface": "workbench", "diagram_kind": "usecase", "spec": spec})
+        self.assertEqual(guest.json()["trace"]["blocked"], "auth")
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         root = Path(self.temp.name)

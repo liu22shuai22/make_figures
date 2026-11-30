@@ -13,6 +13,8 @@ import { useLocale } from '../LocaleContext'
 import { buildCardinalityProposal } from '../assistantCardinality'
 import { ApiError, assistantRecords, assistantTurn, type AssistantBand, type AssistantRecord, type AssistantStep } from '../api'
 import { toJsonSpec } from '../spec'
+import { toUseCaseJson } from '../usecaseSpec'
+import { buildRenamePlan, type RenamePlan } from '../assistantRename'
 
 const ASSIST_POS_KEY = 'erflow-ai-assist-pos'
 
@@ -161,6 +163,9 @@ export default function AiAssistant({
   const [busy, setBusy] = useState(false)
   const [proposal, setProposal] = useState<Proposal>()
   const [choices, setChoices] = useState<Proposal[]>([])
+  const [renameChoices, setRenameChoices] = useState<RenamePlan[]>([])
+  const [renamePlan, setRenamePlan] = useState<RenamePlan>()
+  const [renameUndo, setRenameUndo] = useState<RenamePlan>()
   const [messages, setMessages] = useState<Message[]>(() => [
     { id: nextId(), role: 'bot', text: a.greeting },
   ])
@@ -254,7 +259,7 @@ export default function AiAssistant({
     if (!open || view !== 'chat') return
     const node = listRef.current
     if (node) node.scrollTop = node.scrollHeight
-  }, [open, view, messages, busy, proposal, choices])
+  }, [open, view, messages, busy, proposal, choices, renamePlan, renameChoices, renameUndo])
 
   useEffect(() => {
     if (open && view === 'chat') inputRef.current?.focus()
@@ -316,14 +321,18 @@ export default function AiAssistant({
     setProposal(undefined)
     setChoices([])
     setBusy(true)
+    setRenameChoices([])
+    setRenamePlan(undefined)
     try {
       const erDraft = variant === 'workbench' && workbench?.applyCardinality ? workbench.spec : undefined
+      const kind = workbench?.diagramKind ?? 'er'
+      const renameSource = variant === 'workbench' ? (kind === 'usecase' ? workbench?.useCaseSpec : workbench?.spec) : undefined
       const turn = await assistantTurn({
         message: cleaned,
         surface: variant,
         locale,
         diagram_kind: variant === 'workbench' ? workbench?.diagramKind ?? 'er' : 'er',
-        spec: erDraft ? toJsonSpec(erDraft) : null,
+        spec: kind === 'usecase' && workbench?.useCaseSpec ? toUseCaseJson(workbench.useCaseSpec) : erDraft ? toJsonSpec(erDraft) : null,
         token,
         history: historyPayload(),
       })
@@ -342,6 +351,13 @@ export default function AiAssistant({
         const trace = item.trace ?? turn.trace
         const topic = typeof trace?.topic === 'string' ? trace.topic : undefined
         push('bot', item.text, item.band ?? turn.band, { topic, trace })
+      }
+
+      if (renameSource) {
+        const plans = turn.actions.filter(item => item.type === 'rename').flatMap(item =>
+          (item.choices ?? []).flatMap(choice => buildRenamePlan(renameSource, choice, kind) ?? []))
+        if (plans.length === 1) setRenamePlan(plans[0])
+        else setRenameChoices(plans)
       }
 
       const erSource = variant === 'workbench' ? workbench?.spec : undefined
@@ -379,6 +395,36 @@ export default function AiAssistant({
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
     void ask(draft)
+  }
+
+  const applyRenamePlan = async (planned: RenamePlan, undo = false) => {
+    if (busy || !token || !workbench?.applyRename) return
+    const current = planned.kind === 'usecase' ? workbench.useCaseSpec : workbench.spec
+    if (variant !== 'workbench' || (workbench.diagramKind ?? 'er') !== planned.kind || current !== planned.source) {
+      setRenamePlan(undefined)
+      setRenameChoices([])
+      setRenameUndo(undefined)
+      push('bot', zh ? '草稿已变化，请重新提出改名；撤销也不会覆盖后续编辑。' : 'Draft changed. Request a new rename; undo will not overwrite later edits.')
+      return
+    }
+    setBusy(true)
+    try {
+      const applied = await workbench.applyRename(planned.source, planned.draft, planned.kind)
+      if (applied) {
+        setRenamePlan(undefined)
+        setRenameChoices([])
+        setRenameUndo(undo ? undefined : { ...planned, source: planned.draft, draft: planned.source })
+        push('bot', undo ? (zh ? '已撤销改名并重新排版。' : 'Rename undone and layout updated.') : (zh ? '已应用改名并重新排版。' : 'Rename applied and layout updated.'), 'product_tool')
+      } else push('bot', zh ? '本次未应用，草稿或排版状态已变化；请检查提示后重试。' : 'Not applied. Check the draft and layout status before retrying.')
+    } finally { setBusy(false) }
+  }
+
+  const renameTargetLabel = (target: string) => {
+    const [kind, index, , attr] = target.split(':')
+    const labels: Record<string, string> = zh
+      ? { entity: '实体', relation: '联系', actor: '参与者', usecase: '用例' }
+      : { entity: 'Entity', relation: 'Relation', actor: 'Actor', usecase: 'Use case' }
+    return `${labels[kind] ?? ''} ${Number(index) + 1}${attr === undefined ? '' : ` / ${zh ? '属性' : 'Attribute'} ${Number(attr) + 1}`}`
   }
 
   const bandLabel = (band?: AssistantBand) => {
@@ -617,6 +663,19 @@ export default function AiAssistant({
                     onClick={() => setProposal(undefined)}>{a.cardinalityCancel}</button>
                 </div>
               )}
+              {renameChoices.length > 0 && <div className="ai-assist-bubble is-bot">
+                <p>{zh ? '请选择要改名的对象：' : 'Select the rename target:'}</p>
+                {renameChoices.map(plan => <button type="button" className="btn btn-sm" key={plan.choice.target} disabled={busy}
+                  onClick={() => { setRenamePlan(plan); setRenameChoices([]) }}>
+                  {renameTargetLabel(plan.choice.target)}：{plan.choice.owner ? `${plan.choice.owner} / ` : ''}{plan.choice.oldName} → {plan.choice.newName}
+                </button>)}
+              </div>}
+              {renamePlan && <div className="ai-assist-bubble is-bot">
+                <p>{renamePlan.choice.owner ? `${renamePlan.choice.owner} / ` : ''}{renamePlan.choice.oldName} → {renamePlan.choice.newName}</p>
+                <button type="button" className="btn btn-sm btn-primary" disabled={busy || !token} onClick={() => void applyRenamePlan(renamePlan)}>{zh ? '确认改名' : 'Confirm rename'}</button>
+                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setRenamePlan(undefined)}>{zh ? '取消' : 'Cancel'}</button>
+              </div>}
+              {renameUndo && <button type="button" className="btn btn-sm" disabled={busy || !token} onClick={() => void applyRenamePlan(renameUndo, true)}>{zh ? '撤销上次改名' : 'Undo last rename'}</button>}
               {busy && <div className="ai-assist-bubble is-bot is-typing">{a.typing}</div>}
             </div>
 
