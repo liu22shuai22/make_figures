@@ -13,7 +13,8 @@ export const appCopy = {
     backWorkbench: '返回工作台',
     homeTitle: '返回欢迎页',
 
-    workbenchTitle: 'ERFlow 工作台',
+    brandName: 'Semantic Sand',
+    workbenchTitle: 'Semantic Sand 工作台',
     workbenchSubEr: '描述需求，生成可编辑的 E-R 图与实体属性图',
     workbenchSubUc: '描述场景，编辑可导出的 UML 用例图规格',
     kindAria: '图种',
@@ -372,7 +373,7 @@ export const appCopy = {
     },
 
     auth: {
-      loginTitle: '登录 ERFlow',
+      loginTitle: '登录 Semantic Sand',
       registerTitle: '注册新账号',
       loginSub: '用同一个账号继续你的图，出图记录都在这台服务上。',
       registerSub: '验证码会发到邮箱，填对之后直接进入工作台。',
@@ -468,8 +469,10 @@ export const appCopy = {
       chartAria: (days: number) => `最近 ${days} 天已确认 Token 趋势，输入与输出堆叠`,
       todayParen: '（今天）',
       unreportedCalls: (n: string) => `${n} 次用量未返回`,
+      peakToday: '今日相对峰值',
+      peakScale: (n: string) => `峰值 ${n}`,
       meterAria: (input: string, inputPct: number, output: string, outputPct: number, today: string) =>
-        `双墨计量管：今日合计 ${today}，输入 ${input}（${inputPct}%），输出 ${output}（${outputPct}%）。`,
+        `今日合计 ${today}，输入 ${input}（${inputPct}%），输出 ${output}（${outputPct}%）。`,
       volumeAria: (input: string, inputPct: number, output: string, outputPct: number, tx: string) =>
         `用量芯片 3D 模型：输入 ${input}（${inputPct}%），输出 ${output}（${outputPct}%），示意约 ${tx} 晶体管。拖转旋转，滚轮调节厚度。`,
       transistors: '示意晶体管',
@@ -483,12 +486,12 @@ export const appCopy = {
       chartViewTop: '俯瞰',
       unitYi: (n: string) => `${n} 亿`,
       unitWan: (n: string) => `${n} 万`,
-      pageTitle: 'ERFlow Token 用量',
+      pageTitle: 'Semantic Sand Token 用量',
     },
 
     api: {
       title: 'API 平台',
-      pageTitle: 'ERFlow API 平台',
+      pageTitle: 'Semantic Sand API 平台',
       local: '本机',
       cn: '国内',
       intl: '国际',
@@ -609,6 +612,8 @@ export const appCopy = {
       required: '必填',
       show: '显示',
       hide: '隐藏',
+      getKey: '获取密钥',
+      openSite: '打开官网',
       modelId: '模型 ID',
       modelPh: '选择或手填模型名',
       pull: '拉取',
@@ -626,17 +631,18 @@ export const appCopy = {
       pickModel: '点选填入模型',
     },
 
-    pageTitleWorkbench: 'ERFlow 工作台',
-    pageTitleLogin: 'ERFlow 登录',
-    pageTitleRegister: 'ERFlow 注册',
+    pageTitleWorkbench: 'Semantic Sand 工作台',
+    pageTitleLogin: 'Semantic Sand 登录',
+    pageTitleRegister: 'Semantic Sand 注册',
 
     assistant: {
       brand: '语义沙',
-      subtitle: 'ERFlow 助手',
-      panelAria: '语义沙 · ERFlow 助手',
+      subtitle: '图表助手',
+      panelAria: '语义沙助手',
       close: '关闭',
       closeAria: '关闭语义沙',
       openAria: '打开语义沙',
+      dragHint: '点击打开；按住可拖到别处，避免挡住下载按钮',
       tabsAria: '助手功能',
       tabChat: '使用问答',
       tabReview: '检查模型',
@@ -758,7 +764,8 @@ export const appCopy = {
     backWorkbench: 'Back to workbench',
     homeTitle: 'Back to welcome',
 
-    workbenchTitle: 'ERFlow workbench',
+    brandName: 'Semantic Sand',
+    workbenchTitle: 'Semantic Sand workbench',
     workbenchSubEr: 'Describe a system, get editable E-R and attribute diagrams',
     workbenchSubUc: 'Describe a scenario, edit exportable UML use-case specs',
     kindAria: 'Diagram kind',
@@ -1116,7 +1123,7 @@ export const appCopy = {
     },
 
     auth: {
-      loginTitle: 'Sign in to ERFlow',
+      loginTitle: 'Sign in to Semantic Sand',
       registerTitle: 'Create an account',
       loginSub: 'Same account keeps your diagrams on this service.',
       registerSub: 'We email a code — enter it and go to the workbench.',
@@ -1212,8 +1219,10 @@ export const appCopy = {
       chartAria: (days: number) => `Confirmed token trend for the last ${days} days — input and output stacked`,
       todayParen: ' (today)',
       unreportedCalls: (n: string) => `${n} without usage`,
+      peakToday: 'Today vs peak',
+      peakScale: (n: string) => `Peak ${n}`,
       meterAria: (input: string, inputPct: number, output: string, outputPct: number, today: string) =>
-        `Dual-ink meter: today ${today}, input ${input} (${inputPct}%), output ${output} (${outputPct}%).`,
+        `Today ${today}, input ${input} (${inputPct}%), output ${output} (${outputPct}%).`,
       volumeAria: (input: string, inputPct: number, output: string, outputPct: number, tx: string) =>
         `3D usage die: input ${input} (${inputPct}%), output ${output} (${outputPct}%), ~${tx} transistors. Drag to rotate, scroll to change thickness.`,
       transistors: 'Transistors (schematic)',
@@ -1227,12 +1236,12 @@ export const appCopy = {
       chartViewTop: 'Top',
       unitYi: (n: string) => `${n}×10⁸`,
       unitWan: (n: string) => `${n}×10⁴`,
-      pageTitle: 'ERFlow Token usage',
+      pageTitle: 'Semantic Sand Token usage',
     },
 
     api: {
       title: 'API platform',
-      pageTitle: 'ERFlow API platform',
+      pageTitle: 'Semantic Sand API platform',
       local: 'Local',
       cn: 'China',
       intl: 'Global',
@@ -1354,6 +1363,8 @@ export const appCopy = {
       required: 'Required',
       show: 'Show',
       hide: 'Hide',
+      getKey: 'Get API key',
+      openSite: 'Open site',
       modelId: 'Model ID',
       modelPh: 'Pick or type a model',
       pull: 'Fetch',
@@ -1371,17 +1382,18 @@ export const appCopy = {
       pickModel: 'Click to fill model',
     },
 
-    pageTitleWorkbench: 'ERFlow workbench',
-    pageTitleLogin: 'ERFlow sign in',
-    pageTitleRegister: 'ERFlow register',
+    pageTitleWorkbench: 'Semantic Sand workbench',
+    pageTitleLogin: 'Semantic Sand sign in',
+    pageTitleRegister: 'Semantic Sand register',
 
     assistant: {
       brand: 'Semantic Sand',
-      subtitle: 'ERFlow assistant',
-      panelAria: 'Semantic Sand · ERFlow assistant',
+      subtitle: 'Diagram assistant',
+      panelAria: 'Semantic Sand assistant',
       close: 'Close',
       closeAria: 'Close Semantic Sand',
       openAria: 'Open Semantic Sand',
+      dragHint: 'Click to open; drag to move so it does not cover download actions',
       tabsAria: 'Assistant',
       tabChat: 'Q&A',
       tabReview: 'Check model',

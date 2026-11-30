@@ -1,10 +1,43 @@
-import { FormEvent, useEffect, useId, useRef, useState } from 'react'
+import {
+  FormEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import BrandMark from './BrandMark'
 import ModelAssistant, { type AssistantDraft } from './ModelAssistant'
 import { useLocale } from '../LocaleContext'
 import { buildCardinalityProposal } from '../assistantCardinality'
 import { ApiError, assistantRecords, assistantTurn, type AssistantBand, type AssistantRecord, type AssistantStep } from '../api'
 import { toJsonSpec } from '../spec'
+
+const ASSIST_POS_KEY = 'erflow-ai-assist-pos'
+
+type AssistPos = { right: number; bottom: number }
+
+function readAssistPos(): AssistPos | null {
+  try {
+    const raw = sessionStorage.getItem(ASSIST_POS_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as AssistPos
+    if (typeof parsed?.right !== 'number' || typeof parsed?.bottom !== 'number') return null
+    return clampAssistPos(parsed.right, parsed.bottom)
+  } catch {
+    return null
+  }
+}
+
+function clampAssistPos(right: number, bottom: number): AssistPos {
+  const maxRight = Math.max(8, window.innerWidth - 56)
+  const maxBottom = Math.max(8, window.innerHeight - 56)
+  return {
+    right: Math.min(Math.max(right, 8), maxRight),
+    bottom: Math.min(Math.max(bottom, 8), maxBottom),
+  }
+}
 
 interface AiAssistantProps {
   onUsage: () => void
@@ -133,7 +166,79 @@ export default function AiAssistant({
   ])
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const dragRef = useRef<{
+    pointerId: number
+    startX: number
+    startY: number
+    originRight: number
+    originBottom: number
+    moved: boolean
+  } | null>(null)
+  const [pos, setPos] = useState<AssistPos | null>(() =>
+    typeof window === 'undefined' ? null : readAssistPos(),
+  )
   const showQuick = messages.length <= 2
+
+  useEffect(() => {
+    const onResize = () => setPos((current) => (current ? clampAssistPos(current.right, current.bottom) : current))
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  const shellStyle: CSSProperties | undefined = pos
+    ? { right: pos.right, bottom: pos.bottom }
+    : undefined
+
+  const onFabPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return
+    const node = event.currentTarget.closest('.ai-assist') as HTMLElement | null
+    if (!node) return
+    const rect = node.getBoundingClientRect()
+    const originRight = window.innerWidth - rect.right
+    const originBottom = window.innerHeight - rect.bottom
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originRight,
+      originBottom,
+      moved: false,
+    }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  const onFabPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    const dx = event.clientX - drag.startX
+    const dy = event.clientY - drag.startY
+    if (!drag.moved && dx * dx + dy * dy < 25) return
+    drag.moved = true
+    const next = clampAssistPos(drag.originRight - dx, drag.originBottom - dy)
+    setPos(next)
+  }
+
+  const finishFabPointer = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    dragRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    if (!drag.moved) {
+      onOpenChange(!open)
+      return
+    }
+    setPos((current) => {
+      if (!current) return current
+      try {
+        sessionStorage.setItem(ASSIST_POS_KEY, JSON.stringify(current))
+      } catch {
+        /* ignore quota / private mode */
+      }
+      return current
+    })
+  }
 
   // 欢迎页切语言时：若还在首句问候，跟着换成对应文案
   useEffect(() => {
@@ -282,7 +387,15 @@ export default function AiAssistant({
   }
 
   return (
-    <div className={'ai-assist' + (open ? ' is-open' : '')}>
+    <div
+      className={
+        'ai-assist' +
+        (open ? ' is-open' : '') +
+        (variant === 'workbench' ? ' is-workbench' : '') +
+        (pos ? ' is-placed' : '')
+      }
+      style={shellStyle}
+    >
       <div hidden={!open}>
         <section className="ai-assist-panel" id={panelId} aria-label={a.panelAria}>
           <header className="ai-assist-head">
@@ -563,7 +676,11 @@ export default function AiAssistant({
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={open ? a.closeAria : a.openAria}
-        onClick={() => onOpenChange(!open)}
+        title={a.dragHint}
+        onPointerDown={onFabPointerDown}
+        onPointerMove={onFabPointerMove}
+        onPointerUp={finishFabPointer}
+        onPointerCancel={finishFabPointer}
         data-testid="ai-assistant"
       >
         <span className="ai-assist-fab-glow" aria-hidden="true" />

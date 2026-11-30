@@ -7,6 +7,7 @@ interface SiteFooterProps {
   /** 「工作台」链接；不传则不显示 */
   onWorkbench?: () => void
   /** 底栏右侧的小字说明，按页面语境定制 */
+  brandName?: string
   note?: string
   badge?: string
   tagline?: string
@@ -24,6 +25,7 @@ interface SiteFooterProps {
 export default function SiteFooter({
   onHome,
   onWorkbench,
+  brandName = 'Semantic Sand',
   note = '规格与出图在本机完成；生成仅发往你接入的模型渠道',
   badge = '公测',
   tagline = '自然语言凝成可编辑的结构 · 语义沙',
@@ -42,7 +44,7 @@ export default function SiteFooter({
             <BrandMark size={34} />
             <div className="foot-brand-text">
               <div className="foot-brand-row">
-                <strong>ERFlow</strong>
+                <strong>{brandName}</strong>
                 <span className="foot-badge">{badge}</span>
               </div>
               <p>{tagline}</p>
@@ -69,7 +71,7 @@ export default function SiteFooter({
         </div>
         <div className="foot-bar">
           <p className="foot-copy">
-            <span>© {year} ERFlow</span>
+            <span>© {year} {brandName}</span>
             <span className="foot-copy-sep" aria-hidden="true" />
             <span>{freeLabel}</span>
           </p>

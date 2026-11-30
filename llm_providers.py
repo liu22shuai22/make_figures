@@ -29,6 +29,7 @@ LLM_ENV_KEYS = (
 )
 
 # 预设对齐 New API 常见渠道：https://github.com/QuantumNous/new-api
+# site：控制台 / 密钥页，供前端「获取密钥」一键跳转（本机与自定义可留空）
 PRESETS: dict[str, dict[str, str]] = {
     "newapi": {
         "name": "New API 网关",
@@ -37,6 +38,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "",
         "hint": "自建 New API（QuantumNous/new-api）。控制台建渠道与令牌后，填这里的 Base URL 与令牌，再「拉取模型」。",
+        "site": "https://github.com/QuantumNous/new-api",
     },
     "siliconflow": {
         "name": "硅基流动",
@@ -45,6 +47,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "deepseek-ai/DeepSeek-V3",
         "hint": "国内 OpenAI 兼容接口，填 API Key 即可。",
+        "site": "https://cloud.siliconflow.cn/account/ak",
     },
     "deepseek": {
         "name": "DeepSeek",
@@ -53,6 +56,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "deepseek-chat",
         "hint": "DeepSeek 官方 OpenAI 兼容接口。",
+        "site": "https://platform.deepseek.com/api_keys",
     },
     "openai": {
         "name": "OpenAI",
@@ -61,6 +65,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "gpt-4o-mini",
         "hint": "官方 OpenAI Chat Completions。",
+        "site": "https://platform.openai.com/api-keys",
     },
     "anthropic": {
         "name": "Anthropic",
@@ -69,6 +74,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "claude-sonnet-4-5",
         "hint": "Anthropic Messages API。",
+        "site": "https://console.anthropic.com/settings/keys",
     },
     "openrouter": {
         "name": "OpenRouter",
@@ -77,6 +83,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "openai/gpt-4o-mini",
         "hint": "聚合多家上游，模型 ID 形如 provider/model。",
+        "site": "https://openrouter.ai/keys",
     },
     "gemini": {
         "name": "Google Gemini",
@@ -85,6 +92,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "gemini-2.0-flash",
         "hint": "Google Gemini 的 OpenAI 兼容端点。",
+        "site": "https://aistudio.google.com/apikey",
     },
     "moonshot": {
         "name": "Moonshot",
@@ -93,6 +101,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "moonshot-v1-8k",
         "hint": "月之暗面 Kimi OpenAI 兼容接口。",
+        "site": "https://platform.moonshot.cn/console/api-keys",
     },
     "dashscope": {
         "name": "通义千问",
@@ -101,6 +110,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "qwen-plus",
         "hint": "阿里云 DashScope 兼容模式。",
+        "site": "https://dashscope.console.aliyun.com/apiKey",
     },
     "xiaomi": {
         "name": "小米 MiMo",
@@ -109,6 +119,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "mimo-v2.5",
         "hint": "小米 MiMo 按量付费 OpenAI 兼容接口；Token Plan 请改用专属 Base URL。",
+        "site": "https://platform.xiaomimimo.com",
     },
     "hunyuan": {
         "name": "腾讯混元",
@@ -117,6 +128,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "hunyuan-turbos-latest",
         "hint": "腾讯混元 / TokenHub OpenAI 兼容接口。",
+        "site": "https://console.cloud.tencent.com/hunyuan/start",
     },
     "zhipu": {
         "name": "智谱 GLM",
@@ -125,6 +137,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "glm-4.5-air",
         "hint": "智谱开放平台 OpenAI 兼容接口。",
+        "site": "https://open.bigmodel.cn/usercenter/proj-mgmt/apikeys",
     },
     "doubao": {
         "name": "豆包 / 火山方舟",
@@ -133,6 +146,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "",
         "hint": "字节火山方舟；模型 ID 多为控制台创建的接入点 ep-…。",
+        "site": "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey",
     },
     "qianfan": {
         "name": "百度千帆",
@@ -141,6 +155,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "ernie-4.0-8k",
         "hint": "百度智能云千帆 OpenAI 兼容接口。",
+        "site": "https://console.bce.baidu.com/qianfan/ais/console/applicationConsole/application",
     },
     "minimax": {
         "name": "MiniMax",
@@ -149,6 +164,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "MiniMax-M2.5",
         "hint": "MiniMax 国内 OpenAI 兼容接口（亦常见 api.minimaxi.com）。",
+        "site": "https://platform.minimaxi.com/user-center/basic-information/interface-key",
     },
     "stepfun": {
         "name": "阶跃星辰",
@@ -157,6 +173,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "step-2-16k",
         "hint": "阶跃星辰 OpenAI 兼容接口。",
+        "site": "https://platform.stepfun.com/account",
     },
     "baichuan": {
         "name": "百川",
@@ -165,6 +182,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "Baichuan4",
         "hint": "百川智能 OpenAI 兼容接口。",
+        "site": "https://platform.baichuan-ai.com/console/apikey",
     },
     "yi": {
         "name": "零一万物",
@@ -173,6 +191,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "yi-lightning",
         "hint": "零一万物 Yi OpenAI 兼容接口。",
+        "site": "https://platform.lingyiwanwu.com/apikeys",
     },
     "spark": {
         "name": "讯飞星火",
@@ -181,6 +200,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "generalv3.5",
         "hint": "讯飞星火 HTTP OpenAI 兼容；Key 填控制台 APIPassword。",
+        "site": "https://console.xfyun.cn/services/bm3",
     },
     "sensenova": {
         "name": "商汤日日新",
@@ -189,6 +209,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "SenseChat-5",
         "hint": "商汤 SenseNova 兼容模式。",
+        "site": "https://console.sensecore.cn/aistudio/management/api-key",
     },
     "modelscope": {
         "name": "魔搭 ModelScope",
@@ -197,6 +218,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "",
         "hint": "魔搭推理 OpenAI 兼容接口，模型以控制台为准。",
+        "site": "https://modelscope.cn/my/myaccesstoken",
     },
     "groq": {
         "name": "Groq",
@@ -205,6 +227,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "llama-3.3-70b-versatile",
         "hint": "Groq OpenAI 兼容接口。",
+        "site": "https://console.groq.com/keys",
     },
     "mistral": {
         "name": "Mistral",
@@ -213,6 +236,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "mistral-small-latest",
         "hint": "Mistral AI OpenAI 兼容接口。",
+        "site": "https://console.mistral.ai/api-keys",
     },
     "xai": {
         "name": "xAI Grok",
@@ -221,6 +245,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "grok-2-latest",
         "hint": "xAI Grok OpenAI 兼容接口。",
+        "site": "https://console.x.ai",
     },
     "together": {
         "name": "Together AI",
@@ -229,6 +254,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "",
         "hint": "Together AI 聚合推理。",
+        "site": "https://api.together.xyz/settings/api-keys",
     },
     "fireworks": {
         "name": "Fireworks",
@@ -237,6 +263,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "",
         "hint": "Fireworks Inference OpenAI 兼容接口。",
+        "site": "https://fireworks.ai/account/api-keys",
     },
     "ollama": {
         "name": "Ollama",
@@ -245,6 +272,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "ollama",
         "model": "",
         "hint": "本机 Ollama 的 OpenAI 兼容端点。",
+        "site": "https://ollama.com",
     },
     "magpie": {
         "name": "Magpie 网关",
@@ -253,6 +281,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "magpie-erflow",
         "model": "",
         "hint": "本机 Magpie 网关；先在 Magpie 里加好供应商，再点「探测网关」选模型。",
+        "site": "",
     },
     "custom": {
         "name": "自定义",
@@ -261,6 +290,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "api_key": "",
         "model": "",
         "hint": "任意 OpenAI 兼容 Base URL（通常以 /v1 结尾），例如自建 New API 公网地址。",
+        "site": "",
     },
 }
 
@@ -393,6 +423,7 @@ def public_store(store: dict | None = None) -> dict:
                 "base_url": value["base_url"],
                 "model": value["model"],
                 "hint": value["hint"],
+                "site": value.get("site") or "",
                 "default_key": value["api_key"],
             }
             for key, value in PRESETS.items()

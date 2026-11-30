@@ -214,7 +214,7 @@ export default function AuthPage({ mode, onModeChange, onSuccess, onBack }: Auth
           data-testid="auth-back-home"
         >
           <BrandMark size={30} />
-          <span className="auth-brand-name">ERFlow</span>
+          <span className="auth-brand-name">{app.brandName}</span>
         </a>
         <div className="auth-bar-right">
           <button type="button" className="auth-back-link" onClick={onBack} data-testid="auth-back">

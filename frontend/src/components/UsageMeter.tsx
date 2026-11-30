@@ -15,7 +15,7 @@ interface Props {
   outputPct: number | null
 }
 
-/** 双墨计量管：今日液面为主角，刷新时短促上涌再落定 */
+/** 克制双色条：输入 / 输出对照，外加一条相对峰值。 */
 export default function UsageMeter({
   todayInput,
   todayOutput,
@@ -33,16 +33,17 @@ export default function UsageMeter({
   const todayTotal = todayInput + todayOutput
   const totalTokens = totalInput + totalOutput
   const ceiling = Math.max(peakTokens, todayTotal, 1)
-  const fillPct = Math.min(100, (todayTotal / ceiling) * 100)
-  const inShare = todayTotal > 0 ? (todayInput / todayTotal) * 100 : 50
-  const outShare = 100 - inShare
+  const peakPct = Math.min(100, (todayTotal / ceiling) * 100)
+  const wellMax = Math.max(todayInput, todayOutput, 1)
+  const inLevel = todayInput > 0 ? Math.max(8, (todayInput / wellMax) * 100) : 0
+  const outLevel = todayOutput > 0 ? Math.max(8, (todayOutput / wellMax) * 100) : 0
   const [surging, setSurging] = useState(false)
 
   useEffect(() => {
     if (surgeKey <= 0) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     setSurging(true)
-    const timer = window.setTimeout(() => setSurging(false), 720)
+    const timer = window.setTimeout(() => setSurging(false), 520)
     return () => window.clearTimeout(timer)
   }, [surgeKey])
 
@@ -81,39 +82,64 @@ export default function UsageMeter({
         </div>
       </div>
 
-      <div className="usage-meter-tube-wrap" role="img" aria-label={aria}>
-        <div className="usage-meter-tube" data-testid="usage-tube">
-          <div
-            className="usage-meter-liquid"
-            style={{
-              ['--meter-fill' as string]: `${fillPct}%`,
-              ['--meter-in' as string]: `${inShare}%`,
-            }}
-          >
-            <span className="usage-meter-chamber is-in" style={{ flexGrow: inShare, flexBasis: 0 }} />
-            <span className="usage-meter-chamber is-out" style={{ flexGrow: outShare, flexBasis: 0 }} />
-          </div>
-          <div className="usage-meter-glass" aria-hidden="true" />
+      <div className="usage-ink" role="img" aria-label={aria} data-testid="usage-tube">
+        <div className="usage-ink-rows">
+          <Row tone="in" label={u.input} value={todayInput} pct={inputPct} level={inLevel} />
+          <Row tone="out" label={u.output} value={todayOutput} pct={outputPct} level={outLevel} />
         </div>
-        <div className="usage-meter-scale" aria-hidden="true">
-          <span>{number(ceiling)}</span>
-          <span>0</span>
+
+        <div className="usage-peak-rail">
+          <div className="usage-peak-head">
+            <span>{u.peakToday}</span>
+            <b>{Math.round(peakPct)}%</b>
+          </div>
+          <div className="usage-peak-track" aria-hidden="true">
+            <span
+              className="usage-peak-fill"
+              style={{ width: `${todayTotal > 0 ? Math.max(peakPct, 4) : 0}%` }}
+            />
+          </div>
+          <div className="usage-peak-labels" aria-hidden="true">
+            <span>0</span>
+            <span>{u.peakScale(number(ceiling))}</span>
+          </div>
         </div>
       </div>
-
-      <p className="usage-split usage-meter-split">
-        <span>
-          <i className="usage-dot" aria-hidden="true" />
-          {u.input} <b>{number(todayInput)}</b>
-          {inputPct != null && <em>{inputPct}%</em>}
-        </span>
-        <span>
-          <i className="usage-dot usage-dot-out" aria-hidden="true" />
-          {u.output} <b>{number(todayOutput)}</b>
-          {outputPct != null && <em>{outputPct}%</em>}
-        </span>
-      </p>
     </section>
+  )
+}
+
+function Row({
+  tone,
+  label,
+  value,
+  pct,
+  level,
+}: {
+  tone: 'in' | 'out'
+  label: string
+  value: number
+  pct: number | null
+  level: number
+}) {
+  return (
+    <div className={'usage-ink-row is-' + tone}>
+      <div className="usage-ink-row-meta">
+        <span className="usage-ink-row-label">
+          <i className={'usage-dot' + (tone === 'out' ? ' usage-dot-out' : '')} aria-hidden="true" />
+          {label}
+        </span>
+        <span className="usage-ink-row-value">
+          <b>
+            <CountUp value={value} />
+          </b>
+          {pct != null ? <em>{pct}%</em> : null}
+        </span>
+      </div>
+      <div className="usage-ink-row-track">
+        <span className="usage-ink-row-fill" style={{ width: `${level}%` }} />
+      </div>
+    </div>
   )
 }
 
@@ -126,7 +152,7 @@ function CountUp({ value }: { value: number }) {
       return
     }
     const start = performance.now()
-    const duration = Math.min(900, 420 + Math.log10(Math.max(value, 1)) * 180)
+    const duration = Math.min(720, 360 + Math.log10(Math.max(value, 1)) * 140)
     let frame = 0
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration)

@@ -1372,7 +1372,21 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
                     <ProviderIcon id={form.preset || 'newapi'} size={16} className="api-hop-logo" />
                     <div className="api-hop-copy">
                       <span className="api-hop-kicker">{hopKicker}</span>
-                      <strong>{form.name || selectedPreset?.name || a.noNode}</strong>
+                      <div className="api-hop-title">
+                        <strong>{form.name || selectedPreset?.name || a.noNode}</strong>
+                        {selectedPreset?.site ? (
+                          <a
+                            className="api-hop-site"
+                            href={selectedPreset.site}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={a.openSite}
+                          >
+                            {a.openSite}
+                            <span aria-hidden="true"> ↗</span>
+                          </a>
+                        ) : null}
+                      </div>
                     </div>
                     <em className="api-hop-host">
                       {probeEcho
@@ -1453,13 +1467,27 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
                     </label>
 
                     <label className={'api-field api-field-full' + (readySteps.key ? ' is-filled' : '')}>
-                      <span>
-                        API Key
-                        {readySteps.key ? (
-                          <i className="api-field-ok" aria-hidden="true" />
-                        ) : (
-                          <em className="api-field-need">{a.required}</em>
-                        )}
+                      <span className="api-field-label-row">
+                        <span className="api-field-label-main">
+                          API Key
+                          {readySteps.key ? (
+                            <i className="api-field-ok" aria-hidden="true" />
+                          ) : (
+                            <em className="api-field-need">{a.required}</em>
+                          )}
+                        </span>
+                        {selectedPreset?.site ? (
+                          <a
+                            className="api-get-key"
+                            href={selectedPreset.site}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            {a.getKey}
+                            <span aria-hidden="true"> ↗</span>
+                          </a>
+                        ) : null}
                       </span>
                       <div className="api-key-row">
                         <input

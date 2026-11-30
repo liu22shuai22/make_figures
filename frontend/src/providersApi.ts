@@ -9,6 +9,8 @@ export interface ProviderPreset {
   base_url: string
   model: string
   hint: string
+  /** 控制台 / 密钥页，用于「获取密钥」跳转 */
+  site?: string
   default_key: string
 }
 

@@ -551,7 +551,7 @@ export default function Welcome({
         <div className="brand">
           <BrandMark />
           <div className="brand-text">
-            <strong className="welcome-brand">ERFlow</strong>
+            <strong className="welcome-brand">{t.brandName}</strong>
             <span className="welcome-brand-sub">{t.brandSub}</span>
           </div>
         </div>
@@ -1048,6 +1048,7 @@ export default function Welcome({
 
       <SiteFooter
         onWorkbench={onOpen}
+        brandName={t.brandName}
         note={t.footNote}
         badge={t.footBadge}
         tagline={t.footTagline}

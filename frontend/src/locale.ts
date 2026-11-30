@@ -26,7 +26,8 @@ export function applyLocale(locale: Locale, persist = true) {
 /** 欢迎页文案：中英对照；工作台本轮仍用中文界面 */
 export const welcomeCopy = {
   zh: {
-    brandSub: '中文语义沙工作台',
+    brandName: 'Semantic Sand',
+    brandSub: '自然语言凝成可编辑的结构',
     github: '在 GitHub 上查看源码',
     login: '登录',
     logout: '退出登录',
@@ -161,10 +162,11 @@ export const welcomeCopy = {
     specPerEntity: '每个实体',
     specFoot: '就是',
     specFootAfter: '：工作台里改这份结构，图跟着重排。',
-    pageTitle: 'ERFlow · 用自然语言生成语义沙',
+    pageTitle: 'Semantic Sand · 自然语言凝成可编辑的结构',
   },
   en: {
-    brandSub: 'Semantic Sand workbench',
+    brandName: 'Semantic Sand',
+    brandSub: 'Natural language into editable structure',
     github: 'View source on GitHub',
     login: 'Sign in',
     logout: 'Sign out',
@@ -299,7 +301,7 @@ export const welcomeCopy = {
     specPerEntity: 'per entity',
     specFoot: 'This is',
     specFootAfter: ': edit the structure in the workbench and the figure re-layouts.',
-    pageTitle: 'ERFlow · Semantic Sand from natural language',
+    pageTitle: 'Semantic Sand · editable diagrams from natural language',
   },
 } as const
 
