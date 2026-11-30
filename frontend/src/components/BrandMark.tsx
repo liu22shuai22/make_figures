@@ -5,10 +5,8 @@ interface BrandMarkProps {
 }
 
 /**
- * 品牌标记：把 E-R 记法本身做成图标——
- * 实体矩形 + 关系菱形 + 属性椭圆，三角构图、斜向连线。
- * 构图要点：三个图形的包围盒要近似以 (16,16) 为光学中心，
- * 矩形内孔 ≥7×4 单位，否则小尺寸下白色描边会糊成实心色块。
+ * 品牌标记：语义沙——描述行与沙粒凝成可编辑结构。
+ * 沙点在小尺寸下用实心圆，节点用描边，避免糊成一团。
  */
 export default function BrandMark({ size = 34, className }: BrandMarkProps) {
   return (
@@ -22,31 +20,38 @@ export default function BrandMark({ size = 34, className }: BrandMarkProps) {
       aria-hidden="true"
     >
       <svg viewBox="0 0 32 32" width={size} height={size} fill="none" aria-hidden="true">
-        {/* 实体：矩形（左上） */}
-        <rect
-          x="4.5"
-          y="6"
-          width="11"
-          height="7.5"
-          rx="2.2"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-        />
-        {/* 实体 — 关系 连线 */}
-        <path d="M15.5 9.75h2.7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-        {/* 关系：菱形（右上） */}
+        {/* 描述行 */}
+        <path d="M5 8.2h7.5" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" />
+        <path d="M5 11.8h5.8" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" />
+        {/* 沙粒：由疏到密，暗示「语义沙」凝结 */}
+        <circle cx="6.2" cy="16.2" r="0.95" fill="currentColor" />
+        <circle cx="9.1" cy="15.4" r="0.85" fill="currentColor" />
+        <circle cx="8.2" cy="18.1" r="0.75" fill="currentColor" />
+        <circle cx="11.4" cy="17.2" r="1.05" fill="currentColor" />
+        <circle cx="12.6" cy="14.8" r="0.7" fill="currentColor" />
+        <circle cx="14.2" cy="16.6" r="0.9" fill="currentColor" />
+        {/* 凝成箭头 */}
+        <path d="M15.4 13h2.6" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" />
         <path
-          d="M22.8 5.15 27.4 9.75 22.8 14.35 18.2 9.75Z"
-          fill="none"
+          d="M16.8 11.2 19.2 13 16.8 14.8"
           stroke="currentColor"
-          strokeWidth="1.6"
+          strokeWidth="1.65"
+          strokeLinecap="round"
           strokeLinejoin="round"
         />
-        {/* 实体 — 属性 斜向连线 */}
-        <path d="M10 13.5 14 20" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-        {/* 属性：椭圆（下方居中） */}
-        <ellipse cx="16" cy="23.2" rx="5" ry="3.4" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        {/* 结构节点图 */}
+        <circle cx="24.2" cy="9.2" r="3" stroke="currentColor" strokeWidth="1.65" />
+        <circle cx="20.4" cy="22.4" r="3" stroke="currentColor" strokeWidth="1.65" />
+        <circle cx="26.9" cy="22.4" r="3" stroke="currentColor" strokeWidth="1.65" />
+        <path
+          d="M24.2 12.2v5.4M22.4 20.3l-1.1 1M25.9 20.3l1.1 1"
+          stroke="currentColor"
+          strokeWidth="1.65"
+          strokeLinecap="round"
+        />
+        {/* 落在结构旁的余沙 */}
+        <circle cx="28.6" cy="14.2" r="0.7" fill="currentColor" />
+        <circle cx="17.8" cy="20.8" r="0.65" fill="currentColor" />
       </svg>
     </span>
   )

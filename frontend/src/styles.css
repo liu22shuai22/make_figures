@@ -2009,7 +2009,7 @@ a.brand:hover .brand-text h1 {
   color: var(--accent-ink);
 }
 
-/* 品牌标记：蓝底 + 白色线稿（E-R 记法），轻微渐变与内高光让它有实体感 */
+/* 品牌标记：蓝底 + 白色线稿（描述凝成通用结构），轻微渐变与内高光 */
 .brand-mark {
   display: inline-grid;
   place-items: center;
