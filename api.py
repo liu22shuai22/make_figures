@@ -427,7 +427,31 @@ def providers_list_models(body: ModelsProbeRequest):
 
 
 @app.post("/api/assistant/turn")
-def assistant_turn(body: AssistantTurnRequest, authorization: str | None = Header(default=None)):
+async def assistant_turn(http_request: Request, body: AssistantTurnRequest, authorization: str | None = Header(default=None)):
+    scope = current_scope.get()
+    async def watch_disconnect():
+        while True:
+            if await http_request.is_disconnected():
+                if scope:
+                    scope.cancelled.set()
+                return
+            await anyio.sleep(0.2)
+    failure = None
+    result = None
+    async with anyio.create_task_group() as group:
+        group.start_soon(watch_disconnect)
+        try:
+            result = await run_in_threadpool(_assistant_turn_sync, body, authorization)
+        except Exception as error:
+            failure = error
+        finally:
+            group.cancel_scope.cancel()
+    if failure is not None:
+        raise failure
+    return result
+
+
+def _assistant_turn_sync(body: AssistantTurnRequest, authorization: str | None = Header(default=None)):
     """One turn on the assistant execution plane (FAQ / refuse / tools)."""
     from assistant import run_turn
 

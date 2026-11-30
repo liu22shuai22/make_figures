@@ -27,4 +27,6 @@ def run_turn(
         authenticated=bool(authenticated),
         history=normalize_history(history),
     )
-    return execute_turn(ctx)
+    from .runtime import turn_budget
+    with turn_budget():
+        return execute_turn(ctx)

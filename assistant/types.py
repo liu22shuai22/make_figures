@@ -43,6 +43,8 @@ class TurnResult:
     cardinality: dict[str, Any] | None = None
     trace: dict[str, Any] = field(default_factory=dict)
 
+    edits: list[dict[str, Any]] = field(default_factory=list)
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "band": self.band,
@@ -51,4 +53,5 @@ class TurnResult:
             "actions": self.actions,
             "cardinality": self.cardinality,
             "trace": self.trace,
+            "edits": self.edits,
         }

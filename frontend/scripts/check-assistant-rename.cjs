@@ -3,7 +3,7 @@ const ts = require('typescript')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const path = require('node:path')
-const output = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/assistantRename.ts'), 'utf8'), {
+const output = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/assistantEdits.ts'), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText
 const sandbox = { exports: {}, structuredClone }

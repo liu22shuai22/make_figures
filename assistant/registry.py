@@ -6,6 +6,8 @@ from collections.abc import Callable
 from .tools import cardinality, faq, review, usage_info, web_lookup, rename, attribute, delete_attribute, usecase_link, usecase_node
 from .policy import check_access
 from .types import TurnContext, TurnResult
+from .catalog import CATALOG
+from .proposals import normalize_suggestions
 
 ToolFn = Callable[[TurnContext], TurnResult]
 
@@ -25,6 +27,8 @@ TOOLS: dict[str, ToolFn] = {
 }
 
 
+assert set(TOOLS) == set(CATALOG), "Tool handlers and catalog must match"
+
 def run_tool(name: str, ctx: TurnContext) -> TurnResult:
     blocked = check_access(name, ctx)
     if blocked:
@@ -32,4 +36,4 @@ def run_tool(name: str, ctx: TurnContext) -> TurnResult:
     tool = TOOLS.get(name)
     if tool is None:
         return faq.refuse_scope(ctx)
-    return tool(ctx)
+    return normalize_suggestions(ctx, tool(ctx))

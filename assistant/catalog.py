@@ -1,0 +1,35 @@
+"""Single source of tool access, routing and execution capabilities."""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class ToolDefinition:
+    band: str
+    login: bool = False
+    kinds: frozenset | None = None
+    workbench: bool = False
+    terminal: bool = False
+    loopable: bool = False
+    combinable: bool = False
+    edit: str | None = None
+
+
+def edit(operation, kinds):
+    return ToolDefinition("product_tool", True, frozenset(kinds), True, True,
+                          loopable=operation == "cardinality", combinable=operation == "cardinality", edit=operation)
+
+
+CATALOG = {
+    "faq.answer": ToolDefinition("local_faq", loopable=True, combinable=True),
+    "scope.refuse": ToolDefinition("refuse", terminal=True),
+    "usage.explain_channel": ToolDefinition("local_faq", loopable=True, combinable=True),
+    "usage.explain": ToolDefinition("local_faq", loopable=True, combinable=True),
+    "draft.open_review": ToolDefinition("open_review", kinds=frozenset({"er", "usecase"}), workbench=True, loopable=True, combinable=True),
+    "web.lookup": ToolDefinition("web_search", login=True, loopable=True),
+    "draft.propose_cardinality": edit("cardinality", {"er"}),
+    "draft.propose_rename": edit("rename", {"er", "usecase"}),
+    "draft.propose_attribute": edit("add_attribute", {"er"}),
+    "draft.propose_delete_attribute": edit("delete_attribute", {"er"}),
+    "draft.propose_link": edit("usecase_link", {"usecase"}),
+    "draft.propose_node": edit("usecase_node", {"usecase"}),
+}

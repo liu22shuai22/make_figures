@@ -1,4 +1,4 @@
-import type { RenameDraft } from './assistantRename'
+import type { EditDraft } from './assistantEdits'
 import { DEFAULT_RENDER_STYLE, type RenderStyle } from './types'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
@@ -493,7 +493,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
 
   const activeKind = useRef(isUseCase)
   useLayoutEffect(() => { activeKind.current = isUseCase }, [isUseCase])
-  const applyRename = useCallback(async (source: RenameDraft, draft: RenameDraft, kind: 'er' | 'usecase') => {
+  const applyRename = useCallback(async (source: EditDraft, draft: EditDraft, kind: 'er' | 'usecase') => {
     if (generatingRef.current || submitting.current || activeKind.current !== (kind === 'usecase')) return false
     if (kind === 'usecase' && 'actors' in source && 'actors' in draft) {
       if (currentUcSpec.current !== source) return false

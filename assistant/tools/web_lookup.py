@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from request_limits import BusyError
+from assistant.runtime import TurnStopped
 
 import json
 import logging
@@ -53,6 +54,8 @@ def lookup(ctx: TurnContext) -> TurnResult:
     page = None
     try:
         page = _wikipedia_summary(query, locale)
+    except TurnStopped:
+        raise
     except Exception as error:  # noqa: BLE001
         wiki_error = type(error).__name__
         logger.warning("Wikipedia lookup failed (%s)", wiki_error)
@@ -412,6 +415,8 @@ def _model_brief_answer(query: str, locale: Locale) -> str | None:
             system_prompt=system,
             on_usage=record_usage,
         )
+    except TurnStopped:
+        raise
     except BusyError:
         logger.info("Model brief fallback busy; returning encyclopedia miss")
         return None
@@ -425,8 +430,12 @@ def _model_brief_answer(query: str, locale: Locale) -> str | None:
 def _http_json(url: str):
     req = urllib.request.Request(url, headers={"User-Agent": _UA, "Accept": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+        from assistant.runtime import io_timeout, read_payload
+        with urllib.request.urlopen(req, timeout=io_timeout(_TIMEOUT)) as resp:
+            payload = read_payload(resp, 1024 * 1024)
+            if len(payload) > 1024 * 1024:
+                raise ValueError("Lookup response too large")
+            return json.loads(payload.decode("utf-8"))
     except urllib.error.HTTPError as error:
         if error.code == 404:
             return None

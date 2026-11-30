@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from request_limits import BusyError
+from assistant.runtime import TurnStopped
 
 import logging
 
@@ -13,13 +14,10 @@ from .types import Band, Locale, RoutePlan, TurnContext
 
 logger = logging.getLogger(__name__)
 
-_BAND_TOOLS: dict[Band, set[str]] = {
-    "local_faq": {"faq.answer", "usage.explain_channel", "usage.explain"},
-    "product_tool": {"draft.propose_cardinality", "draft.propose_rename", "draft.propose_attribute", "draft.propose_delete_attribute", "draft.propose_link", "draft.propose_node"},
-    "refuse": {"scope.refuse"},
-    "open_review": {"draft.open_review"},
-    "web_search": {"web.lookup"},
-}
+from .catalog import CATALOG
+_BAND_TOOLS = {band: {name for name, tool in CATALOG.items() if tool.band == band}
+               for band in {tool.band for tool in CATALOG.values()}}
+
 
 
 def route(ctx: TurnContext) -> RoutePlan:
@@ -66,6 +64,8 @@ def can_model_route(ctx: TurnContext) -> bool:
         from llm_providers import active_provider
 
         entry = active_provider()
+    except TurnStopped:
+        raise
     except BusyError:
         return False
     except Exception:  # noqa: BLE001
@@ -86,6 +86,8 @@ def try_model_route(ctx: TurnContext) -> RoutePlan | None:
             return None
         plan.reason = f"model:{plan.reason}" if plan.reason else "model"
         return plan
+    except TurnStopped:
+        raise
     except BusyError:
         logger.info("Assistant model router busy; using rule route")
         return None

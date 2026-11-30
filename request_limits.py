@@ -57,6 +57,10 @@ def admit(owner, kind):
 def model_admitted(function):
     @wraps(function)
     def wrapped(*args, **kwargs):
+        from assistant.runtime import current_budget
+        budget = current_budget.get()
+        if budget:
+            kwargs["timeout"] = budget.model_timeout(kwargs.get("timeout", 180))
         from request_scope import current_scope
         scope = current_scope.get()
         if scope is None or scope.model_depth:
@@ -64,6 +68,8 @@ def model_admitted(function):
         if not scope.username:
             raise BusyError("请先登录，再调用模型")
         with admit("account:" + scope.username, "model"):
+            if budget:
+                kwargs["timeout"] = min(kwargs["timeout"], budget.remaining())
             if not model_slot.acquire(blocking=False):
                 raise BusyError("模型任务繁忙，请稍后重试")
             scope.model_depth += 1

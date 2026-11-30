@@ -1,7 +1,7 @@
 import { newUseCaseLink, newActor, newUseCase } from './usecaseSpec'
-import type { RenameChoice, RenameDraft, RenamePlan } from './assistantRename'
+import type { EditChoice, EditDraft, EditPlan } from './assistantEdits'
 
-export function buildUseCaseLinkPlan(source: RenameDraft, choice: RenameChoice): RenamePlan | null {
+export function buildUseCaseLinkPlan(source: EditDraft, choice: EditChoice): EditPlan | null {
   if (!('actors' in source) || !choice || typeof choice.target !== 'string') return null
   const match = /^link:(add|delete):(\d+):(\d+)$/.exec(choice.target)
   if (!match) return null
@@ -33,7 +33,7 @@ export function buildUseCaseLinkPlan(source: RenameDraft, choice: RenameChoice):
   return { source, draft, choice, kind: 'usecase', operation: match[1] === 'add' ? 'add_link' : 'delete_link' }
 }
 
-export function buildUseCaseNodePlan(source: RenameDraft, choice: RenameChoice): RenamePlan | null {
+export function buildUseCaseNodePlan(source: EditDraft, choice: EditChoice): EditPlan | null {
   if (!('actors' in source) || !choice || typeof choice.target !== 'string' || typeof choice.newName !== 'string') return null
   const match = /^node:(actor|usecase):(\d+)$/.exec(choice.target)
   const name = choice.newName.trim()

@@ -89,8 +89,11 @@ class PublicHTTPS(urllib.request.HTTPSHandler):
 
 
 def model_urlopen(request, timeout):
+    from assistant.runtime import io_timeout
+    timeout = io_timeout(timeout)
     if current_scope.get() is None:
         return urllib.request.urlopen(request, timeout=timeout)
     validate_endpoint(request.full_url)
+    timeout = io_timeout(timeout)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect(), PublicHTTPS())
     return opener.open(request, timeout=timeout)

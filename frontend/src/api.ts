@@ -12,7 +12,7 @@ import type {
 } from './types'
 import type { CardinalityChoice } from './assistantCardinality'
 
-type ApiErrorKind = 'network' | 'timeout' | 'http' | 'shape'
+type ApiErrorKind = 'network' | 'timeout' | 'http' | 'shape' | 'cancelled'
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind
@@ -53,10 +53,20 @@ export interface ModelReview {
 
 export type AssistantBand = 'local_faq' | 'product_tool' | 'refuse' | 'open_review' | 'web_search'
 
+export interface EditSuggestion {
+  version: 1
+  id: string
+  operation: 'rename' | 'add_attribute' | 'delete_attribute' | 'usecase_link' | 'usecase_node' | 'cardinality'
+  draft_version: string
+  diagram_kind: 'er' | 'usecase'
+  choices: Array<import('./assistantEdits').EditChoice | CardinalityChoice>
+}
+
 export interface AssistantTurnResult {
+  edits?: EditSuggestion[]
   band: AssistantBand
   messages: Array<{ role: 'bot'; text: string; band?: AssistantBand; trace?: Record<string, unknown> }>
-  actions: Array<{ type: string; choices?: import('./assistantRename').RenameChoice[] }>
+  actions: Array<{ type: string; choices?: import('./assistantEdits').EditChoice[] }>
   cardinality: { choices: CardinalityChoice[]; model: string } | null
   trace?: Record<string, unknown>
 }
@@ -90,6 +100,7 @@ export async function assistantTurn(input: {
   diagram_kind?: string
   spec?: JsonSpec | UseCaseJsonSpec | null
   token?: string
+  signal?: AbortSignal
   history?: Array<{ role: 'user' | 'bot'; text: string; band?: string; topic?: string }>
 }): Promise<AssistantTurnResult> {
   const result = await postJson(
@@ -104,6 +115,7 @@ export async function assistantTurn(input: {
     },
     {
       token: input.token,
+      signal: input.signal,
       timeoutMs: 32_000,
       timeoutMessage: '助手响应超时，请稍后重试。',
     },
@@ -124,11 +136,23 @@ export async function assistantTurn(input: {
   ) {
     throw new ApiError('助手未返回有效结果。', 'shape')
   }
+  if (body.edits !== undefined && (!Array.isArray(body.edits) || body.edits.some(edit =>
+    !edit || edit.version !== 1 || typeof edit.id !== 'string' || typeof edit.draft_version !== 'string'
+    || !['er', 'usecase'].includes(edit.diagram_kind)
+    || !['rename', 'add_attribute', 'delete_attribute', 'usecase_link', 'usecase_node', 'cardinality'].includes(edit.operation)
+    || !Array.isArray(edit.choices)))) throw new ApiError('助手编辑建议协议无效。', 'shape')
+  const cardinalityEdit = body.edits?.find(edit => edit.operation === 'cardinality')
   return {
     band: body.band,
     messages: body.messages,
-    actions: Array.isArray(body.actions) ? body.actions : [],
-    cardinality: body.cardinality ?? null,
+    actions: body.edits ? [
+      ...(Array.isArray(body.actions) ? body.actions.filter(a => !['rename', 'add_attribute', 'delete_attribute', 'usecase_link', 'usecase_node'].includes(a.type)) : []),
+      ...body.edits.filter(e => e.operation !== 'cardinality').map(e => ({ type: e.operation, choices: e.choices as import('./assistantEdits').EditChoice[] })),
+    ] : Array.isArray(body.actions) ? body.actions : [],
+    edits: body.edits,
+    cardinality: cardinalityEdit ? {
+      choices: cardinalityEdit.choices as CardinalityChoice[], model: body.cardinality?.model ?? '',
+    } : body.cardinality ?? null,
     trace: body.trace,
   }
 }
@@ -203,9 +227,12 @@ export async function reviewSpec(spec: JsonSpec, token: string): Promise<ModelRe
 async function postJson(
   path: string,
   payload: unknown,
-  options: { timeoutMs: number; timeoutMessage: string; token?: string },
+  options: { timeoutMs: number; timeoutMessage: string; token?: string; signal?: AbortSignal },
 ): Promise<RawResponse> {
   const controller = new AbortController()
+  const cancel = () => controller.abort()
+  options.signal?.addEventListener('abort', cancel, { once: true })
+  if (options.signal?.aborted) controller.abort()
   const timer = window.setTimeout(() => controller.abort(), options.timeoutMs)
   try {
     const needsChannel = path.startsWith('/api/generate') || path.startsWith('/api/assistant/')
@@ -221,7 +248,7 @@ async function postJson(
       })
       if (response.status === 401) invalidateSession(options.token)
     } catch (error) {
-      if ((error as Error)?.name === 'AbortError') throw new ApiError(options.timeoutMessage, 'timeout')
+      if ((error as Error)?.name === 'AbortError') throw new ApiError(options.signal?.aborted ? '已停止本轮请求。' : options.timeoutMessage, options.signal?.aborted ? 'cancelled' : 'timeout')
       throw new ApiError(NETWORK_HINT, 'network')
     }
 
@@ -235,7 +262,11 @@ async function postJson(
       }
     }
     return { status: response.status, data, rawBody }
+  } catch (error) {
+    if ((error as Error)?.name === 'AbortError') throw new ApiError(options.signal?.aborted ? '已停止本轮请求。' : options.timeoutMessage, options.signal?.aborted ? 'cancelled' : 'timeout')
+    throw error
   } finally {
+    options.signal?.removeEventListener('abort', cancel)
     window.clearTimeout(timer)
   }
 }

@@ -97,20 +97,10 @@ def force_plan(ctx: TurnContext) -> RoutePlan | None:
 
 
 # (allowed surfaces, login required, supported diagram kinds). Local checks are available to guests.
-_ACCESS = {
-    "faq.answer": ({"welcome", "workbench"}, False, None),
-    "usage.explain_channel": ({"welcome", "workbench"}, False, None),
-    "usage.explain": ({"welcome", "workbench"}, False, None),
-    "scope.refuse": ({"welcome", "workbench"}, False, None),
-    "web.lookup": ({"welcome", "workbench"}, True, None),
-    "draft.open_review": ({"workbench"}, False, {"er", "usecase"}),
-    "draft.propose_cardinality": ({"workbench"}, True, {"er"}),
-    "draft.propose_rename": ({"workbench"}, True, {"er", "usecase"}),
-    "draft.propose_attribute": ({"workbench"}, True, {"er"}),
-    "draft.propose_delete_attribute": ({"workbench"}, True, {"er"}),
-    "draft.propose_link": ({"workbench"}, True, {"usecase"}),
-    "draft.propose_node": ({"workbench"}, True, {"usecase"}),
-}
+from .catalog import CATALOG
+_ACCESS = {name: ({"workbench"} if tool.workbench else {"welcome", "workbench"}, tool.login, tool.kinds)
+           for name, tool in CATALOG.items()}
+
 
 
 def check_access(name: str, ctx: TurnContext) -> TurnResult | None:

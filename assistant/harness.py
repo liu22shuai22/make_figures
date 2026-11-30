@@ -19,13 +19,10 @@ logger = logging.getLogger(__name__)
 # Explicit multi-tool: connectors, hard cap, product tools (no web / refuse).
 _SEPARATOR = re.compile(r"[；;。？?]|(?:然后|并且|顺便|再帮我|同时)|\band (?:then|also)\b", re.I)
 _MAX_PARTS = 3
-_COMBINABLE_TOOLS = frozenset({
-    "faq.answer",
-    "usage.explain_channel",
-    "usage.explain",
-    "draft.open_review",
-    "draft.propose_cardinality",
-})
+from .catalog import CATALOG
+from .runtime import TurnStopped, check_budget, current_budget
+_COMBINABLE_TOOLS = frozenset(name for name, tool in CATALOG.items() if tool.combinable)
+
 
 
 def _requests(ctx: TurnContext) -> list[tuple[TurnContext, RoutePlan | None]]:
@@ -75,55 +72,69 @@ def _run_sequence(ctx, clauses, steps, start, eligible, record, *, agent_loop: b
     stop_reason = "done"
     looped = False
 
-    for request, plan in clauses:
-        plan = plan or route(request)
-        while True:
-            tool = plan.tool or "scope.refuse"
-            model_route = str(plan.reason).startswith("model:") or plan.reason in {"model", "loop:model"}
-            route_label = "loop" if str(plan.reason).startswith("loop:") else ("model" if model_route else "rule")
-            record("route", tool, route_label, planned_at)
-            called_at = perf_counter()
-            try:
-                result = run_tool(tool, request)
-            except BusyError:
-                raise
-            except Exception:
-                logger.exception("Assistant tool failed: %s", tool)
-                text = "这一步执行失败，请稍后重试。" if ctx.locale == "zh" else "This step failed. Please try again."
-                result = TurnResult(plan.band, [TurnMessage("bot", text)], trace={"tool": tool, "error": "internal"})
-            status = tool_status(result)
-            record("tool", tool, status, called_at)
-            tools_run.append(tool)
-            for message in result.messages:
-                message.band, message.trace = result.band, dict(result.trace)
-            merged.band = result.band
-            merged.messages.extend(result.messages)
-            merged.actions.extend(result.actions)
-            merged.cardinality = result.cardinality or merged.cardinality
-            merged.trace = {
-                **result.trace,
-                "route_band": plan.band,
-                "route_tool": tool,
-                "route_reason": plan.reason,
-                "routed_by_model": model_route,
-                "model_router_eligible": eligible,
-            }
-            planned_at = perf_counter()
+    try:
+        for request, plan in clauses:
+            check_budget()
+            plan = plan or route(request)
+            while True:
+                tool = plan.tool or "scope.refuse"
+                model_route = str(plan.reason).startswith("model:") or plan.reason in {"model", "loop:model"}
+                route_label = "loop" if str(plan.reason).startswith("loop:") else ("model" if model_route else "rule")
+                record("route", tool, route_label, planned_at)
+                called_at = perf_counter()
+                try:
+                    check_budget()
+                    result = run_tool(tool, request)
+                except (BusyError, TurnStopped):
+                    raise
+                except Exception:
+                    logger.exception("Assistant tool failed: %s", tool)
+                    text = "这一步执行失败，请稍后重试。" if ctx.locale == "zh" else "This step failed. Please try again."
+                    result = TurnResult(plan.band, [TurnMessage("bot", text)], trace={"tool": tool, "error": "internal"})
+                status = tool_status(result)
+                record("tool", tool, status, called_at)
+                tools_run.append(tool)
+                for message in result.messages:
+                    message.band, message.trace = result.band, dict(result.trace)
+                merged.band = result.band
+                merged.messages.extend(result.messages)
+                merged.actions.extend(result.actions)
+                merged.edits.extend(result.edits)
+                merged.cardinality = result.cardinality or merged.cardinality
+                merged.trace = {
+                    **result.trace,
+                    "route_band": plan.band,
+                    "route_tool": tool,
+                    "route_reason": plan.reason,
+                    "routed_by_model": model_route,
+                    "model_router_eligible": eligible,
+                }
+                planned_at = perf_counter()
 
-            if not agent_loop:
-                break
-            if len(tools_run) >= MAX_AGENT_STEPS:
-                stop_reason = "max_steps"
-                break
-            nxt = decide_continue(ctx, tools_run=tools_run, last_tool=tool, last_result=result)
-            if nxt is None:
-                stop_reason = "done"
-                break
-            looped = True
-            plan = nxt
-            record("loop", nxt.tool or "continue", nxt.reason or "continue", planned_at)
-            planned_at = perf_counter()
+                if not agent_loop:
+                    break
+                if len(tools_run) >= MAX_AGENT_STEPS:
+                    stop_reason = "max_steps"
+                    break
+                check_budget()
+                nxt = decide_continue(ctx, tools_run=tools_run, last_tool=tool, last_result=result)
+                if nxt is None:
+                    stop_reason = "done"
+                    break
+                looped = True
+                plan = nxt
+                record("loop", nxt.tool or "continue", nxt.reason or "continue", planned_at)
+                planned_at = perf_counter()
 
+    except (TurnStopped, BusyError) as error:
+        if isinstance(error, BusyError) and not merged.messages:
+            raise
+        stop_reason = error.reason if isinstance(error, TurnStopped) else "busy"
+        text = "本轮已停止，已保留完成的结果；未完成的操作请重新提出。" if ctx.locale == "zh" else "Turn stopped. Completed results are kept; request unfinished actions again."
+        merged.messages.append(TurnMessage("bot", text))
+        record("runtime", "stop", stop_reason, planned_at)
+    budget = current_budget.get()
+    merged.trace["runtime"] = {"stop_reason": stop_reason, "model_calls": budget.model_calls if budget else 0}
     merged.trace["steps"] = steps
     merged.trace["tools"] = tools_run
     merged.trace["combined"] = len(tools_run) > 1 and not looped

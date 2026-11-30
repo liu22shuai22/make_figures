@@ -1,6 +1,7 @@
 """Credentials and identity scoped to a single HTTP request."""
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from threading import Event
 
 @dataclass
 class RequestScope:
@@ -8,5 +9,6 @@ class RequestScope:
     store: dict = field(default_factory=lambda: {"active_id": None, "providers": []})
     endpoints: dict = field(default_factory=dict)
     model_depth: int = 0
+    cancelled: Event = field(default_factory=Event)
 
 current_scope: ContextVar[RequestScope | None] = ContextVar("erflow_request", default=None)

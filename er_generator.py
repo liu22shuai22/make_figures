@@ -507,6 +507,11 @@ def _read_siliconflow_stream(response, deadline, usage=None):
         return LLMStreamInterruptedError(f"模型流式连接提前关闭（{detail}）", "".join(chunks))
 
     while time.monotonic() < deadline:
+        from assistant.runtime import check_budget, io_timeout
+        check_budget()
+        sock = getattr(getattr(getattr(response, 'fp', None), 'raw', None), '_sock', None)
+        if sock:
+            sock.settimeout(io_timeout(max(0.001, deadline - time.monotonic())))
         try:
             line = response.readline(limit - read_bytes + 1)
         except (ConnectionResetError, ConnectionAbortedError, IncompleteRead):
@@ -517,6 +522,7 @@ def _read_siliconflow_stream(response, deadline, usage=None):
             if chunks:
                 raise interrupted() from None
             raise
+        check_budget()
         if not line:
             if finished:
                 return result()
@@ -591,7 +597,8 @@ def _http_json(url, headers, body, timeout=180, *, stream=None, on_usage=None):
             if stream and getattr(resp, "headers", {}).get("Content-Type", "").lower().startswith("text/event-stream"):
                 return _read_siliconflow_stream(resp, deadline, usage)
             limit = 1024 * 1024
-            payload = resp.read(limit + 1)
+            from assistant.runtime import read_payload
+            payload = read_payload(resp, limit)
             if len(payload) > limit:
                 raise LLMError("大模型接口的响应过大")
             return _parse_chat_payload(payload, usage)

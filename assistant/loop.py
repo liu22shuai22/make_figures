@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from request_limits import BusyError
+from assistant.runtime import TurnStopped
 
 import logging
 import re
@@ -15,14 +16,9 @@ logger = logging.getLogger(__name__)
 MAX_AGENT_STEPS = 3
 
 # Tools that may run inside the loop (and may be chosen as a continue target).
-LOOPABLE_TOOLS = frozenset({
-    "faq.answer",
-    "usage.explain_channel",
-    "usage.explain",
-    "draft.open_review",
-    "web.lookup",
-    "draft.propose_cardinality",
-})
+from .catalog import CATALOG
+LOOPABLE_TOOLS = frozenset(name for name, tool in CATALOG.items() if tool.loopable)
+
 
 _STOP_STATUSES = frozenset({
     "error", "internal", "timeout", "llm", "config", "shape", "refused",
@@ -52,9 +48,7 @@ def decide_continue(
     """Return the next plan, or None to stop."""
     if len(tools_run) >= MAX_AGENT_STEPS:
         return None
-    if last_tool in {"draft.propose_cardinality", "draft.propose_rename", "draft.propose_attribute", "draft.propose_delete_attribute", "draft.propose_link", "draft.propose_node"}:
-        return None
-    if last_tool == "scope.refuse":
+    if last_tool in CATALOG and CATALOG[last_tool].terminal:
         return None
     status = tool_status(last_result)
     # FAQ miss is band=refuse with hit=False; still allow a follow-up encyclopedia try.
@@ -122,6 +116,8 @@ def _model_continue(
         return None
     try:
         raw = _call_continue_model(ctx, tools_run, last_tool, status, remaining)
+    except TurnStopped:
+        raise
     except BusyError:
         logger.info("Agent continue model busy; keeping completed results")
         return None

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { reviewSpec, type ModelReview } from '../api'
 import { toJsonSpec, type Issue } from '../spec'
 import type { SpecDraft } from '../types'
-import type { RenameDraft } from '../assistantRename'
+import type { EditDraft } from '../assistantEdits'
 import type { UseCaseSpecDraft } from '../types'
 import { useLocale } from '../LocaleContext'
 
@@ -14,7 +14,7 @@ export interface AssistantDraft {
   onLocate: (id: string) => void
   applyCardinality?: (source: SpecDraft, draft: SpecDraft) => Promise<boolean>
   useCaseSpec?: UseCaseSpecDraft
-  applyRename?: (source: RenameDraft, draft: RenameDraft, kind: 'er' | 'usecase') => Promise<boolean>
+  applyRename?: (source: EditDraft, draft: EditDraft, kind: 'er' | 'usecase') => Promise<boolean>
 }
 
 interface Props extends AssistantDraft {

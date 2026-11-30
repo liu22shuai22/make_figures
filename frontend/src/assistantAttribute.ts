@@ -1,8 +1,8 @@
 import { newAttr } from './spec'
-import type { RenameChoice, RenameDraft, RenamePlan } from './assistantRename'
+import type { EditChoice, EditDraft, EditPlan } from './assistantEdits'
 
 /** Validate the proposal again at the trust boundary; add only one new ID. */
-export function buildAttributePlan(source: RenameDraft, choice: RenameChoice): RenamePlan | null {
+export function buildAttributePlan(source: EditDraft, choice: EditChoice): EditPlan | null {
   if (!('entities' in source) || !choice || typeof choice.target !== 'string' || typeof choice.newName !== 'string'
       || typeof choice.pk !== 'boolean') return null
   const name = choice.newName.trim()
@@ -19,7 +19,7 @@ export function buildAttributePlan(source: RenameDraft, choice: RenameChoice): R
   return { source, draft, choice, kind: 'er', operation: 'add_attribute' }
 }
 
-export function buildDeleteAttributePlan(source: RenameDraft, choice: RenameChoice): RenamePlan | null {
+export function buildDeleteAttributePlan(source: EditDraft, choice: EditChoice): EditPlan | null {
   if (!('entities' in source) || !choice || typeof choice.target !== 'string' || choice.pk !== false) return null
   const match = /^(entity|relation):(\d+):attr:(\d+)$/.exec(choice.target)
   if (!match) return null
