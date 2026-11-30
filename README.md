@@ -1,15 +1,27 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" width="72" height="72" alt="Semantic Sand" />
+
 # Semantic Sand
 
-自然语言凝成可编辑的结构 —— 本机可部署的 **E-R 图** 与 **UML 用例图** 工作台。
+**自然语言凝成可编辑的结构**
 
-[简体中文](README.md) · [测试反馈](docs/testing-feedback.md) · [助手使用说明](docs/assistant-user-guide.md) · [执行面说明](docs/assistant-execution-plane.md)
+本机可部署的 E-R 图与 UML 用例图工作台：描述系统 → 生成规格 → 微调布局 → 导出图片。
 
-[功能](#功能) · [能力一览](#能力一览) · [快速开始](#快速开始) · [部署](#部署) · [文档](#文档) · [许可证](#许可证)
+[测试反馈](docs/testing-feedback.md) · [助手使用说明](docs/assistant-user-guide.md) · [执行面说明](docs/assistant-execution-plane.md)
+
+[截图](#截图) · [功能](#功能) · [能力一览](#能力一览) · [快速开始](#快速开始) · [部署](#部署) · [文档](#文档) · [许可证](#许可证)
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
+
+<br />
+
+<img src="docs/images/welcome.jpg" width="920" alt="Semantic Sand 欢迎页" />
+
+</div>
 
 ---
 
@@ -17,22 +29,43 @@
 
 Semantic Sand（语义沙）是自托管的图表工作台：用自然语言描述系统或场景，生成可编辑的 E-R / 用例图规格，在浏览器里改模型、拖拽微调布局，并导出 PNG / SVG / PDF / JSON。
 
-自带多模型渠道接入、按账号 Token 用量、以及「语义沙」助手（问答、结构检查、可确认的草稿编辑）。仓库与部分内部模块仍保留历史名 ERFlow。
+自带多模型渠道接入、按账号 Token 用量，以及「语义沙」助手（问答、结构检查、可确认的草稿编辑）。仓库与部分内部模块仍保留历史名 ERFlow。
 
-> **说明**  
-> - 请使用你自己合法取得的上游 API Key，并遵守各服务商条款与当地法规。  
-> - 本项目默认面向自托管与教学/研发场景；若对外提供公网服务，请自行完成备案、HTTPS、内容与隐私合规。
+> [!NOTE]
+> - 请使用你自己合法取得的上游 API Key，并遵守各服务商条款与当地法规。
+> - 本项目默认面向自托管与教学 / 研发场景；若对外提供公网服务，请自行完成备案、HTTPS、内容与隐私合规。
+
+---
+
+## 截图
+
+界面数据来自本地演示环境，渠道与用量数字因账号而异。点击图片可查看大图。
+
+| 欢迎页 | E-R 工作台 |
+| :---: | :---: |
+| <img src="docs/images/welcome.jpg" width="420" alt="欢迎页" /> | <img src="docs/images/workbench-er.png" width="420" alt="E-R 工作台" /> |
+| 品牌落地与 3D 示例预览 | 描述生成、样例载入与画布工具 |
+
+| 用例图 + 助手 | API 平台 |
+| :---: | :---: |
+| <img src="docs/images/workbench-usecase.png" width="420" alt="用例图工作台与助手" /> | <img src="docs/images/api-platform.png" width="420" alt="API 平台" /> |
+| 用例编辑与语义沙图表助手 | 渠道预设、获取密钥与接线保存 |
+
+<p align="center">
+  <strong>Token 用量</strong><br />
+  <img src="docs/images/token-usage.png" width="720" alt="Token 用量" />
+</p>
 
 ---
 
 ## 功能
 
-- 自然语言生成 E-R 与 UML 用例图规格  
-- 可视化编辑实体 / 联系 / 参与者 / 用例 / include·extend·泛化  
-- 自动排版与拖拽微调；画布比例、字体与线宽可调  
-- 规格 JSON 导入导出；E-R 可保存实体与联系位置  
-- 多模型渠道（硅基流动、DeepSeek、New API、Ollama 等）；API 平台可一键打开官网获取密钥  
-- 账号登录、邮箱验证码注册；按账号统计 Token 用量  
+- 自然语言生成 E-R 与 UML 用例图规格
+- 可视化编辑实体 / 联系 / 参与者 / 用例 / include·extend·泛化
+- 自动排版与拖拽微调；画布比例、字体与线宽可调
+- 规格 JSON 导入导出；E-R 可保存实体与联系位置
+- 多模型渠道（硅基流动、DeepSeek、New API、Ollama 等）；API 平台可一键打开官网获取密钥
+- 账号登录、邮箱验证码注册；按账号统计 Token 用量
 - 语义沙助手：改名、属性增删、基数建议、用例关联与节点新增（确认后才改图）
 
 欢迎页支持中 / 英文与浅色 / 深色主题。
@@ -129,9 +162,7 @@ cd frontend && npm run build
 - 模型出站须为公网 HTTPS:443；拒绝内网与不安全重定向  
 - 国内云用**域名**访问通常需 ICP 备案；未备案域名可能被拦截，可用 IP 自测或境外节点 / Tunnel  
 - 图表字体见 [`fonts/README.md`](fonts/README.md) 与 [`deploy/install-fonts.sh`](deploy/install-fonts.sh)  
-- 并发与限流：`ERFLOW_MODEL_CONCURRENCY` / `ERFLOW_RENDER_CONCURRENCY` 等，详见下文配置说明  
-
-更细的渠道隔离、出站校验与并发策略见下方 [配置与运维](#配置与运维)。
+- 并发与限流：`ERFLOW_MODEL_CONCURRENCY` / `ERFLOW_RENDER_CONCURRENCY` 等，详见下方 [配置与运维](#配置与运维)  
 
 ---
 
@@ -140,7 +171,7 @@ cd frontend && npm run build
 | 文档 | 内容 |
 | --- | --- |
 | [助手使用说明](docs/assistant-user-guide.md) | 改名 / 属性 / 用例编辑示例与验收清单 |
-| [执行面说明](docs/assistant-execution-plane.md) | 路由、工具、权限与验收路径 |
+| [执行面说明](docs/assistant-execution-plane.md) | 路由、工具、权限、运行预算与验收路径 |
 | [测试反馈指引](docs/testing-feedback.md) | Issue 分类与推荐测试范围 |
 | [字体说明](fonts/README.md) | 本机字体与线上拖拽一致性 |
 
@@ -200,7 +231,7 @@ python -X utf8 benchmark_usecase.py --baseline benchmarks/usecase_baseline.json 
 ├── llm_providers.py       # 模型渠道
 ├── assistant/             # 语义沙执行面
 ├── deploy/                # HTTPS 反代等部署示例
-├── docs/                  # 使用与验收说明
+├── docs/                  # 使用说明与界面截图
 ├── examples/              # 样例规格
 ├── tests/                 # 回归
 └── frontend/              # Vite + React 工作台
@@ -223,3 +254,11 @@ python -X utf8 benchmark_usecase.py --baseline benchmarks/usecase_baseline.json 
 本项目以 [Apache License 2.0](LICENSE) 发布；版权与归属见 [NOTICE](NOTICE)。
 
 第三方渠道图标仍按其原许可证使用，见 `frontend/src/assets/providers/LOBE_ICONS_LICENSE`。
+
+---
+
+<div align="center">
+
+如果这个项目对你有帮助，欢迎 Star ⭐
+
+</div>
