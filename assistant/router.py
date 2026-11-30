@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 _BAND_TOOLS: dict[Band, set[str]] = {
     "local_faq": {"faq.answer", "usage.explain_channel", "usage.explain"},
-    "product_tool": {"draft.propose_cardinality", "draft.propose_rename"},
+    "product_tool": {"draft.propose_cardinality", "draft.propose_rename", "draft.propose_attribute", "draft.propose_delete_attribute", "draft.propose_link", "draft.propose_node"},
     "refuse": {"scope.refuse"},
     "open_review": {"draft.open_review"},
     "web_search": {"web.lookup"},

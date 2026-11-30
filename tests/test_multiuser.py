@@ -37,6 +37,215 @@ def header(token, config=None):
 
 
 class MultiuserTests(unittest.TestCase):
+    def test_new_usecase_and_actor_proposals_render_without_mutation(self):
+        spec = {"kind": "usecase", "system": "图书借阅", "actors": [{"name": "读者"}, {"name": "管理员"}],
+                "useCases": [{"name": "借书"}], "links": [{"actor": "读者", "useCase": "借书"}, {"actor": "管理员", "useCase": "借书"}], "dependencies": []}
+        original = json.dumps(spec)
+        for message, kind, name in (("添加用例续借审查，关联管理员", "usecase", "续借审查"),
+                                    ("添加辅助参与者审核员，关联借书", "actor", "审核员")):
+            response = self.client.post("/api/assistant/turn", headers=header(self.a), json={"message": message, "surface": "workbench", "diagram_kind": "usecase", "spec": spec})
+            self.assertEqual(response.status_code, 200, response.text)
+            c = response.json()["actions"][0]["choices"][0]
+            self.assertTrue(c["target"].startswith("node:" + kind))
+            draft = json.loads(original)
+            if kind == "usecase":
+                draft["useCases"].append({"name": name})
+                draft["links"].append({"actor": c["oldName"], "useCase": name})
+            else:
+                self.assertEqual(c["actorKind"], "secondary")
+                draft["actors"].append({"name": name, "kind": c["actorKind"]})
+                draft["links"].append({"actor": name, "useCase": c["oldName"]})
+            rendered = self.client.post("/api/render-usecase?format=svg", headers=header(self.a), json=draft)
+            self.assertEqual(rendered.status_code, 200, rendered.text[:400])
+            self.assertEqual(json.dumps(spec), original)
+
+    def test_node_choices_names_limits_and_missing_peer(self):
+        from assistant.tools.usecase_node import resolve_node
+        spec = {"actors": [{"name": "读者"}, {"name": "管理员"}], "useCases": [{"name": "借书"}], "links": []}
+        choices, _ = resolve_node({"kind": "usecase", "name": "审查"}, spec)
+        self.assertEqual(len(choices), 2)
+        self.assertEqual(resolve_node({"kind": "usecase", "name": "读者"}, spec)[0], [])
+        self.assertEqual(resolve_node({"kind": "actor", "name": "新角色", "peer": "不存在"}, spec)[0], [])
+        self.assertEqual(resolve_node({"kind": "actor", "name": "新角色", "actorKind": "bad"}, spec)[0], [])
+        spec["actors"] = [{"name": str(i)} for i in range(12)]
+        self.assertEqual(resolve_node({"kind": "actor", "name": "新角色"}, spec)[0], [])
+        self.assertEqual(resolve_node({"kind": "usecase", "name": "新用例"}, {"actors": [], "useCases": []})[0], [])
+
+    def test_node_tool_permissions(self):
+        payload = {"message": "添加用例续借审查", "surface": "workbench", "diagram_kind": "usecase"}
+        guest = self.client.post("/api/assistant/turn", json=payload)
+        self.assertEqual(guest.json()["trace"]["blocked"], "auth")
+        wrong = self.client.post("/api/assistant/turn", headers=header(self.a), json={**payload, "diagram_kind": "er"})
+        self.assertEqual(wrong.json()["trace"]["blocked"], "diagram_kind")
+    def test_usecase_link_add_delete_real_render(self):
+        spec = {"kind": "usecase", "system": "订单系统", "actors": [{"name": "用户"}, {"name": "管理员"}],
+                "useCases": [{"name": "查询库存"}, {"name": "审核订单"}],
+                "links": [{"actor": "用户", "useCase": "查询库存"}, {"actor": "管理员", "useCase": "审核订单"}], "dependencies": []}
+        before = json.dumps(spec)
+        def ask(message, draft):
+            r = self.client.post("/api/assistant/turn", headers=header(self.a), json={"message": message, "surface": "workbench", "diagram_kind": "usecase", "spec": draft})
+            self.assertEqual(r.status_code, 200, r.text)
+            return r.json()
+        added = ask("让管理员参与查询库存", spec)["actions"][0]["choices"][0]
+        self.assertEqual(added["target"], "link:add:1:0")
+        updated = json.loads(before)
+        updated["links"].append({"actor": added["oldName"], "useCase": added["newName"]})
+        self.assertEqual(ask("让管理员参与查询库存", updated)["actions"], [])
+        deleted = ask("取消管理员与查询库存的关联", updated)["actions"][0]["choices"][0]
+        self.assertEqual(deleted["target"], "link:delete:1:0")
+        for draft in (updated, spec):
+            rendered = self.client.post("/api/render-usecase?format=svg", headers=header(self.a), json=draft)
+            self.assertEqual(rendered.status_code, 200, rendered.text[:400])
+        self.assertEqual(json.dumps(spec), before)
+
+    def test_usecase_link_orphan_and_missing_targets_rejected(self):
+        from assistant.tools.usecase_link import resolve_link
+        spec = {"actors": [{"name": "管理员"}], "useCases": [{"name": "审核订单"}],
+                "links": [{"actor": "管理员", "useCase": "审核订单"}], "dependencies": []}
+        choices, error = resolve_link({"actor": "管理员", "useCase": "审核订单", "operation": "delete"}, spec)
+        self.assertEqual(choices, [])
+        self.assertIn("暂不能删除", error)
+        self.assertEqual(resolve_link({"actor": "不存在", "useCase": "审核订单", "operation": "add"}, spec)[0], [])
+        spec["useCases"].append({"name": "查询"})
+        self.assertEqual(resolve_link({"actor": "管理员", "useCase": "查询", "operation": "delete"}, spec)[0], [])
+
+    def test_usecase_link_permissions(self):
+        payload = {"message": "让管理员参与审核订单", "surface": "workbench", "diagram_kind": "usecase"}
+        guest = self.client.post("/api/assistant/turn", json=payload)
+        self.assertEqual(guest.json()["trace"]["blocked"], "auth")
+        wrong = self.client.post("/api/assistant/turn", headers=header(self.a), json={**payload, "diagram_kind": "er"})
+        self.assertEqual(wrong.json()["trace"]["blocked"], "diagram_kind")
+    def test_edit_sequence_cancel_failure_retry_and_restore_real_worker(self):
+        original = {"title": "编辑异常回归", "entities": [{"name": "学生", "attrs": ["*编号", "姓名"]}], "relations": []}
+        snapshot = json.dumps(original, ensure_ascii=False)
+        def ask(message, spec):
+            response = self.client.post("/api/assistant/turn", headers=header(self.a),
+                                        json={"message": message, "surface": "workbench", "spec": spec})
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()
+        # A proposal that is discarded/cancelled never changes the supplied draft.
+        cancelled = ask("给学生添加取消测试字段", original)
+        self.assertTrue(cancelled["actions"])
+        self.assertEqual(json.dumps(original, ensure_ascii=False), snapshot)
+        added = ask("给学生添加入学日期", original)["actions"][0]["choices"][0]
+        after_add = json.loads(json.dumps(original))
+        after_add["entities"][0]["attrs"].append(added["newName"])
+        # Real renderer rejects an invalid style. Neither spec nor later requests are poisoned.
+        failed = self.client.post("/api/render?format=svg", headers=header(self.a),
+                                  json={**after_add, "renderStyle": {"font": "nonexistent", "fontSize": 10.5, "lineWidth": 0.5}})
+        self.assertEqual(failed.status_code, 422, failed.text[:300])
+        self.assertEqual(json.dumps(original, ensure_ascii=False), snapshot)
+        retried = self.client.post("/api/render?format=svg", headers=header(self.a), json=after_add)
+        self.assertEqual(retried.status_code, 200, retried.text[:300])
+        renamed = ask("把学生改名为学员", after_add)["actions"][0]["choices"][0]
+        after_rename = json.loads(json.dumps(after_add))
+        after_rename["entities"][0]["name"] = renamed["newName"]
+        removed = ask("删除学员的入学日期属性", after_rename)["actions"][0]["choices"][0]
+        self.assertEqual(removed["owner"], "学员")
+        after_delete = json.loads(json.dumps(after_rename))
+        after_delete["entities"][0]["attrs"].pop(int(removed["target"].split(":")[-1]))
+        for spec in (after_delete, after_rename, original):
+            rendered = self.client.post("/api/render?format=svg", headers=header(self.a), json=spec)
+            self.assertEqual(rendered.status_code, 200, rendered.text[:300])
+            self.assertTrue(rendered.json()["overview"]["url"])
+        self.assertEqual(json.dumps(original, ensure_ascii=False), snapshot)
+
+    def test_delete_attribute_proposal_is_read_only_and_ambiguous(self):
+        spec = {"entities": [{"name": "学生", "attrs": ["*编号", "姓名"]},
+                             {"name": "教师", "attrs": ["*编号", "姓名"]}], "relations": []}
+        before = json.dumps(spec)
+        response = self.client.post("/api/assistant/turn", headers=header(self.a),
+                                    json={"message": "删除姓名属性", "surface": "workbench", "spec": spec})
+        self.assertEqual(response.status_code, 200, response.text)
+        choices = response.json()["actions"][0]["choices"]
+        self.assertEqual(len(choices), 2)
+        self.assertEqual({c["owner"] for c in choices}, {"学生", "教师"})
+        self.assertEqual(json.dumps(spec), before)
+
+    def test_delete_primary_key_is_blocked_and_permissions_checked(self):
+        spec = {"entities": [{"name": "学生", "attrs": ["*编号", "姓名"]}], "relations": []}
+        payload = {"message": "删除学生的编号属性", "surface": "workbench", "spec": spec}
+        response = self.client.post("/api/assistant/turn", headers=header(self.a), json=payload)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["actions"], [])
+        self.assertIn("主键", response.json()["messages"][0]["text"])
+        guest = self.client.post("/api/assistant/turn", json=payload)
+        self.assertEqual(guest.json()["trace"]["blocked"], "auth")
+        uc = self.client.post("/api/assistant/turn", headers=header(self.a), json={**payload, "diagram_kind": "usecase"})
+        self.assertEqual(uc.json()["trace"]["blocked"], "diagram_kind")
+
+    def test_delete_attribute_real_render_and_undo_snapshot(self):
+        spec = {"entities": [{"name": "学生", "attrs": ["*编号", "姓名", "入学日期"]}], "relations": []}
+        response = self.client.post("/api/assistant/turn", headers=header(self.a),
+                                    json={"message": "删除学生的入学日期属性", "surface": "workbench", "spec": spec})
+        self.assertEqual(response.status_code, 200, response.text)
+        choice = response.json()["actions"][0]["choices"][0]
+        self.assertEqual(choice["target"], "entity:0:attr:2")
+        confirmed = json.loads(json.dumps(spec))
+        confirmed["entities"][0]["attrs"].pop(2)
+        rendered = self.client.post("/api/render?format=svg", headers=header(self.a), json=confirmed)
+        self.assertEqual(rendered.status_code, 200, rendered.text[:300])
+        restored = self.client.post("/api/render?format=svg", headers=header(self.a), json=spec)
+        self.assertEqual(restored.status_code, 200, restored.text[:300])
+        self.assertEqual(spec["entities"][0]["attrs"], ["*编号", "姓名", "入学日期"])
+
+    def test_delete_relation_attribute_and_invalid_target(self):
+        from assistant.tools.delete_attribute import resolve_delete_attribute
+        spec = {"entities": [], "relations": [{"name": "选修", "attrs": ["成绩"]}]}
+        choices, _ = resolve_delete_attribute({"owner": "选修", "name": "成绩"}, spec)
+        self.assertEqual(choices[0]["target"], "relation:0:attr:0")
+        self.assertEqual(resolve_delete_attribute({"owner": "其他", "name": "成绩"}, spec)[0], [])
+        self.assertEqual(resolve_delete_attribute({"owner": "选修", "name": "不存在"}, spec)[0], [])
+        primary = {"entities": [{"name": "学生", "attrs": [{"name": "编号", "pk": True}]}], "relations": []}
+        self.assertEqual(resolve_delete_attribute({"owner": "学生", "name": "编号"}, primary), ([], "primary"))
+
+    def test_add_attribute_proposal_requires_confirmation_and_preserves_ambiguity(self):
+        spec = {"entities": [{"name": "学生", "attrs": ["*编号"]}],
+                "relations": [{"name": "学生", "attrs": []}]}
+        response = self.client.post("/api/assistant/turn", headers=header(self.a),
+                                    json={"message": "给学生添加入学日期", "surface": "workbench", "spec": spec})
+        self.assertEqual(response.status_code, 200, response.text)
+        choices = response.json()["actions"][0]["choices"]
+        self.assertEqual({c["target"] for c in choices}, {"entity:0", "relation:0"})
+        self.assertTrue(all(c["pk"] is False and c["newName"] == "入学日期" for c in choices))
+        self.assertEqual(spec["entities"][0]["attrs"], ["*编号"])
+
+    def test_add_attribute_rejects_duplicates_limits_and_primary_conflicts(self):
+        from assistant.tools.attribute import resolve_attribute
+        spec = {"entities": [{"name": "学生", "attrs": ["*编号", "姓名"]}], "relations": []}
+        for intent, reason in (({"owner": "学生", "name": "姓名"}, "duplicate"),
+                               ({"owner": "学生", "name": "新编号", "pk": True}, "primary")):
+            choices, error = resolve_attribute(intent, spec)
+            self.assertEqual(choices, [])
+            self.assertEqual(error, reason)
+        spec["entities"][0]["attrs"] = ["*编号"] + [str(i) for i in range(11)]
+        self.assertEqual(resolve_attribute({"owner": "学生", "name": "日期"}, spec)[1], "limit")
+        spec["entities"][0]["attrs"] = [str(i) for i in range(11)]
+        self.assertEqual(resolve_attribute({"owner": "学生", "name": "日期"}, spec)[1], "limit")
+
+    def test_add_attribute_permissions_and_primary_flag(self):
+        spec = {"entities": [{"name": "学生", "attrs": []}], "relations": []}
+        payload = {"message": "给学生添加主键编号", "surface": "workbench", "spec": spec}
+        response = self.client.post("/api/assistant/turn", headers=header(self.a), json=payload)
+        self.assertTrue(response.json()["actions"][0]["choices"][0]["pk"])
+        guest = self.client.post("/api/assistant/turn", json=payload)
+        self.assertEqual(guest.json()["trace"]["blocked"], "auth")
+        uc = self.client.post("/api/assistant/turn", headers=header(self.a), json={**payload, "diagram_kind": "usecase"})
+        self.assertEqual(uc.json()["trace"]["blocked"], "diagram_kind")
+
+    def test_attribute_proposal_renders_through_real_worker(self):
+        spec = {"entities": [{"name": "学生", "attrs": ["*编号", "姓名"]}], "relations": []}
+        proposal = self.client.post("/api/assistant/turn", headers=header(self.a),
+                                    json={"message": "给学生添加入学日期", "surface": "workbench", "spec": spec})
+        choice = proposal.json()["actions"][0]["choices"][0]
+        confirmed = json.loads(json.dumps(spec))
+        confirmed["entities"][0]["attrs"].append(choice["newName"])
+        rendered = self.client.post("/api/render?format=svg", headers=header(self.a), json=confirmed)
+        self.assertEqual(rendered.status_code, 200, rendered.text[:400])
+        self.assertTrue(rendered.json()["overview"]["url"])
+        self.assertEqual(rendered.json()["entities"][0]["entity"], "学生")
+        self.assertEqual(spec["entities"][0]["attrs"], ["*编号", "姓名"])
+
     def test_rename_suggestions_are_read_only_and_ambiguous_targets_remain_choices(self):
         spec = {"entities": [{"name": "学生", "attrs": ["*编号", "姓名"]},
                              {"name": "教师", "attrs": ["*编号", "姓名"]}], "relations": []}

@@ -1,8 +1,8 @@
 import type { SpecDraft, UseCaseSpecDraft } from './types'
 
 export type RenameDraft = SpecDraft | UseCaseSpecDraft
-export interface RenameChoice { target: string; oldName: string; newName: string; owner?: string }
-export interface RenamePlan { source: RenameDraft; draft: RenameDraft; choice: RenameChoice; kind: 'er' | 'usecase' }
+export interface RenameChoice { target: string; oldName: string; newName: string; owner?: string; pk?: boolean; actorKind?: 'primary' | 'secondary' }
+export interface RenamePlan { source: RenameDraft; draft: RenameDraft; choice: RenameChoice; kind: 'er' | 'usecase'; operation?: 'add_attribute' | 'delete_attribute' | 'add_link' | 'delete_link' | 'add_actor' | 'add_usecase' }
 
 export function buildRenamePlan(source: RenameDraft, choice: RenameChoice, kind: 'er' | 'usecase'): RenamePlan | null {
   if (!choice || typeof choice.target !== 'string' || typeof choice.newName !== 'string' || !choice.newName.trim()

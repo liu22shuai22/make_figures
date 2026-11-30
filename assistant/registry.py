@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from .tools import cardinality, faq, review, usage_info, web_lookup, rename
+from .tools import cardinality, faq, review, usage_info, web_lookup, rename, attribute, delete_attribute, usecase_link, usecase_node
 from .policy import check_access
 from .types import TurnContext, TurnResult
 
@@ -16,6 +16,10 @@ TOOLS: dict[str, ToolFn] = {
     "usage.explain": usage_info.explain_usage,
     "draft.propose_cardinality": cardinality.propose_cardinality,
     "draft.propose_rename": rename.propose_rename,
+    "draft.propose_attribute": attribute.propose_attribute,
+    "draft.propose_delete_attribute": delete_attribute.propose_delete_attribute,
+    "draft.propose_link": usecase_link.propose_link,
+    "draft.propose_node": usecase_node.propose_node,
     "draft.open_review": review.open_review,
     "web.lookup": web_lookup.lookup,
 }

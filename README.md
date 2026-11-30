@@ -6,6 +6,8 @@
 
 测试与反馈：请使用 [9 类 Issue 模板](https://github.com/liu22shuai22/make_figures/issues/new/choose)，详见 [测试反馈指引](docs/testing-feedback.md)。
 
+AI 助手操作与验收：见 [语义沙使用说明](docs/assistant-user-guide.md)。
+
 ## Features
 
 - 自然语言生成 E-R 与 UML 用例图规格

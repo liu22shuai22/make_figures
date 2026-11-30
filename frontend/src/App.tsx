@@ -498,15 +498,16 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     if (kind === 'usecase' && 'actors' in source && 'actors' in draft) {
       if (currentUcSpec.current !== source) return false
       const oldNodes = [...source.actors, ...source.useCases]
-      const points = savedUcPositions && Object.fromEntries([...draft.actors, ...draft.useCases].map(node => {
+      const sameNodes = oldNodes.length === draft.actors.length + draft.useCases.length && [...draft.actors, ...draft.useCases].every(node => oldNodes.some(old => old.id === node.id))
+      const points = sameNodes && savedUcPositions ? Object.fromEntries([...draft.actors, ...draft.useCases].map(node => {
         const old = oldNodes.find(item => item.id === node.id)!
         return [node.name, savedUcPositions[old.name]]
-      }))
+      })) : undefined
       return renderUseCaseDraft(draft, points, () => {
         if (!activeKind.current || currentUcSpec.current !== source) return false
         setUcSpec(draft)
         return true
-      }, savedUcLabelPositions)
+      }, sameNodes ? savedUcLabelPositions : undefined)
     }
     if (kind === 'er' && 'entities' in source && 'entities' in draft) {
       if (currentSpec.current !== source) return false

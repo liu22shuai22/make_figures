@@ -81,6 +81,14 @@ def force_plan(ctx: TurnContext) -> RoutePlan | None:
         return RoutePlan(band="open_review", tool="draft.open_review", reason="check_intent")
     if is_model_identity(text):
         return RoutePlan(band="local_faq", tool="usage.explain_channel", reason="model_identity")
+    if re.search(r"(?:添加|新增).*(?:参与者|用例)|\badd\b.*\b(?:actor|use case)\b", text, re.I):
+        return RoutePlan("product_tool", "draft.propose_node", "node_intent")
+    if re.search(r"^(?:请)?让.+参与|(?:取消|删除|添加|增加).*(?:关联|连线)|\b(?:add|remove|delete)\b.*\bassociation\b", text, re.I):
+        return RoutePlan("product_tool", "draft.propose_link", "link_intent")
+    if re.search(r"^(?:请\s*)?(?:帮我\s*)?(?:删除|移除|去掉)|(?:把|将).*(?:删掉|删除|移除)|^(?:please\s+)?(?:delete|remove)\b", text, re.I):
+        return RoutePlan("product_tool", "draft.propose_delete_attribute", "delete_attribute_intent")
+    if re.search(r"(?:给|为).*(?:添加|增加|新增)|(?:添加|增加|新增).*(?:属性|字段)|\badd\b.*\b(?:attribute|field)\b", text, re.I):
+        return RoutePlan("product_tool", "draft.propose_attribute", "attribute_intent")
     if re.search(r"重命名|改名|名称.*改|\brename\b|(?:把|将).*(?:改成|改为)", text, re.I) and not re.search(r"基数|最多|只能|一对多|多对多", text):
         return RoutePlan("product_tool", "draft.propose_rename", "rename_intent")
     if is_edit_intent(text):
@@ -98,6 +106,10 @@ _ACCESS = {
     "draft.open_review": ({"workbench"}, False, {"er", "usecase"}),
     "draft.propose_cardinality": ({"workbench"}, True, {"er"}),
     "draft.propose_rename": ({"workbench"}, True, {"er", "usecase"}),
+    "draft.propose_attribute": ({"workbench"}, True, {"er"}),
+    "draft.propose_delete_attribute": ({"workbench"}, True, {"er"}),
+    "draft.propose_link": ({"workbench"}, True, {"usecase"}),
+    "draft.propose_node": ({"workbench"}, True, {"usecase"}),
 }
 
 
@@ -109,13 +121,20 @@ def check_access(name: str, ctx: TurnContext) -> TurnResult | None:
     if ctx.surface not in surfaces:
         reason, zh, en = "not_workbench", "请先进入工作台并打开草稿。", "Open your draft on the workbench first."
     elif kinds and ctx.diagram_kind not in kinds:
-        reason, zh, en = "diagram_kind", "这个操作需要 E-R 图草稿。", "This operation requires an E-R draft."
+        reason = "diagram_kind"
+        zh, en = ("这个操作需要用例图草稿。", "This operation requires a use-case draft.") if name in {"draft.propose_link", "draft.propose_node"} else ("这个操作需要 E-R 图草稿。", "This operation requires an E-R draft.")
     elif login and not ctx.authenticated:
         reason = "auth"
         if name == "web.lookup":
             zh, en = "请先登录，再查询外部百科。", "Sign in before looking up external sources."
         elif name == "draft.propose_rename":
             zh, en = "请先登录，再让我提出改名建议。", "Sign in before requesting a rename."
+        elif name == "draft.propose_attribute":
+            zh, en = "请先登录，再让我添加属性。", "Sign in before adding attributes."
+        elif name == "draft.propose_delete_attribute":
+            zh, en = "请先登录，再让我提出删除属性建议。", "Sign in before requesting attribute deletion."
+        elif name in {"draft.propose_link", "draft.propose_node"}:
+            zh, en = "请先登录，再让我修改用例图关联。", "Sign in before editing use-case associations."
         else:
             zh, en = "请先登录，再让我修改基数。", "Sign in before requesting a cardinality change."
     else:

@@ -15,6 +15,8 @@ import { ApiError, assistantRecords, assistantTurn, type AssistantBand, type Ass
 import { toJsonSpec } from '../spec'
 import { toUseCaseJson } from '../usecaseSpec'
 import { buildRenamePlan, type RenamePlan } from '../assistantRename'
+import { buildAttributePlan, buildDeleteAttributePlan } from '../assistantAttribute'
+import { buildUseCaseLinkPlan, buildUseCaseNodePlan } from '../assistantUseCaseLink'
 
 const ASSIST_POS_KEY = 'erflow-ai-assist-pos'
 
@@ -354,8 +356,11 @@ export default function AiAssistant({
       }
 
       if (renameSource) {
-        const plans = turn.actions.filter(item => item.type === 'rename').flatMap(item =>
-          (item.choices ?? []).flatMap(choice => buildRenamePlan(renameSource, choice, kind) ?? []))
+        const plans = turn.actions.filter(item => ['rename', 'add_attribute', 'delete_attribute', 'usecase_link', 'usecase_node'].includes(item.type)).flatMap(item =>
+          (item.choices ?? []).flatMap(choice => (item.type === 'usecase_node' ? buildUseCaseNodePlan(renameSource, choice)
+            : item.type === 'usecase_link' ? buildUseCaseLinkPlan(renameSource, choice)
+            : item.type === 'delete_attribute' ? buildDeleteAttributePlan(renameSource, choice)
+            : item.type === 'add_attribute' ? buildAttributePlan(renameSource, choice) : buildRenamePlan(renameSource, choice, kind)) ?? []))
         if (plans.length === 1) setRenamePlan(plans[0])
         else setRenameChoices(plans)
       }
@@ -404,7 +409,7 @@ export default function AiAssistant({
       setRenamePlan(undefined)
       setRenameChoices([])
       setRenameUndo(undefined)
-      push('bot', zh ? '草稿已变化，请重新提出改名；撤销也不会覆盖后续编辑。' : 'Draft changed. Request a new rename; undo will not overwrite later edits.')
+      push('bot', zh ? '草稿已变化，请重新提出修改；撤销也不会覆盖后续编辑。' : 'Draft changed. Request a new edit; undo will not overwrite later edits.')
       return
     }
     setBusy(true)
@@ -414,7 +419,12 @@ export default function AiAssistant({
         setRenamePlan(undefined)
         setRenameChoices([])
         setRenameUndo(undo ? undefined : { ...planned, source: planned.draft, draft: planned.source })
-        push('bot', undo ? (zh ? '已撤销改名并重新排版。' : 'Rename undone and layout updated.') : (zh ? '已应用改名并重新排版。' : 'Rename applied and layout updated.'), 'product_tool')
+        push('bot', undo ? (zh ? '已撤销修改并重新排版。' : 'Edit undone and layout updated.') : planned.operation === 'add_attribute'
+          ? (zh ? '已添加属性并重新排版。' : 'Attribute added and layout updated.')
+          : planned.operation === 'delete_attribute' ? (zh ? '已删除属性并重新排版，可撤销。' : 'Attribute deleted and layout updated. Undo is available.')
+          : planned.operation === 'add_actor' || planned.operation === 'add_usecase' ? (zh ? '已新增对象及关联并重新排版，可撤销。' : 'Node and association added. Undo is available.')
+          : planned.operation === 'add_link' || planned.operation === 'delete_link' ? (zh ? '已更新关联并重新排版，可撤销。' : 'Association updated and layout applied. Undo is available.')
+          : (zh ? '已应用改名并重新排版。' : 'Rename applied and layout updated.'), 'product_tool')
       } else push('bot', zh ? '本次未应用，草稿或排版状态已变化；请检查提示后重试。' : 'Not applied. Check the draft and layout status before retrying.')
     } finally { setBusy(false) }
   }
@@ -426,6 +436,16 @@ export default function AiAssistant({
       : { entity: 'Entity', relation: 'Relation', actor: 'Actor', usecase: 'Use case' }
     return `${labels[kind] ?? ''} ${Number(index) + 1}${attr === undefined ? '' : ` / ${zh ? '属性' : 'Attribute'} ${Number(attr) + 1}`}`
   }
+
+  const editSummary = (plan: RenamePlan) => plan.operation === 'add_actor' || plan.operation === 'add_usecase'
+    ? `${zh ? '新增' : 'Add'} ${plan.operation === 'add_actor' ? (zh ? '参与者' : 'Actor') : (zh ? '用例' : 'Use case')} ${plan.choice.newName}${plan.operation === 'add_actor' ? ` (${plan.choice.actorKind === 'secondary' ? (zh ? '辅助角色' : 'Secondary') : (zh ? '主要角色' : 'Primary')})` : ''} ↔ ${plan.choice.oldName} (${zh ? '自动重新排版' : 'Automatic layout'})`
+    : plan.operation === 'add_link' || plan.operation === 'delete_link'
+    ? `${plan.choice.oldName} ↔ ${plan.choice.newName}：${plan.operation === 'add_link' ? (zh ? '无关联 → 添加关联' : 'No association → Add') : (zh ? '已有关联 → 删除关联' : 'Existing association → Delete')}`
+    : plan.operation === 'delete_attribute'
+    ? `${renameTargetLabel(plan.choice.target)} ${plan.choice.owner}：${plan.choice.oldName} → ${zh ? '删除' : 'Delete'}`
+    : plan.operation === 'add_attribute'
+    ? `${renameTargetLabel(plan.choice.target)} ${plan.choice.oldName}：+ ${plan.choice.newName} (${plan.choice.pk ? (zh ? '主键' : 'Primary key') : (zh ? '普通属性' : 'Attribute')})`
+    : `${plan.choice.owner ? `${plan.choice.owner} / ` : ''}${plan.choice.oldName} → ${plan.choice.newName}`
 
   const bandLabel = (band?: AssistantBand) => {
     if (!band) return null
@@ -664,18 +684,18 @@ export default function AiAssistant({
                 </div>
               )}
               {renameChoices.length > 0 && <div className="ai-assist-bubble is-bot">
-                <p>{zh ? '请选择要改名的对象：' : 'Select the rename target:'}</p>
+                <p>{zh ? '请选择要修改的对象：' : 'Select the edit target:'}</p>
                 {renameChoices.map(plan => <button type="button" className="btn btn-sm" key={plan.choice.target} disabled={busy}
                   onClick={() => { setRenamePlan(plan); setRenameChoices([]) }}>
-                  {renameTargetLabel(plan.choice.target)}：{plan.choice.owner ? `${plan.choice.owner} / ` : ''}{plan.choice.oldName} → {plan.choice.newName}
+                  {editSummary(plan)}
                 </button>)}
               </div>}
               {renamePlan && <div className="ai-assist-bubble is-bot">
-                <p>{renamePlan.choice.owner ? `${renamePlan.choice.owner} / ` : ''}{renamePlan.choice.oldName} → {renamePlan.choice.newName}</p>
-                <button type="button" className="btn btn-sm btn-primary" disabled={busy || !token} onClick={() => void applyRenamePlan(renamePlan)}>{zh ? '确认改名' : 'Confirm rename'}</button>
+                <p>{editSummary(renamePlan)}</p>
+                <button type="button" className="btn btn-sm btn-primary" disabled={busy || !token} onClick={() => void applyRenamePlan(renamePlan)}>{renamePlan.operation === 'add_actor' || renamePlan.operation === 'add_usecase' ? (zh ? '确认新增及关联' : 'Confirm node and association') : renamePlan.operation === 'add_link' || renamePlan.operation === 'delete_link' ? (zh ? '确认修改关联' : 'Confirm association edit') : renamePlan.operation === 'delete_attribute' ? (zh ? '确认删除属性' : 'Confirm attribute deletion') : renamePlan.operation === 'add_attribute' ? (zh ? '确认添加属性' : 'Confirm attribute') : (zh ? '确认改名' : 'Confirm rename')}</button>
                 <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setRenamePlan(undefined)}>{zh ? '取消' : 'Cancel'}</button>
               </div>}
-              {renameUndo && <button type="button" className="btn btn-sm" disabled={busy || !token} onClick={() => void applyRenamePlan(renameUndo, true)}>{zh ? '撤销上次改名' : 'Undo last rename'}</button>}
+              {renameUndo && <button type="button" className="btn btn-sm" disabled={busy || !token} onClick={() => void applyRenamePlan(renameUndo, true)}>{renameUndo.operation === 'add_actor' || renameUndo.operation === 'add_usecase' ? (zh ? '撤销新增对象' : 'Undo new node') : renameUndo.operation === 'add_link' || renameUndo.operation === 'delete_link' ? (zh ? '撤销关联修改' : 'Undo association edit') : renameUndo.operation === 'delete_attribute' ? (zh ? '撤销删除属性' : 'Undo deleting attribute') : renameUndo.operation === 'add_attribute' ? (zh ? '撤销添加属性' : 'Undo adding attribute') : (zh ? '撤销上次改名' : 'Undo last rename')}</button>}
               {busy && <div className="ai-assist-bubble is-bot is-typing">{a.typing}</div>}
             </div>
 
