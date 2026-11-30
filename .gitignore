@@ -21,3 +21,9 @@ node_modules/
 .DS_Store
 *.log
 
+# Optional server-side CJK fonts copied from Windows (see fonts/README.md)
+fonts/*.ttc
+fonts/*.ttf
+fonts/*.otf
+fonts/*.otc
+

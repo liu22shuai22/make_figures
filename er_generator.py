@@ -146,6 +146,19 @@ def tw(s):
     return text_size(s)[0]
 
 
+def active_font_name():
+    """Current render font basename, for error hints when layout metrics matter."""
+    if FP is None:
+        return ""
+    path = FP.get_file()
+    return os.path.basename(path) if path else ""
+
+
+def _with_font_hint(message):
+    font = active_font_name()
+    return f"{message}（当前字体：{font}）" if font else message
+
+
 # ============================== 规格校验 ==============================
 class SpecError(ValueError):
     pass
@@ -3603,7 +3616,7 @@ def _verify_overview(model, scene, page_width, *, try_planar, render_deadline=ma
                 if connected is not None:
                     return connected
             message = ("当前规格在排版时间内未找到可验证的零交叉方案，请缩小业务范围后重试"
-                       if try_planar else manual_error)
+                       if try_planar else _with_font_hint(manual_error))
             raise SpecError(message)
         visual, scene = referenced
         if try_planar and _needs_compaction(_planar_readability(scene, page_width)) and "positions" in scene:
@@ -3675,7 +3688,7 @@ def _verify_overview(model, scene, page_width, *, try_planar, render_deadline=ma
             if connected is not None:
                 return connected
         message = ("当前规格在排版时间内未找到可验证的零交叉方案，请缩小业务范围后重试"
-                   if try_planar else manual_error)
+                   if try_planar else _with_font_hint(manual_error))
         raise SpecError(message)
     return scene
 

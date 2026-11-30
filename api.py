@@ -746,7 +746,15 @@ def read_positions(spec, model):
     return ordered
 
 
-# Logical chart fonts → candidate files (Windows first, then common Linux CJK packages).
+# Logical chart fonts → candidate basenames / absolute paths.
+# Search order in resolve_render_font: FONT_PATH (simsun only) → repo fonts/ → Windows Fonts → system paths.
+RENDER_FONT_FILES = {
+    "simsun": "simsun.ttc",
+    "simhei": "simhei.ttf",
+    "msyh": "msyh.ttc",
+    "simkai": "simkai.ttf",
+    "simfang": "simfang.ttf",
+}
 RENDER_FONT_CANDIDATES = {
     "simsun": [
         "simsun.ttc",
@@ -788,6 +796,7 @@ RENDER_FONT_LABELS = {
     "simkai": "楷体",
     "simfang": "仿宋",
 }
+PROJECT_FONTS_DIR = Path(__file__).resolve().parent / "fonts"
 
 
 def _windows_fonts_dir() -> Path:
@@ -798,7 +807,11 @@ def resolve_render_font(name: str) -> Path | None:
     """Return the first installed file for a logical font id, or None."""
     import er_generator as er
 
-    candidates = list(RENDER_FONT_CANDIDATES.get(name) or [])
+    candidates: list[str] = []
+    local_name = RENDER_FONT_FILES.get(name)
+    if local_name:
+        candidates.append(str(PROJECT_FONTS_DIR / local_name))
+    candidates.extend(RENDER_FONT_CANDIDATES.get(name) or [])
     if name == "simsun":
         candidates.extend(er.FONT_CANDIDATES)
         env = os.environ.get("FONT_PATH")
@@ -839,7 +852,7 @@ def read_render_style(spec):
     name = style.get("font", "simsun")
     size = style.get("fontSize", 10.5)
     width = style.get("lineWidth", 0.5)
-    if not isinstance(name, str) or name not in RENDER_FONT_CANDIDATES:
+    if not isinstance(name, str) or name not in RENDER_FONT_FILES:
         raise er.SpecError("不支持的字体")
     if type(size) not in (int, float) or size not in (9, 10.5, 12, 14, 16, 18):
         raise er.SpecError("字号须选择 9、10.5、12、14、16 或 18 磅")

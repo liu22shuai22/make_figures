@@ -380,9 +380,16 @@ class FontAvailabilityTests(unittest.TestCase):
         self.assertIsInstance(fonts, list)
         self.assertTrue(fonts, "at least one CJK font must resolve on the test host")
         ids = {item["id"] for item in fonts}
-        self.assertTrue(ids <= set(api.RENDER_FONT_CANDIDATES))
+        self.assertTrue(ids <= set(api.RENDER_FONT_FILES))
         for item in fonts:
             self.assertTrue(api.resolve_render_font(item["id"]).is_file())
+
+    def test_project_fonts_dir_takes_priority(self):
+        target = api.PROJECT_FONTS_DIR / "simkai.ttf"
+        api.PROJECT_FONTS_DIR.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(lambda: target.unlink(missing_ok=True))
+        target.write_bytes(b"fake-font")
+        self.assertEqual(api.resolve_render_font("simkai"), target)
 
     def test_missing_optional_font_message_lists_available(self):
         import er_generator as er

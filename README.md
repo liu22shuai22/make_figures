@@ -137,7 +137,8 @@ cp smtp.local.example.json smtp.local.json
 - SQLite 准入与会话查验在线程池执行，避免数据库等待堵塞异步请求；请求体最大 256 KiB，上传限时 15 秒。现有并发租约有效期 240 秒，长任务仍需在现有生成/排版超时预算内结束。
 - 部署需可写运行数据目录、**HTTPS** 与受信任反向代理；代理需接纳最长约 32 KB 的渠道请求头。多机扩容时请将 SQLite 准入换成共享服务。
 - 生产入口示例见 [`deploy/nginx-https.example.conf`](deploy/nginx-https.example.conf)（80→443 跳转、静态前端、`/api` 反代、放大请求头缓冲）。裸 HTTP IP 访问不符合生产要求，也会触发浏览器对下载与混合内容的额外拦截。
-- 图表字体由 `GET /api/fonts` 按本机实际文件动态列出；Linux 需安装中文字体（如 `fonts-noto-cjk`，楷体可另装 `fonts-arphic-ukai`）。界面不再展示服务端打不开的字体。
+- 图表字体由 `GET /api/fonts` 按本机实际文件动态列出；界面不再展示服务端打不开的字体。
+- Linux 生产环境请把 Windows 的 `simsun.ttc` / `simkai.ttf` 等拷到仓库 [`fonts/`](fonts/README.md)（与本地度量一致，拖拽才稳），或运行 [`deploy/install-fonts.sh`](deploy/install-fonts.sh) 安装 Noto / 文鼎等系统包后重启后端。
 
 回归检查：
 
