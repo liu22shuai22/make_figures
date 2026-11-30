@@ -152,7 +152,8 @@ python -m unittest discover -s tests -p test_multiuser.py
 
 ```
 .
-├── LICENSE                # MIT
+├── LICENSE                # Apache-2.0
+├── NOTICE                 # 版权与第三方说明
 ├── api.py                 # FastAPI 入口
 ├── er_generator.py        # E-R 生成与排版
 ├── usecase_generator.py   # 用例图生成与排版
@@ -185,6 +186,6 @@ python -m unittest discover -s tests -p test_multiuser.py
 
 ## License
 
-本项目以 [MIT License](LICENSE) 发布。
+本项目以 [Apache License 2.0](LICENSE) 发布；版权与归属说明见 [NOTICE](NOTICE)。
 
 第三方图标素材仍按其原许可证使用，见 `frontend/src/assets/providers/LOBE_ICONS_LICENSE`。
