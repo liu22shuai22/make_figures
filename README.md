@@ -181,7 +181,7 @@ cd frontend && npm run build
 | [测试反馈指引](docs/testing-feedback.md) | Issue 分类与推荐测试范围 |
 | [字体说明](fonts/README.md) | 本机字体与线上拖拽一致性 |
 
-问题反馈请用 [9 类 Issue 模板](https://github.com/liu22shuai22/make_figures/issues/new/choose)。
+问题反馈请用 [9 类 Issue 模板](https://github.com/liu22shuai22/make_figures/issues/new/choose)。安全漏洞请走 [私密 Security Advisory](SECURITY.md)，不要公开发 Issue。
 
 ---
 
