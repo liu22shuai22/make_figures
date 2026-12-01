@@ -1,0 +1,436 @@
+{
+  "fixtureDigest": "4d6ffbd76275e7388d9c3fbf0fc151cc0deacd2af3245637fb17eebbec2309a6",
+  "sourceDigest": "b7ffe6b81344aacc8fbb1743cc2e83b014c29e8af580e576693675041b61ceba",
+  "control": "dense search disabled; all other code unchanged",
+  "pairs": [
+    {
+      "id": "ring",
+      "control": {
+        "group": "held-out",
+        "id": "ring",
+        "counts": {
+          "actors": 6,
+          "use_cases": 18,
+          "links": 36,
+          "dependencies": 11
+        },
+        "graphPlanar": false,
+        "seconds": 14.2352,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 1,
+          "lineConflicts": 79,
+          "labelConflicts": 0
+        },
+        "bends": 8,
+        "bentLines": 8,
+        "width": 12.6,
+        "height": 9.305,
+        "area": 117.243,
+        "drawable": false
+      },
+      "candidate": {
+        "group": "held-out",
+        "id": "ring",
+        "counts": {
+          "actors": 6,
+          "use_cases": 18,
+          "links": 36,
+          "dependencies": 11
+        },
+        "graphPlanar": false,
+        "seconds": 12.4275,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 1,
+          "lineConflicts": 70,
+          "labelConflicts": 3
+        },
+        "bends": 7,
+        "bentLines": 7,
+        "width": 12.6,
+        "height": 8.755,
+        "area": 110.313,
+        "drawable": false
+      }
+    },
+    {
+      "id": "fan",
+      "candidate": {
+        "group": "held-out",
+        "id": "fan",
+        "counts": {
+          "actors": 8,
+          "use_cases": 18,
+          "links": 32,
+          "dependencies": 17
+        },
+        "graphPlanar": false,
+        "seconds": 24.2948,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 4,
+          "lineConflicts": 51,
+          "labelConflicts": 2
+        },
+        "bends": 13,
+        "bentLines": 13,
+        "width": 12.6,
+        "height": 17.53,
+        "area": 220.878,
+        "drawable": false
+      },
+      "control": {
+        "group": "held-out",
+        "id": "fan",
+        "counts": {
+          "actors": 8,
+          "use_cases": 18,
+          "links": 32,
+          "dependencies": 17
+        },
+        "graphPlanar": false,
+        "seconds": 32.6791,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 13,
+          "lineConflicts": 68,
+          "labelConflicts": 1
+        },
+        "bends": 0,
+        "bentLines": 0,
+        "width": 12.6,
+        "height": 18.08,
+        "area": 227.808,
+        "drawable": false
+      }
+    },
+    {
+      "id": "layers",
+      "control": {
+        "group": "held-out",
+        "id": "layers",
+        "counts": {
+          "actors": 6,
+          "use_cases": 24,
+          "links": 30,
+          "dependencies": 20
+        },
+        "graphPlanar": false,
+        "seconds": 18.5056,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 0,
+          "lineConflicts": 77,
+          "labelConflicts": 3
+        },
+        "bends": 19,
+        "bentLines": 19,
+        "width": 11.8,
+        "height": 13.4,
+        "area": 158.12,
+        "drawable": false
+      },
+      "candidate": {
+        "group": "held-out",
+        "id": "layers",
+        "counts": {
+          "actors": 6,
+          "use_cases": 24,
+          "links": 30,
+          "dependencies": 20
+        },
+        "graphPlanar": false,
+        "seconds": 14.3002,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 1,
+          "lineConflicts": 66,
+          "labelConflicts": 4
+        },
+        "bends": 20,
+        "bentLines": 20,
+        "width": 11.8,
+        "height": 12.85,
+        "area": 151.63,
+        "drawable": false
+      }
+    },
+    {
+      "id": "clusters",
+      "candidate": {
+        "group": "held-out",
+        "id": "clusters",
+        "counts": {
+          "actors": 8,
+          "use_cases": 20,
+          "links": 40,
+          "dependencies": 8
+        },
+        "graphPlanar": true,
+        "seconds": 13.1407,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 3,
+          "lineConflicts": 44,
+          "labelConflicts": 0
+        },
+        "bends": 8,
+        "bentLines": 8,
+        "width": 12.6,
+        "height": 12.85,
+        "area": 161.91,
+        "drawable": false
+      },
+      "control": {
+        "group": "held-out",
+        "id": "clusters",
+        "counts": {
+          "actors": 8,
+          "use_cases": 20,
+          "links": 40,
+          "dependencies": 8
+        },
+        "graphPlanar": true,
+        "seconds": 8.6405,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 0,
+          "lineConflicts": 76,
+          "labelConflicts": 0
+        },
+        "bends": 4,
+        "bentLines": 4,
+        "width": 12.6,
+        "height": 13.4,
+        "area": 168.84,
+        "drawable": false
+      }
+    },
+    {
+      "id": "random",
+      "control": {
+        "group": "held-out",
+        "id": "random",
+        "counts": {
+          "actors": 10,
+          "use_cases": 22,
+          "links": 40,
+          "dependencies": 12
+        },
+        "graphPlanar": false,
+        "seconds": 17.1439,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 8,
+          "lineConflicts": 80,
+          "labelConflicts": 5
+        },
+        "bends": 18,
+        "bentLines": 18,
+        "width": 12.6,
+        "height": 11.512,
+        "area": 145.051,
+        "drawable": false
+      },
+      "candidate": {
+        "group": "held-out",
+        "id": "random",
+        "counts": {
+          "actors": 10,
+          "use_cases": 22,
+          "links": 40,
+          "dependencies": 12
+        },
+        "graphPlanar": false,
+        "seconds": 15.5393,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 5,
+          "lineConflicts": 66,
+          "labelConflicts": 4
+        },
+        "bends": 16,
+        "bentLines": 16,
+        "width": 12.6,
+        "height": 11.212,
+        "area": 141.271,
+        "drawable": false
+      }
+    },
+    {
+      "id": "long-labels",
+      "candidate": {
+        "group": "held-out",
+        "id": "long-labels",
+        "counts": {
+          "actors": 6,
+          "use_cases": 18,
+          "links": 36,
+          "dependencies": 11
+        },
+        "graphPlanar": false,
+        "seconds": 11.0599,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 2,
+          "lineConflicts": 66,
+          "labelConflicts": 0
+        },
+        "bends": 10,
+        "bentLines": 10,
+        "width": 14.17,
+        "height": 8.755,
+        "area": 124.058,
+        "drawable": false
+      },
+      "control": {
+        "group": "held-out",
+        "id": "long-labels",
+        "counts": {
+          "actors": 6,
+          "use_cases": 18,
+          "links": 36,
+          "dependencies": 11
+        },
+        "graphPlanar": false,
+        "seconds": 6.9623,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 2,
+          "lineConflicts": 77,
+          "labelConflicts": 0
+        },
+        "bends": 7,
+        "bentLines": 7,
+        "width": 14.17,
+        "height": 9.305,
+        "area": 131.852,
+        "drawable": false
+      }
+    },
+    {
+      "id": "ring-shuffled",
+      "control": {
+        "group": "permutation",
+        "id": "ring-shuffled",
+        "counts": {
+          "actors": 6,
+          "use_cases": 18,
+          "links": 36,
+          "dependencies": 11
+        },
+        "graphPlanar": false,
+        "seconds": 5.6392,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 1,
+          "lineConflicts": 79,
+          "labelConflicts": 0
+        },
+        "bends": 8,
+        "bentLines": 8,
+        "width": 12.6,
+        "height": 9.305,
+        "area": 117.243,
+        "drawable": false
+      },
+      "candidate": {
+        "group": "permutation",
+        "id": "ring-shuffled",
+        "counts": {
+          "actors": 6,
+          "use_cases": 18,
+          "links": 36,
+          "dependencies": 11
+        },
+        "graphPlanar": false,
+        "seconds": 9.3405,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 1,
+          "lineConflicts": 70,
+          "labelConflicts": 3
+        },
+        "bends": 7,
+        "bentLines": 7,
+        "width": 12.6,
+        "height": 8.755,
+        "area": 110.313,
+        "drawable": false
+      }
+    },
+    {
+      "id": "layers-shuffled",
+      "candidate": {
+        "group": "permutation",
+        "id": "layers-shuffled",
+        "counts": {
+          "actors": 6,
+          "use_cases": 24,
+          "links": 30,
+          "dependencies": 20
+        },
+        "graphPlanar": false,
+        "seconds": 13.8994,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 1,
+          "lineConflicts": 66,
+          "labelConflicts": 4
+        },
+        "bends": 20,
+        "bentLines": 20,
+        "width": 11.8,
+        "height": 12.85,
+        "area": 151.63,
+        "drawable": false
+      },
+      "control": {
+        "group": "permutation",
+        "id": "layers-shuffled",
+        "counts": {
+          "actors": 6,
+          "use_cases": 24,
+          "links": 30,
+          "dependencies": 20
+        },
+        "graphPlanar": false,
+        "seconds": 11.1838,
+        "quality": {
+          "overlaps": 0,
+          "boxHits": 0,
+          "lineConflicts": 77,
+          "labelConflicts": 3
+        },
+        "bends": 19,
+        "bentLines": 19,
+        "width": 11.8,
+        "height": 13.4,
+        "area": 158.12,
+        "drawable": false
+      }
+    }
+  ],
+  "reportOnly": true,
+  "summary": {
+    "control": {
+      "completed": 8,
+      "drawable": 0,
+      "timeouts": 0,
+      "errors": 0
+    },
+    "candidate": {
+      "completed": 8,
+      "drawable": 0,
+      "timeouts": 0,
+      "errors": 0
+    },
+    "geometryImproved": 8,
+    "geometryUnchanged": 0,
+    "geometryWorsened": 0,
+    "individualMeasureWorse": 6,
+    "areaIncreased": 0,
+    "comparablePairs": 8
+  }
+}

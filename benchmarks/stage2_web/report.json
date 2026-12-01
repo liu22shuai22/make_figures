@@ -1,0 +1,30 @@
+[
+  {
+    "id": "hub-20-30",
+    "status": 200,
+    "seconds": 27.904,
+    "layoutQuality": {
+      "overlaps": 0,
+      "hits": 0,
+      "crossings": 0,
+      "pen": null,
+      "labelConflicts": 0
+    },
+    "detail": null,
+    "pngBytes": 1481925
+  },
+  {
+    "id": "mesh-20-30",
+    "status": 200,
+    "seconds": 27.566,
+    "layoutQuality": {
+      "overlaps": 0,
+      "hits": 0,
+      "crossings": 0,
+      "pen": null,
+      "labelConflicts": 0
+    },
+    "detail": null,
+    "pngBytes": 625960
+  }
+]

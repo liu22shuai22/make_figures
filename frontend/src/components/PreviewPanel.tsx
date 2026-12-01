@@ -110,8 +110,10 @@ export default function PreviewPanel({
   const useCaseConflicts =
     useCaseQuality &&
     useCaseQuality.overlaps + useCaseQuality.boxHits + useCaseQuality.lineConflicts + useCaseQuality.labelConflicts > 0
+  const knownClean = (value: typeof useCaseQuality) => !!value &&
+    [value.overlaps, value.boxHits, value.lineConflicts, value.labelConflicts].every(n => typeof n === 'number' && Number.isFinite(n) && n === 0)
   const verified =
-    quality?.planar && !(quality.overlaps || quality.boxHits || quality.lineConflicts || quality.labelConflicts)
+    quality?.planar && knownClean(quality)
   let qualityLabel = ''
   if (quality) {
     if (!quality.planar) qualityLabel = p.planarFail
@@ -182,7 +184,7 @@ export default function PreviewPanel({
               data-testid="usecase-layout-quality"
               title={`line ${useCaseQuality.lineConflicts} · box ${useCaseQuality.boxHits} · overlap ${useCaseQuality.overlaps} · label ${useCaseQuality.labelConflicts}`}
             >
-              {useCaseConflicts ? p.conflictDrag : p.routedOk}
+              {useCaseConflicts ? p.conflictDrag : knownClean(useCaseQuality) ? p.routedOk : (locale === 'zh' ? '排版质量未确认' : 'Layout quality unknown')}
             </span>
           )}
           {activeKey === 'overview' && quality && (

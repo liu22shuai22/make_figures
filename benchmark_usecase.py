@@ -46,7 +46,7 @@ def measure(group, name, raw):
         x0, y0, x1, y1 = scene["bounds"]
         return dict(result, seconds=seconds, quality=scene["useCaseQuality"], bends=sum(bends),
                     bentLines=sum(bend > 0 for bend in bends), width=round(float(x1 - x0), 3),
-                    height=round(float(y1 - y0), 3))
+                    height=round(float(y1 - y0), 3), alternatives=scene.get('layoutAlternatives', []))
     except (uc.SpecError, ValueError, RuntimeError) as error:
         return dict(result, seconds=round(perf_counter() - started, 4), error=str(error))
 

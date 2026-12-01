@@ -1577,7 +1577,9 @@ def refine_continuous(model, P, seed, iters=500, deadline=None):
     return P
 
 
-def layout_er(model, page_width=None, effort=1.5, seed=0, time_limit=45.0, parallel=True):
+def layout_er(model, page_width=None, effort=1.5, seed=0, time_limit=45.0, parallel=True, _retry=True):
+    started = time.monotonic()
+    total_deadline = started + time_limit
     n = len(model["ents"])
     model["page_w"] = page_width
     maxw = max(model["ent_w"])
@@ -1609,7 +1611,8 @@ def layout_er(model, page_width=None, effort=1.5, seed=0, time_limit=45.0, paral
 
     best = None
     finalists = []
-    deadline = time.monotonic() + time_limit
+    # A single larger-effort retry gets the remaining 35%, never a second full budget.
+    deadline = started + time_limit * (.65 if _retry and not parallel else 1.0)
     # Web 版串行搜索需要留出进程启动和绘图的时间。
     search_deadline = deadline if not parallel else None
     for rnd in range(6):                # 最多 6 轮：得到无碰撞布局，或用完时间预算就停止
@@ -1647,7 +1650,17 @@ def layout_er(model, page_width=None, effort=1.5, seed=0, time_limit=45.0, paral
         if time.monotonic() >= deadline:
             print("  已达到时间预算 %.0f 秒，采用当前最优布局。" % time_limit)
             break
-    return choose_overview_scene(finalists, page_width)
+    chosen = choose_overview_scene(finalists, page_width)
+    initial = overview_quality(chosen, chosen['paths'], page_width)[:3]
+    remaining = total_deadline - time.monotonic()
+    if _retry and not parallel and any(initial) and remaining > .25:
+        print('候选仍有冲突，正在剩余预算内增加搜索强度重搜一次。')
+        retry = layout_er(model, page_width, effort=max(.5, effort * 1.5), seed=seed + 1009,
+                          time_limit=remaining, parallel=False, _retry=False)
+        chosen = choose_overview_scene([chosen, retry], page_width)
+    # A conflicting candidate is explicitly pending validation, never a successful final image.
+    chosen['searchConflicts'] = tuple(map(int, overview_quality(chosen, chosen['paths'], page_width)[:3]))
+    return chosen
 
 
 # ============================== 整体 E-R 图：绘制 ==============================
@@ -2831,7 +2844,7 @@ def label_hits_shape(label, shape):
     return dx < 1 and dy < 1
 
 
-def layout_cardinality_labels(model, scene, paths=None):
+def layout_cardinality_labels(model, scene, paths=None, *, reverse=False):
     """按文字包围盒为每个端点找位置，短线优先。"""
     if paths is None:
         paths = route_overview(scene, optimize=False)
@@ -2851,7 +2864,7 @@ def layout_cardinality_labels(model, scene, paths=None):
 
     labels = []
     sizes = {card: text_size(card) for card in {item[-1] for item in endpoints}}
-    for span, x, y, ux, uy, card in sorted(endpoints, key=lambda item: item[0]):
+    for span, x, y, ux, uy, card in sorted(endpoints, key=lambda item: item[0], reverse=reverse):
         w, h = sizes[card]
         w, h = w + 0.035, h + 0.035
         distances = sorted({min(distance, span * 0.85)
@@ -3656,6 +3669,12 @@ def _verify_overview(model, scene, page_width, *, try_planar, render_deadline=ma
     labels = layout_cardinality_labels(model, scene, paths)
     overlaps, hits, conflicts, _ = overview_quality(scene, paths, page_width)
     label_conflicts = _cardinality_conflicts(scene["boxes"], paths, labels)
+    if not (overlaps or hits or conflicts) and label_conflicts:
+        # Try another greedy ordering before throwing away an otherwise clear geometry.
+        alternative = layout_cardinality_labels(model, scene, paths, reverse=True)
+        score = _cardinality_conflicts(scene['boxes'], paths, alternative)
+        if score < label_conflicts:
+            labels, label_conflicts = alternative, score
     scene = dict(scene, paths=paths, labels=labels)
     clear = not (overlaps or hits or conflicts or label_conflicts)
     current = _planar_readability(scene, page_width) if clear else None
@@ -3709,7 +3728,9 @@ def _verify_overview(model, scene, page_width, *, try_planar, render_deadline=ma
                 return connected
         message = ("当前规格在排版时间内未找到可验证的零交叉方案，请缩小业务范围后重试"
                    if try_planar else _with_font_hint(manual_error))
-        raise SpecError(message)
+        error = SpecError(message)
+        error.layout_quality = dict(scene['quality'])
+        raise error
     return scene
 
 

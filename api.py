@@ -16,6 +16,8 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from layout_quality import layout_quality
 from starlette.concurrency import run_in_threadpool
 from fastapi.concurrency import contextmanager_in_threadpool
 from request_scope import RequestScope, current_scope
@@ -130,18 +132,32 @@ async def isolate_user_requests(request: Request, call_next):
         current_scope.reset(marker)
 
 
+@app.exception_handler(StarletteHTTPException)
+async def http_error_with_layout_quality(request: Request, error: StarletteHTTPException):
+    payload = {'detail': error.detail}
+    if request.url.path in {'/api/render', '/api/render-usecase'}:
+        payload['layoutQuality'] = getattr(error, 'layout_quality', layout_quality())
+    return JSONResponse(payload, status_code=error.status_code, headers=error.headers)
+
+
 @app.exception_handler(RequestValidationError)
 async def safe_validation_error(request: Request, error: RequestValidationError):
     # Pydantic includes rejected input (potentially passwords/keys) by default.
     details = [{key: item[key] for key in ("loc", "msg", "type") if key in item}
                for item in error.errors()]
-    return JSONResponse({"detail": details}, status_code=422)
+    payload = {"detail": details}
+    if request.url.path in {'/api/render', '/api/render-usecase'}:
+        payload['layoutQuality'] = layout_quality()
+    return JSONResponse(payload, status_code=422)
 
 
 @app.middleware("http")
 async def protect_response_headers(request: Request, call_next):
     # Outer layer also covers early 401/413/422/429 returns from admission.
     response = await call_next(request)
+    # Admission/body-limit failures happen outside route handlers; still expose unknown quality.
+    if response.status_code >= 400 and request.url.path in {'/api/render', '/api/render-usecase'}:
+        response.headers['X-Layout-Quality'] = json.dumps(layout_quality(), separators=(',', ':'))
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
@@ -154,6 +170,8 @@ class GenerateRequest(BaseModel):
 
 class ReviewRequest(BaseModel):
     spec: dict
+    text: Annotated[str, StringConstraints(max_length=4000)] = ""
+    semantic: bool = False
 
 
 class UseCaseReviewRequest(GenerateRequest):
@@ -551,7 +569,10 @@ def assistant_review(body: ReviewRequest):
         spec = public_spec(model)
     except SpecError as error:
         raise HTTPException(422, str(error)) from None
-    return review_model(spec)
+    if body.semantic:
+        from llm_providers import apply_active_to_environ
+        apply_active_to_environ()
+    return review_model(spec, body.text, semantic=body.semantic)
 
 
 @app.post("/api/assistant/review-usecase", dependencies=[Depends(require_render_account)])
@@ -627,7 +648,9 @@ def generate(request: GenerateRequest):
     except LLMError as error:
         logger.warning("Model generation failed: %s", error)
         raise HTTPException(status_code=502, detail=str(error)) from None
-    return {"spec": public_spec(model)}
+    from spec_acceptance import accept_spec
+    public = public_spec(model)
+    return {"spec": public, "acceptance": accept_spec(request.text, public)}
 
 
 @app.post("/api/generate-usecase", dependencies=[Depends(require_render_account)])
@@ -658,7 +681,8 @@ def generate_usecase(request: GenerateRequest):
     except LLMError as error:
         logger.warning("Use-case generation failed: %s", error)
         raise HTTPException(status_code=502, detail=str(error)) from None
-    return {"spec": public}
+    from spec_acceptance import accept_spec
+    return {"spec": public, "acceptance": accept_spec(request.text, public, "usecase")}
 
 
 @app.post("/api/render")
@@ -685,7 +709,9 @@ def render(spec: dict, username: Annotated[str, Depends(require_render_account)]
         if "error" in payload:
             logger.warning("Render rejected (%s, %s layout): %s", format,
                            "manual" if "positions" in spec else "automatic", payload["error"])
-            raise HTTPException(status_code=422, detail=payload["error"])
+            error = HTTPException(status_code=422, detail=payload["error"])
+            error.layout_quality = payload.get('layoutQuality', layout_quality())
+            raise error
         if not payload.get("overview", {}).get("url") or not payload.get("entities"):
             logger.error("Render worker did not produce a complete diagram set")
             raise HTTPException(status_code=500, detail="出图结果不完整，请重新排版")
@@ -727,7 +753,9 @@ def render_usecase(spec: dict, username: Annotated[str, Depends(require_render_a
             raise HTTPException(status_code=500, detail=f"用例图渲染返回异常（诊断编号 {failure_id}）") from None
         if "error" in payload:
             logger.warning("Use-case render rejected (%s): %s", format, payload["error"])
-            raise HTTPException(status_code=422, detail=payload["error"])
+            error = HTTPException(status_code=422, detail=payload["error"])
+            error.layout_quality = payload.get('layoutQuality', layout_quality())
+            raise error
         if not payload.get("overview", {}).get("url"):
             logger.error("Use-case render worker did not produce overview")
             raise HTTPException(status_code=500, detail="用例图出图结果不完整，请重新排版")
@@ -961,15 +989,14 @@ def render_in_worker(request):
                 relation_positions[index] = tuple(point)
         aspect = request.get("aspect", "auto")
         canvas_ratio = None if aspect == "auto" else tuple(map(int, aspect.split(":")))
-        large = (len(model["ents"]) > 15 or len(model["rels"]) > 30
-                 or sum(len(r["attrs"]) for r in model["rels"]) > 160)
+        from layout_budget import er_layout_budget
+        budget = er_layout_budget(model)
         with matplotlib.rc_context({"text.parse_math": False, "text.usetex": False, "svg.fonttype": "path", "pdf.fonttype": 42}):
-            diagrams = render_spec(model, image_format=image_format, font=font, effort=0.5,
-                                   time_limit=10, parallel=False, positions=positions,
-                                   layout_budget=32.0 if large else 20.0, canvas_ratio=canvas_ratio,
+            diagrams = render_spec(model, image_format=image_format, font=font, **budget, positions=positions,
+                                   canvas_ratio=canvas_ratio,
                                    relation_positions=relation_positions)
     except SpecError as error:
-        return {"error": str(error)}
+        return {"error": str(error), "layoutQuality": layout_quality(getattr(error, 'layout_quality', None))}
     entities = []
     for diagram in diagrams:
         data = base64.b64encode(diagram["content"]).decode("ascii")
@@ -979,7 +1006,8 @@ def render_in_worker(request):
             layout = diagram["layout"]
         else:
             entities.append(dict(image, entity=diagram["entity"], frame=diagram["layout"]))
-    return {"overview": overview, "entities": entities, "layout": layout}
+    return {"overview": overview, "entities": entities, "layout": layout,
+            "layoutQuality": layout_quality(layout.get('quality'))}
 
 
 def render_usecase_in_worker(request):
@@ -1004,7 +1032,7 @@ def render_usecase_in_worker(request):
                 label_positions=label_positions,
             )
     except (SpecError, SpecSizeError) as error:
-        return {"error": str(error)}
+        return {"error": str(error), "layoutQuality": layout_quality(getattr(error, 'layout_quality', None))}
     overview = None
     layout = None
     for diagram in diagrams:
@@ -1013,7 +1041,8 @@ def render_usecase_in_worker(request):
         layout = diagram.get("layout")
     if overview is None:
         return {"error": "用例图没有生成任何图片"}
-    return {"overview": overview, "entities": [], "layout": layout}
+    return {"overview": overview, "entities": [], "layout": layout,
+            "layoutQuality": layout_quality((layout or {}).get('useCaseQuality'))}
 
 
 if __name__ == "__main__":

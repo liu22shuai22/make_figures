@@ -1,5 +1,6 @@
 import { channelHeaders } from './channelSession'
 import { invalidateSession } from './auth'
+import { readAcceptance, readLayoutQuality, hasLayoutConflicts, type Acceptance, type LayoutQuality } from './generationFeedback'
 import type {
   CanvasRatio,
   RenderStyle,
@@ -17,6 +18,7 @@ type ApiErrorKind = 'network' | 'timeout' | 'http' | 'shape' | 'cancelled'
 export class ApiError extends Error {
   readonly kind: ApiErrorKind
   readonly status?: number
+  layoutQuality?: LayoutQuality
 
   constructor(message: string, kind: ApiErrorKind, status?: number) {
     super(message)
@@ -397,6 +399,7 @@ export async function fetchRenderFonts(signal?: AbortSignal): Promise<RenderFont
 }
 
 interface RenderResponse {
+  layoutQuality?: LayoutQuality
   overview: RenderedImage
   entities: RenderedEntityImage[]
   layout?: DiagramLayout
@@ -415,11 +418,14 @@ export async function renderSpec(payload: JsonSpec, format: ImageFormat | 'pdf',
   })
 
   if (!isOk(result.status)) {
-    throw new ApiError(
+    const error = new ApiError(
       messageForRenderFailure(result.status, detailOf(result.data), result.rawBody),
       'http',
       result.status,
     )
+    error.layoutQuality = readLayoutQuality((result.data as { layoutQuality?: unknown } | null)?.layoutQuality)
+    if (hasLayoutConflicts(error.layoutQuality)) error.message = `排版未完成：${detailToText(detailOf(result.data)) || '仍有连线或标签冲突。'}`
+    throw error
   }
 
   const body = result.data as Partial<RenderResponse> | null
@@ -430,6 +436,7 @@ export async function renderSpec(payload: JsonSpec, format: ImageFormat | 'pdf',
   return {
     overview: { filename: body.overview.filename, url: body.overview.url },
     layout: body.layout,
+    layoutQuality: readLayoutQuality(body.layoutQuality),
     entities: Array.isArray(body.entities)
       ? body.entities
           .filter((item) => item && item.url)
@@ -485,7 +492,7 @@ function messageForGenerateFailure(status: number, detail: unknown, rawBody: str
  * POST /api/generate  { "text": "..." }
  * 成功返回 { "spec": {...} }，这里只取出 spec，交给 parseSpec 解析。
  */
-export async function generateSpec(text: string, token: string): Promise<unknown> {
+export async function generateSpec(text: string, token: string): Promise<{ spec: unknown; acceptance?: Acceptance }> {
   const result = await postJson(
     '/api/generate',
     { text },
@@ -508,11 +515,11 @@ export async function generateSpec(text: string, token: string): Promise<unknown
   if (!spec || typeof spec !== 'object') {
     throw new ApiError('后端返回的数据里没有 spec。请检查后端版本。', 'shape')
   }
-  return spec
+  return { spec, acceptance: readAcceptance((result.data as { acceptance?: unknown }).acceptance) }
 }
 
 /** POST /api/generate-usecase → { spec } */
-export async function generateUseCaseSpec(text: string, token: string): Promise<{ spec: unknown; reviewNotes: string[] }> {
+export async function generateUseCaseSpec(text: string, token: string): Promise<{ spec: unknown; acceptance?: Acceptance; reviewNotes: string[] }> {
   const result = await postJson(
     '/api/generate-usecase',
     { text },
@@ -540,7 +547,7 @@ export async function generateUseCaseSpec(text: string, token: string): Promise<
     throw new ApiError('后端返回的数据里没有用例图 spec。请检查后端版本。', 'shape')
   }
   const notes = (spec as { reviewNotes?: unknown }).reviewNotes
-  return { spec, reviewNotes: Array.isArray(notes) ? notes.filter((item): item is string => typeof item === 'string') : [] }
+  return { spec, acceptance: readAcceptance((result.data as { acceptance?: unknown }).acceptance), reviewNotes: Array.isArray(notes) ? notes.filter((item): item is string => typeof item === 'string') : [] }
 }
 
 /** POST /api/render-usecase */
@@ -560,13 +567,16 @@ export async function renderUseCaseSpec(
 
   if (!isOk(result.status)) {
     const detail = detailToText(detailOf(result.data))
-    throw new ApiError(
+    const error = new ApiError(
       (result.status === 500 && detail ? detail : messageForRenderFailure(result.status, detailOf(result.data), result.rawBody))
         .replace('实体或联系', '参与者或用例')
         .replace('E-R', '用例'),
       'http',
       result.status,
     )
+    error.layoutQuality = readLayoutQuality((result.data as { layoutQuality?: unknown } | null)?.layoutQuality)
+    if (hasLayoutConflicts(error.layoutQuality)) error.message = `排版未完成：${detailToText(detailOf(result.data)) || '仍有连线或标签冲突。'}`
+    throw error
   }
 
   const body = result.data as Partial<RenderResponse> | null
@@ -577,6 +587,7 @@ export async function renderUseCaseSpec(
   return {
     overview: { filename: body.overview.filename, url: body.overview.url },
     layout: body.layout,
+    layoutQuality: readLayoutQuality(body.layoutQuality),
     entities: Array.isArray(body.entities)
       ? body.entities
           .filter((item) => item && item.url)

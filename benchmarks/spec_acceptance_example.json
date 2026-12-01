@@ -1,0 +1,40 @@
+{
+  "spec": {
+    "entities": [
+      {
+        "name": "学生"
+      },
+      {
+        "name": "课程"
+      }
+    ],
+    "relations": [
+      {
+        "name": "选修",
+        "entities": [
+          "学生",
+          "课程"
+        ],
+        "card": [
+          "m",
+          "n"
+        ],
+        "attrs": []
+      }
+    ]
+  },
+  "acceptance": {
+    "status": "needs_confirm",
+    "findings": [
+      {
+        "disposition": "issue",
+        "object": "教师",
+        "message": "原文明示的对象未在草稿中找到同名项，请核对是否遗漏或使用了其他名称。",
+        "evidence": "实体包括学生、课程、教师",
+        "category": "omission",
+        "evidence_source": "description"
+      }
+    ],
+    "scope": "仅检查结构与原文明示对象列表；不代表全部业务需求已覆盖或设计唯一正确。"
+  }
+}

@@ -5,12 +5,21 @@
 from __future__ import annotations
 
 from io import BytesIO
+from contextvars import ContextVar
+from copy import deepcopy
 from itertools import chain, combinations, islice
 import json
 import math
 import os
 import re
 import time
+
+_USECASE_DEADLINE = ContextVar('usecase_layout_deadline', default=math.inf)
+USECASE_SAFE_COMPRESSION = os.environ.get('ERFLOW_USECASE_SAFE_COMPRESSION', '0') == '1'
+
+
+def _layout_deadline_reached():
+    return time.monotonic() >= _USECASE_DEADLINE.get()
 
 import matplotlib.pyplot as plt
 import networkx as nx
@@ -975,6 +984,8 @@ def _layout_usecase_candidate_search(model, positions=None):
     best_rank = _finish_usecase_scene(model, best)
     for choices, scored in ((options, candidates), (extra_options, extra_candidates)):
         for option in choices:
+            if _layout_deadline_reached():
+                break
             trial = _usecase_candidate(model, route=False, **option)
             rank = _finish_usecase_scene(model, trial)
             scored.append((rank, option))
@@ -988,6 +999,8 @@ def _layout_usecase_candidate_search(model, positions=None):
         shortlisted = sorted(candidates, key=lambda candidate: candidate[0])[:2]
         shortlisted += sorted(extra_candidates, key=lambda candidate: candidate[0])[:2]
         for _, option in shortlisted:
+            if _layout_deadline_reached():
+                break
             trial = _usecase_candidate(model, **option)
             trial = _route_usecase_dependencies(trial, model)
             rank = _finish_usecase_scene(model, trial)
@@ -1219,6 +1232,14 @@ def _layout_tree_component(model):
 
 
 def layout_usecase(model, positions=None):
+    marker = _USECASE_DEADLINE.set(time.monotonic() + 30.0)
+    try:
+        return _layout_usecase_impl(model, positions)
+    finally:
+        _USECASE_DEADLINE.reset(marker)
+
+
+def _layout_usecase_impl(model, positions=None):
     if positions:
         return _layout_usecase_candidate_search(model, positions)
     actors, cases = model["actors"], model["use_cases"]
@@ -1244,7 +1265,14 @@ def layout_usecase(model, positions=None):
     dep_order = sorted(range(len(deps)), key=lambda i: (deps[i]["from"], deps[i]["to"], deps[i]["kind"]))
     ordered = dict(model, actors=[actors[i] for i in actor_order], use_cases=[cases[i] for i in case_order],
                    links=[links[i] for i in link_order], dependencies=[deps[i] for i in dep_order])
-    scene = _compact_usecase_scene(ordered, _layout_automatic_usecase(ordered))
+    # Reserve part of the global budget for comparing and compacting finalists.
+    initial_budget = _USECASE_DEADLINE.set(max(time.monotonic(), _USECASE_DEADLINE.get() -
+                                             (6.0 if USECASE_SAFE_COMPRESSION else 0.0)))
+    try:
+        scene = _compact_usecase_scene(ordered, _layout_automatic_usecase(ordered))
+    finally:
+        _USECASE_DEADLINE.reset(initial_budget)
+    scene = _finalize_automatic_usecase(ordered, scene)
     # The editor and pinned dependency labels address records in their original order.
     scene["actors"] = sorted((actor_order[i], *box) for i, *box in scene["actors"])
     for key, order in (("use_cases", case_order), ("paths", link_order), ("dep_paths", dep_order)):
@@ -1254,10 +1282,284 @@ def layout_usecase(model, positions=None):
     return scene
 
 
+def _finalize_automatic_usecase(model, scene):
+    # All search and label placement use canonical order. Restore editor indices
+    # only after finishing, without rerunning order-sensitive geometry decisions.
+    rank = _finish_usecase_scene(model, scene, short_labels_first=True)
+    deadline = min(time.monotonic() + 6.0, _USECASE_DEADLINE.get())
+    if any(rank[:4]):
+        trial = _refine_usecase_routes(scene, model, deadline=deadline)
+        repaired = _finish_usecase_scene(model, trial, short_labels_first=True)
+        if (sum(repaired[:4]), *repaired) < (sum(rank[:4]), *rank):
+            scene = trial
+            rank = repaired
+        # Dense graphs previously skipped node search altogether (>40 edges).
+        # Try moving nodes as well as routes, with a bounded shared deadline.
+        if len(model["links"]) + len(model["dependencies"]) > 40:
+            trial = _dense_usecase_candidates(model, scene, seconds=max(0, min(4.0, deadline - time.monotonic())))
+            improved = _finish_usecase_scene(model, trial, short_labels_first=True)
+            if _dense_candidate_rank(improved) < _dense_candidate_rank(rank):
+                # A moved endpoint invalidates only its incident routes. Repair
+                # those new obstructions before accepting the final geometry.
+                routed = _refine_usecase_routes(trial, model, deadline=deadline)
+                routed_rank = _finish_usecase_scene(model, routed, short_labels_first=True)
+                allowed = (USECASE_SAFE_COMPRESSION or
+                           _usecase_scene_area(routed) <= 2 * _usecase_scene_area(scene))
+                if allowed and _dense_candidate_rank(routed_rank) < _dense_candidate_rank(improved):
+                    trial = (_compress_usecase_candidate(model, routed, deadline=deadline)
+                             if USECASE_SAFE_COMPRESSION else routed)
+                scene = trial
+    return scene
+
+
+def _dense_candidate_rank(rank):
+    # Do not replace node overlaps with routing gains. Among non-overlapping
+    # candidates minimize the total hard conflicts before visual preferences.
+    return (rank[0], rank[1] + rank[2], *rank[1:])
+
+
+def _usecase_scene_area(scene):
+    x0, y0, x1, y1 = scene['bounds']
+    return (x1 - x0) * (y1 - y0)
+
+
+def _compress_usecase_candidate(model, scene, *, deadline):
+    """Contract whitespace with fixed-size nodes, rolling back each unsafe step."""
+    if time.monotonic() >= deadline:
+        return scene
+    best = deepcopy(scene)
+    rank = _finish_usecase_scene(model, best, short_labels_first=True)
+    for fx, fy in ((.9, .9), (.9, 1), (1, .9)) * 3:
+        if time.monotonic() >= deadline:
+            break
+        x0, y0, x1, y1 = best['bounds']
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        def move(point):
+            return (cx + (point[0] - cx) * fx, cy + (point[1] - cy) * fy)
+        positions = {case['name']: move(box[:2]) for case, box in zip(model['use_cases'], best['use_cases'])}
+        positions.update((model['actors'][i]['name'], move((x, y))) for i, x, y, _, _ in best['actors'])
+        trial = _usecase_candidate(model, positions, route=False)
+        # Keep existing bends, recomputing only node-boundary endpoints.
+        for i, (link, path) in enumerate(zip(model['links'], best['paths'])):
+            if len(path) > 2:
+                points = [move(p) for p in path]
+                box = trial['use_cases'][link['use_case']]
+                trial['paths'][i] = [trial['paths'][i][0], *points[1:-1],
+                                     _ellipse_edge(*box, *points[-2])]
+        for i, (dep, old) in enumerate(zip(model['dependencies'], best['dep_paths'])):
+            if len(old['points']) > 2:
+                points = [move(p) for p in old['points']]
+                a, b = trial['use_cases'][dep['from']], trial['use_cases'][dep['to']]
+                trial['dep_paths'][i]['points'] = [_ellipse_edge(*a, *points[1]), *points[1:-1],
+                                                   _ellipse_edge(*b, *points[-2])]
+        actors = [box for _, *box in trial['actors']]
+        sx, _, sw, _ = trial['system']
+        if (any(not (x + w / 2 < sx or x - w / 2 > sx + sw) for x, y, w, h in actors)
+                or any(er.boxes_overlap(box, other, gap=.15) for i, box in enumerate(actors) for other in actors[:i])):
+            continue
+        proposed = _finish_usecase_scene(model, trial, short_labels_first=True)
+        if all(a <= b for a, b in zip(proposed[:4], rank[:4])) and _usecase_scene_area(trial) < _usecase_scene_area(best):
+            best, rank = trial, proposed
+    return best
+
+
+def _dense_usecase_candidates(model, scene, *, seconds):
+    """Bounded topology-based starts; actors remain outside the system boundary."""
+    if seconds <= 0 or _layout_deadline_reached():
+        return scene
+    deadline = min(time.monotonic() + seconds, _USECASE_DEADLINE.get())
+    best = scene
+    rank = _finish_usecase_scene(model, best, short_labels_first=True)
+    search_deadline = deadline - (seconds * .35 if USECASE_SAFE_COMPRESSION else 0)
+    frontier = [(rank, _usecase_scene_area(scene), scene)]
+
+    def evaluate(trial):
+        candidate_rank = _finish_usecase_scene(model, trial, short_labels_first=True)
+        if not USECASE_SAFE_COMPRESSION and _usecase_scene_area(trial) > 2 * _usecase_scene_area(scene):
+            return (math.inf, *candidate_rank[1:])
+        frontier.append((candidate_rank, _usecase_scene_area(trial), trial))
+        # Retain distinct quality, area and bend winners; bounded memory.
+        winners = [min(frontier, key=lambda r: (_dense_candidate_rank(r[0]), r[1])),
+                   min(frontier, key=lambda r: (r[0][0], r[1], _dense_candidate_rank(r[0]))),
+                   min(frontier, key=lambda r: (r[0][0], r[0][4], _dense_candidate_rank(r[0]), r[1]))]
+        frontier[:] = list({id(r[2]): r for r in winners}.values())
+        return candidate_rank
+    original = {case["name"]: box[:2] for case, box in zip(model["use_cases"], scene["use_cases"])}
+    original.update((model["actors"][i]["name"], (x, y)) for i, x, y, _, _ in scene["actors"])
+    straight = _usecase_candidate(model, original, route=False)
+    straight_rank = evaluate(straight)
+    if _dense_candidate_rank(straight_rank) < _dense_candidate_rank(rank):
+        best, rank = straight, straight_rank
+    # Convex starts keep dependency chords away from unrelated interior nodes.
+    # Use dependency traversal, rather than fixture-specific object names.
+    case_graph = nx.Graph()
+    case_graph.add_nodes_from(range(len(model["use_cases"])))
+    case_graph.add_edges_from((dep["from"], dep["to"]) for dep in model["dependencies"])
+    order = list(case_graph)
+    radius = max(_use_case_size(c["name"])[0] for c in model["use_cases"]) * len(order) / math.pi
+    for sequence in (order, list(nx.dfs_preorder_nodes(case_graph))):
+        if len(sequence) != len(order) or time.monotonic() >= search_deadline:
+            continue
+        points = {model["use_cases"][index]["name"]:
+                  (radius * math.cos(2 * math.pi * i / len(order)),
+                   radius * math.sin(2 * math.pi * i / len(order))) for i, index in enumerate(sequence)}
+        for i, actor in enumerate(model["actors"]):
+            neighbors = [points[model["use_cases"][link["use_case"]]["name"]]
+                         for link in model["links"] if link["actor"] == i]
+            center_x = sum(p[0] for p in neighbors) / max(1, len(neighbors))
+            center_y = sum(p[1] for p in neighbors) / max(1, len(neighbors))
+            points[actor["name"]] = (math.copysign(radius + 3, center_x), center_y)
+        for side in (-radius - 3, radius + 3):
+            group = sorted((a["name"] for a in model["actors"] if points[a["name"]][0] == side),
+                           key=lambda name: (points[name][1], name))
+            for previous, name in zip(group, group[1:]):
+                gap = (_actor_size(previous)[1] + _actor_size(name)[1]) / 2 + .35
+                points[name] = (side, max(points[name][1], points[previous][1] + gap))
+        trial = _usecase_candidate(model, points, route=False)
+        boxes = [box for _, *box in trial["actors"]]
+        if any(er.boxes_overlap(box, other, gap=.15) for i, box in enumerate(boxes) for other in boxes[:i]):
+            continue
+        candidate_rank = evaluate(trial)
+        if _dense_candidate_rank(candidate_rank) < _dense_candidate_rank(rank):
+            best, rank = trial, candidate_rank
+    # Preserve a good global embedding and test actor-side changes first.
+    # Rebuilding all nodes from a force layout can discard useful edge ordering.
+    sx, _, sw, _ = straight["system"]
+    current = {case["name"]: box[:2] for case, box in zip(model["use_cases"], best["use_cases"])}
+    current.update((model["actors"][i]["name"], (x, y)) for i, x, y, _, _ in best["actors"])
+    sx, _, sw, _ = best["system"]
+
+    def local_candidate(moved):
+        trial = _usecase_candidate(model, moved, route=False)
+        old_actors = {i: tuple(box) for i, *box in best["actors"]}
+        new_actors = {i: tuple(box) for i, *box in trial["actors"]}
+        unchanged = [tuple(a) == tuple(b) for a, b in zip(best["use_cases"], trial["use_cases"])]
+        for i, link in enumerate(model["links"]):
+            if unchanged[link["use_case"]] and old_actors[link["actor"]] == new_actors[link["actor"]]:
+                trial["paths"][i] = list(best["paths"][i])
+        for i, dep in enumerate(model["dependencies"]):
+            if unchanged[dep["from"]] and unchanged[dep["to"]]:
+                trial["dep_paths"][i]["points"] = list(best["dep_paths"][i]["points"])
+        return trial
+
+    for actor in model["actors"]:
+        if time.monotonic() >= search_deadline - seconds * .6:
+            break
+        name = actor["name"]
+        x, y = current[name]
+        gap = _actor_size(name)[0] / 2 + .8
+        opposite = sx + sw + gap if x < sx else sx - gap
+        moved = dict(current, **{name: (opposite, y)})
+        trial = local_candidate(moved)
+        actor_boxes = [box for _, *box in trial["actors"]]
+        if any(er.boxes_overlap(box, other, gap=.15)
+               for i, box in enumerate(actor_boxes) for other in actor_boxes[:i]):
+            continue
+        candidate_rank = evaluate(trial)
+        if _dense_candidate_rank(candidate_rank) < _dense_candidate_rank(rank):
+            current, best, rank = moved, trial, candidate_rank
+    cases = [case["name"] for case in model["use_cases"]]
+    degree = {name: 0 for name in cases}
+    for dep in model["dependencies"]:
+        for endpoint in ("from", "to"):
+            degree[model["use_cases"][dep[endpoint]]["name"]] += 1
+    for link in model["links"]:
+        degree[model["use_cases"][link["use_case"]]["name"]] += 1
+    cases.sort(key=lambda name: (-degree[name], name))
+    for name in cases:
+        if time.monotonic() >= search_deadline:
+            break
+        # Spatial neighbors give bounded, local alternatives without special
+        # cases for diagram names or fixture coordinates.
+        neighbors = sorted((other for other in cases if other != name),
+                           key=lambda other: (math.dist(current[name], current[other]), other))[:2]
+        for other in neighbors:
+            if time.monotonic() >= search_deadline:
+                break
+            moved = dict(current)
+            moved[name], moved[other] = current[other], current[name]
+            trial = local_candidate(moved)
+            candidate_rank = evaluate(trial)
+            if _dense_candidate_rank(candidate_rank) < _dense_candidate_rank(rank):
+                current, best, rank = moved, trial, candidate_rank
+    graph = nx.Graph()
+    graph.add_nodes_from(("case", i) for i in range(len(model["use_cases"])))
+    graph.add_nodes_from(("actor", i) for i in range(len(model["actors"])))
+    for link in model["links"]:
+        graph.add_edge(("actor", link["actor"]), ("case", link["use_case"]), weight=1)
+    for dep in model["dependencies"]:
+        graph.add_edge(("case", dep["from"]), ("case", dep["to"]), weight=2)
+    scale = max(5.0, math.sqrt(len(graph)) * 2.5)
+    for seed in range(4):
+        if time.monotonic() >= search_deadline:
+            break
+        points = nx.spring_layout(graph, seed=seed, iterations=80, scale=scale)
+        positions = {case["name"]: tuple(points[("case", i)])
+                     for i, case in enumerate(model["use_cases"])}
+        # Force layout works with point nodes. Separate real ellipse bounds before
+        # scoring, otherwise promising starts are rejected for node overlaps.
+        names = list(positions)
+        sizes = {name: _use_case_size(name) for name in names}
+        for _ in range(40):
+            changed = False
+            for i, name in enumerate(names):
+                for other in names[:i]:
+                    x, y = positions[name]
+                    ox, oy = positions[other]
+                    dx = (sizes[name][0] + sizes[other][0]) / 2 + .4 - abs(x - ox)
+                    dy = (sizes[name][1] + sizes[other][1]) / 2 + .4 - abs(y - oy)
+                    if dx <= 0 or dy <= 0:
+                        continue
+                    if dx < dy:
+                        shift = math.copysign(dx / 2 + .01, x - ox or 1)
+                        positions[name], positions[other] = (x + shift, y), (ox - shift, oy)
+                    else:
+                        shift = math.copysign(dy / 2 + .01, y - oy or 1)
+                        positions[name], positions[other] = (x, y + shift), (ox, oy - shift)
+                    changed = True
+            if not changed:
+                break
+        left = min(x - _use_case_size(name)[0] / 2 for name, (x, y) in positions.items()) - 2
+        right = max(x + _use_case_size(name)[0] / 2 for name, (x, y) in positions.items()) + 2
+        for i, actor in enumerate(model["actors"]):
+            x, y = points[("actor", i)]
+            neighbors = [positions[model["use_cases"][link["use_case"]]["name"]]
+                         for link in model["links"] if link["actor"] == i]
+            side_x = sum(p[0] for p in neighbors) / len(neighbors) if neighbors else x
+            side_y = sum(p[1] for p in neighbors) / len(neighbors) if neighbors else y
+            positions[actor["name"]] = (left if side_x < (left + right) / 2 else right, float(side_y))
+        for side in (left, right):
+            group = sorted((actor["name"] for actor in model["actors"]
+                            if positions[actor["name"]][0] == side), key=lambda name: (positions[name][1], name))
+            for previous, name in zip(group, group[1:]):
+                gap = (_actor_size(previous)[1] + _actor_size(name)[1]) / 2 + .35
+                positions[name] = (side, max(positions[name][1], positions[previous][1] + gap))
+        trial = _usecase_candidate(model, positions, route=False)
+        candidate_rank = evaluate(trial)
+        if _dense_candidate_rank(candidate_rank) < _dense_candidate_rank(rank):
+            best, rank = trial, candidate_rank
+    if not USECASE_SAFE_COMPRESSION:
+        return best
+    finalists = sorted(frontier, key=lambda r: (_dense_candidate_rank(r[0]), r[1]))
+    alternatives = []
+    for i, (old_rank, area, candidate) in enumerate(finalists):
+        remaining = max(0, deadline - time.monotonic())
+        compressed = _compress_usecase_candidate(model, candidate,
+            deadline=min(deadline, time.monotonic() + remaining / (len(finalists) - i)))
+        candidate_rank = _finish_usecase_scene(model, compressed, short_labels_first=True)
+        alternatives.append({'beforeArea': float(area), 'afterArea': float(_usecase_scene_area(compressed)),
+                             'conflicts': [int(v) for v in candidate_rank[:4]], 'bends': int(candidate_rank[4])})
+        if _dense_candidate_rank(candidate_rank) < _dense_candidate_rank(rank):
+            best, rank = compressed, candidate_rank
+    best['layoutAlternatives'] = alternatives
+    return best
+
 def _compact_usecase_scene(model, scene):
     """Remove empty coordinate bands, then validate newly straightened edges and labels."""
     best_rank = _finish_usecase_scene(model, scene, short_labels_first=True)
     for gap in (0.9, 0.6):
+        if _layout_deadline_reached():
+            break
         boxes = [*scene["use_cases"], *(box for _, *box in scene["actors"])]
         shifts = []
         for axis in (0, 1):
@@ -1289,6 +1591,8 @@ def _compact_usecase_scene(model, scene):
         if rank < best_rank:
             scene, best_rank = trial, rank
         for index, actor in enumerate(model["actors"]):
+            if _layout_deadline_reached():
+                break
             ys = [positions[model["use_cases"][link["use_case"]]["name"]][1]
                   for link in model["links"] if link["actor"] == index]
             if not ys:
@@ -1311,6 +1615,8 @@ def _compact_usecase_scene(model, scene):
 
 def _layout_automatic_usecase(model):
     best = _layout_usecase_candidate_search(model)
+    if _layout_deadline_reached():
+        return best
     conflicts = any(best["useCaseQuality"].values())
     bends = sum(er._path_bends(path) for path in best["paths"])
     bends += sum(er._path_bends(dep["points"]) for dep in best["dep_paths"])
@@ -1361,6 +1667,8 @@ def _improve_straight_usecase(model, scene):
                 choices += [(x + dx, y + dy) for dx in (-step, step) for dy in (-step, 0, step)
                             if sx + 0.8 < x + dx < sx + sw - 0.8]
             for point in choices:
+                if _layout_deadline_reached():
+                    return best
                 moved = dict(positions, **{name: point})
                 candidate_score, candidate = evaluate(moved)
                 if candidate_score < score:
@@ -1390,7 +1698,10 @@ def _near_dependency(lines, dependency):
                    for t in (0.25, 0.5, 0.75)) >= 2 for x0, y0, x1, y1 in lines for dep in dependency)
 
 
-def _route_usecase_paths(paths, endpoints, shapes, obstacles, *, refine=False):
+def _route_usecase_paths(paths, endpoints, shapes, obstacles, *, refine=False, deadline=None):
+    deadline = min(deadline if deadline is not None else math.inf, _USECASE_DEADLINE.get())
+    if time.monotonic() >= deadline:
+        return list(paths)
     paths = list(paths)
     routes = [er._path_segments(path) for path in paths]
     order = range(len(endpoints))
@@ -1406,6 +1717,8 @@ def _route_usecase_paths(paths, endpoints, shapes, obstacles, *, refine=False):
 
         order = sorted(order, key=priority, reverse=True)
     for i in order:
+        if deadline is not None and time.monotonic() >= deadline:
+            break
         start, source, target = endpoints[i]
         end = target[:2]
         if start == end:
@@ -1431,6 +1744,8 @@ def _route_usecase_paths(paths, endpoints, shapes, obstacles, *, refine=False):
             offsets = list(islice(candidates, 20))
             candidates = chain(offsets[:4], islice(candidates, limit - 4))
         for points in islice(candidates, limit):
+            if deadline is not None and time.monotonic() >= deadline:
+                break
             if points[-2] == end or points[1] == start:
                 continue
             first = start if source is None else er._edge_port(start, points[1], source)
@@ -1457,22 +1772,22 @@ def _route_actor_links(paths, endpoints, shapes, dependencies):
                                 dep_routes)
 
 
-def _route_usecase_dependencies(scene, model, *, refine=False):
+def _route_usecase_dependencies(scene, model, *, refine=False, deadline=None):
     shapes = [(*box, "a", i) for i, box in enumerate(scene["use_cases"])]
     endpoints = [(shapes[dep["from"]][:2], shapes[dep["from"]], shapes[dep["to"]]) for dep in model["dependencies"]]
     paths = _route_usecase_paths([dep["points"] for dep in scene["dep_paths"]], endpoints, shapes,
                                   [er._path_segments(path) for path in scene["paths"]],
-                                  refine=refine)
+                                  refine=refine, deadline=deadline)
     return dict(scene, dep_paths=[dict(dep, points=path) for dep, path in zip(scene["dep_paths"], paths)])
 
 
-def _refine_usecase_routes(scene, model):
+def _refine_usecase_routes(scene, model, *, deadline=None):
     shapes = [(*box, "a", i) for i, box in enumerate(scene["use_cases"])]
     endpoints = [(path[0], None, shapes[link["use_case"]]) for path, link in zip(scene["paths"], model["links"])]
     dependencies = [er._path_segments(dep["points"]) for dep in scene["dep_paths"]]
     paths = _route_usecase_paths(scene["paths"], endpoints, shapes, dependencies,
-                                refine=True)
-    return _route_usecase_dependencies(dict(scene, paths=paths), model, refine=True)
+                                refine=True, deadline=deadline)
+    return _route_usecase_dependencies(dict(scene, paths=paths), model, refine=True, deadline=deadline)
 
 
 def _draw_stick_actor(ax, cx, cy, name):
@@ -1684,6 +1999,10 @@ def render_usecase_spec(model, output_dir=None, *, image_format="png", font=None
         scene = layout_usecase(model, positions=positions)
         if label_positions:
             _finish_usecase_scene(model, scene, label_positions)
+        if any(scene['useCaseQuality'].values()):
+            error = SpecError('当前布局仍有连线或标注冲突，请调整规格、位置或重新排版；未输出冲突图片')
+            error.layout_quality = dict(scene['useCaseQuality'])
+            raise error
         filename = f"图{chapter}-1_{safe(model['system'] or model['title'] or '用例图')}用例图.{image_format}"
         draw(filename, draw_usecase, model, scene, image_format=image_format, canvas_ratio=canvas_ratio)
         return diagrams

@@ -1,0 +1,395 @@
+{
+  "title": "联合业务处理系统",
+  "actors": [
+    {
+      "name": "业务岗1",
+      "kind": "primary"
+    },
+    {
+      "name": "业务岗2",
+      "kind": "primary"
+    },
+    {
+      "name": "业务岗3",
+      "kind": "primary"
+    },
+    {
+      "name": "业务岗4",
+      "kind": "primary"
+    },
+    {
+      "name": "业务岗5",
+      "kind": "primary"
+    },
+    {
+      "name": "业务岗6",
+      "kind": "primary"
+    },
+    {
+      "name": "业务岗7",
+      "kind": "primary"
+    },
+    {
+      "name": "业务岗8",
+      "kind": "primary"
+    },
+    {
+      "name": "业务岗9",
+      "kind": "primary"
+    },
+    {
+      "name": "业务岗10",
+      "kind": "primary"
+    },
+    {
+      "name": "业务岗11",
+      "kind": "primary"
+    },
+    {
+      "name": "业务岗12",
+      "kind": "primary"
+    }
+  ],
+  "useCases": [
+    "流程1处理",
+    "流程2处理",
+    "流程3处理",
+    "流程4处理",
+    "流程5处理",
+    "流程6处理",
+    "流程7处理",
+    "流程8处理",
+    "流程9处理",
+    "流程10处理",
+    "流程11处理",
+    "流程12处理",
+    "流程13处理",
+    "流程14处理",
+    "流程15处理",
+    "流程16处理",
+    "流程17处理",
+    "流程18处理",
+    "流程19处理",
+    "流程20处理",
+    "流程21处理",
+    "流程22处理",
+    "流程23处理",
+    "流程24处理"
+  ],
+  "links": [
+    {
+      "actor": "业务岗1",
+      "useCase": "流程1处理"
+    },
+    {
+      "actor": "业务岗1",
+      "useCase": "流程2处理"
+    },
+    {
+      "actor": "业务岗1",
+      "useCase": "流程3处理"
+    },
+    {
+      "actor": "业务岗1",
+      "useCase": "流程4处理"
+    },
+    {
+      "actor": "业务岗2",
+      "useCase": "流程3处理"
+    },
+    {
+      "actor": "业务岗2",
+      "useCase": "流程4处理"
+    },
+    {
+      "actor": "业务岗2",
+      "useCase": "流程5处理"
+    },
+    {
+      "actor": "业务岗2",
+      "useCase": "流程6处理"
+    },
+    {
+      "actor": "业务岗3",
+      "useCase": "流程5处理"
+    },
+    {
+      "actor": "业务岗3",
+      "useCase": "流程6处理"
+    },
+    {
+      "actor": "业务岗3",
+      "useCase": "流程7处理"
+    },
+    {
+      "actor": "业务岗3",
+      "useCase": "流程8处理"
+    },
+    {
+      "actor": "业务岗4",
+      "useCase": "流程7处理"
+    },
+    {
+      "actor": "业务岗4",
+      "useCase": "流程8处理"
+    },
+    {
+      "actor": "业务岗4",
+      "useCase": "流程9处理"
+    },
+    {
+      "actor": "业务岗4",
+      "useCase": "流程10处理"
+    },
+    {
+      "actor": "业务岗5",
+      "useCase": "流程9处理"
+    },
+    {
+      "actor": "业务岗5",
+      "useCase": "流程10处理"
+    },
+    {
+      "actor": "业务岗5",
+      "useCase": "流程11处理"
+    },
+    {
+      "actor": "业务岗5",
+      "useCase": "流程12处理"
+    },
+    {
+      "actor": "业务岗6",
+      "useCase": "流程11处理"
+    },
+    {
+      "actor": "业务岗6",
+      "useCase": "流程12处理"
+    },
+    {
+      "actor": "业务岗6",
+      "useCase": "流程13处理"
+    },
+    {
+      "actor": "业务岗6",
+      "useCase": "流程14处理"
+    },
+    {
+      "actor": "业务岗7",
+      "useCase": "流程13处理"
+    },
+    {
+      "actor": "业务岗7",
+      "useCase": "流程14处理"
+    },
+    {
+      "actor": "业务岗7",
+      "useCase": "流程15处理"
+    },
+    {
+      "actor": "业务岗7",
+      "useCase": "流程16处理"
+    },
+    {
+      "actor": "业务岗8",
+      "useCase": "流程15处理"
+    },
+    {
+      "actor": "业务岗8",
+      "useCase": "流程16处理"
+    },
+    {
+      "actor": "业务岗8",
+      "useCase": "流程17处理"
+    },
+    {
+      "actor": "业务岗8",
+      "useCase": "流程18处理"
+    },
+    {
+      "actor": "业务岗9",
+      "useCase": "流程17处理"
+    },
+    {
+      "actor": "业务岗9",
+      "useCase": "流程18处理"
+    },
+    {
+      "actor": "业务岗9",
+      "useCase": "流程19处理"
+    },
+    {
+      "actor": "业务岗9",
+      "useCase": "流程20处理"
+    },
+    {
+      "actor": "业务岗10",
+      "useCase": "流程19处理"
+    },
+    {
+      "actor": "业务岗10",
+      "useCase": "流程20处理"
+    },
+    {
+      "actor": "业务岗10",
+      "useCase": "流程21处理"
+    },
+    {
+      "actor": "业务岗10",
+      "useCase": "流程22处理"
+    },
+    {
+      "actor": "业务岗11",
+      "useCase": "流程21处理"
+    },
+    {
+      "actor": "业务岗11",
+      "useCase": "流程22处理"
+    },
+    {
+      "actor": "业务岗11",
+      "useCase": "流程23处理"
+    },
+    {
+      "actor": "业务岗11",
+      "useCase": "流程24处理"
+    },
+    {
+      "actor": "业务岗12",
+      "useCase": "流程23处理"
+    },
+    {
+      "actor": "业务岗12",
+      "useCase": "流程24处理"
+    },
+    {
+      "actor": "业务岗12",
+      "useCase": "流程1处理"
+    },
+    {
+      "actor": "业务岗12",
+      "useCase": "流程2处理"
+    }
+  ],
+  "dependencies": [
+    {
+      "kind": "include",
+      "from": "流程1处理",
+      "to": "流程2处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程1处理",
+      "to": "流程8处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程2处理",
+      "to": "流程3处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程2处理",
+      "to": "流程9处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程3处理",
+      "to": "流程4处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程3处理",
+      "to": "流程10处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程4处理",
+      "to": "流程5处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程4处理",
+      "to": "流程11处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程5处理",
+      "to": "流程6处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程5处理",
+      "to": "流程12处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程6处理",
+      "to": "流程7处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程6处理",
+      "to": "流程13处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程7处理",
+      "to": "流程8处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程7处理",
+      "to": "流程14处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程8处理",
+      "to": "流程9处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程8处理",
+      "to": "流程15处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程9处理",
+      "to": "流程10处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程9处理",
+      "to": "流程16处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程10处理",
+      "to": "流程11处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程10处理",
+      "to": "流程17处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程11处理",
+      "to": "流程12处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程11处理",
+      "to": "流程18处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程12处理",
+      "to": "流程13处理"
+    },
+    {
+      "kind": "include",
+      "from": "流程12处理",
+      "to": "流程19处理"
+    }
+  ]
+}

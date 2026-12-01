@@ -47,6 +47,7 @@ function clampAssistPos(right: number, bottom: number): AssistPos {
 }
 
 interface AiAssistantProps {
+  reviewRequest?: { nonce: number; token?: string }
   onUsage: () => void
   onStart: () => void
   onSample: () => void
@@ -136,6 +137,7 @@ function formatRecordWhen(
 }
 
 export default function AiAssistant({
+  reviewRequest,
   onUsage,
   onStart,
   onSample,
@@ -409,6 +411,15 @@ export default function AiAssistant({
       setBusy(false)
     }
   }
+
+  const handledReview = useRef<number>()
+  useEffect(() => {
+    if (!reviewRequest || handledReview.current === reviewRequest.nonce || !token ||
+        reviewRequest.token !== token || !workbench || variant !== 'workbench') return
+    handledReview.current = reviewRequest.nonce
+    setView('chat')
+    void ask('/skill ' + (workbench.diagramKind === 'usecase' ? 'uml-usecase-review' : 'er-design-review'))
+  }, [reviewRequest?.nonce])
 
   const applyProposal = async () => {
     if (!proposal || !workbench?.applyCardinality || busy) return

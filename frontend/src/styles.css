@@ -2535,6 +2535,7 @@ select.input {
 
 .panel-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -2548,6 +2549,8 @@ select.input {
 
 .panel-tools {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   gap: 8px;
   margin-left: auto;
@@ -6352,7 +6355,7 @@ select.input {
   }
 
   .topbar {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     padding: 10px 12px;
     gap: 10px;
   }
@@ -6389,6 +6392,11 @@ select.input {
   .toolbar {
     width: 100%;
     gap: 6px;
+  }
+
+  .topbar > .toolbar {
+    min-width: 0;
+    justify-self: stretch;
   }
 
   .toolbar .btn {

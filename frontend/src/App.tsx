@@ -1,4 +1,7 @@
 import type { EditDraft } from './assistantEdits'
+import SkillReviewCards from './components/SkillReviewCards'
+import { reportIsCurrent, type SkillReport } from './assistantReview'
+import { hasLayoutConflicts, type Acceptance, type LayoutQuality } from './generationFeedback'
 import { DEFAULT_RENDER_STYLE, type RenderStyle } from './types'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
@@ -147,10 +150,20 @@ interface AppProps {
   token?: string
   onOpenApiPlatform: () => void
   onAssistantDraft: (draft: AssistantDraft) => void
+  onReview: () => void
 }
 
-export default function App({ command, onHome, onUsage, onLogin, username, token, onOpenApiPlatform, onAssistantDraft }: AppProps) {
-  const { app: t } = useLocale()
+export default function App({ command, onHome, onUsage, onLogin, username, token, onOpenApiPlatform, onAssistantDraft, onReview }: AppProps) {
+  const { app: t, locale } = useLocale()
+  const [acceptances, setAcceptances] = useState<Partial<Record<DiagramKind, { acceptance: Acceptance; report: SkillReport }>>>({})
+  const [layoutFeedback, setLayoutFeedback] = useState<Partial<Record<DiagramKind, LayoutQuality>>>({})
+  useEffect(() => { setAcceptances({}); setLayoutFeedback({}) }, [username])
+  const retainAcceptance = (kind: DiagramKind, acceptance: Acceptance | undefined, source: EditDraft, text: string) => {
+    setAcceptances(current => ({ ...current, [kind]: acceptance ? { acceptance, report: {
+      skillId: kind === 'er' ? 'er-design-review' : 'uml-usecase-review', findings: acceptance.findings,
+      kind, source, sourceText: text, token,
+    } } : undefined }))
+  }
   const copy = useRef(t)
   copy.current = t
   const [diagramKind, setDiagramKind] = useState<DiagramKind>('er')
@@ -332,6 +345,10 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     [ucSpec, savedUcPositions, savedUcLabelPositions],
   )
   const activeResult = isUseCase ? ucResult : result
+  const activeAcceptance = acceptances[diagramKind]
+  const latestQuality = layoutFeedback[diagramKind]
+  const acceptanceCurrent = activeAcceptance && reportIsCurrent(activeAcceptance.report,
+    isUseCase ? ucSpec : spec, diagramKind, isUseCase ? ucSource : erSource, token)
   const sameDraft = isUseCase
     ? ucResult !== null && ucResult.signature === `${ucDraftSignature}|${ucResult.format}`
     : result !== null && result.signature === `${draftSignature}|${result.format}`
@@ -363,9 +380,11 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     submitting.current = true
     setLoading(true)
     setError(null)
+    setLayoutFeedback(current => ({ ...current, 'er': undefined }))
     try {
       const response = await renderSpec(toJsonSpec(snapshot, positions, relationPositions), targetFormat, ratio, token, renderStyle)
       if (commit && !commit()) return false
+      setLayoutFeedback(current => ({ ...current, 'er': response.layoutQuality }))
       const nextPositions = positions && Object.fromEntries(
         snapshot.entities.map(({ id, name }) => [id, positions[name.trim()]]),
       )
@@ -394,6 +413,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       )
       return true
     } catch (caught) {
+      setLayoutFeedback(current => ({ ...current, 'er': caught instanceof ApiError ? caught.layoutQuality : undefined }))
       // 失败时不动 result，上一次成功的预览继续留在右侧
       const detail = caught instanceof ApiError ? caught.message : ((caught as Error)?.message ?? copy.current.unknownError)
       const needLogin = caught instanceof ApiError && caught.status === 401
@@ -467,9 +487,11 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     submitting.current = true
     setLoading(true)
     setError(null)
+    setLayoutFeedback(current => ({ ...current, 'usecase': undefined }))
     try {
       const response = await renderUseCaseSpec(toUseCaseJson(snapshot, positions, labelPositions), targetFormat, ratio, token, renderStyle)
       if (commit && !commit()) return false
+      setLayoutFeedback(current => ({ ...current, 'usecase': response.layoutQuality }))
       const nodes = [
         ...snapshot.actors.map(({ id, name }) => ({ id, name })),
         ...snapshot.useCases.map(({ id, name }) => ({ id, name })),
@@ -500,6 +522,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       setTab('overview')
       return true
     } catch (caught) {
+      setLayoutFeedback(current => ({ ...current, 'usecase': caught instanceof ApiError ? caught.layoutQuality : undefined }))
       const detail = caught instanceof ApiError ? caught.message : ((caught as Error)?.message ?? copy.current.unknownError)
       const needLogin = caught instanceof ApiError && caught.status === 401
       setError({
@@ -852,7 +875,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       setError(null)
       setNotice(null)
       try {
-        const { spec: rawSpec, reviewNotes } = await generateUseCaseSpec(text, token)
+        const { spec: rawSpec, reviewNotes, acceptance } = await generateUseCaseSpec(text, token)
         const parsed = parseUseCaseSpec(rawSpec)
         if (!parsed.ok) {
           setError({
@@ -868,6 +891,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
         const adoptSpec = () => {
           setUcSpec(parsed.spec)
           setUcSource(text)
+          retainAcceptance('usecase', acceptance, parsed.spec, text)
           attachUseCaseReview(text, parsed.spec, review)
           lastGeneratedUcSpec.current = parsed.spec
           setUcPositionsById(undefined)
@@ -875,7 +899,10 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
           setUcManualOpen(true)
           setTab('overview')
         }
-        const rendered = await renderUseCaseDraft(parsed.spec, undefined, () => {
+        if (acceptance?.status === 'rejected_structure') {
+          setError({ title: copy.current.modelSpecBad, detail: acceptance.findings.map(f => f.message).join('；'), keptPreview: true })
+        }
+        const rendered = acceptance?.status === 'rejected_structure' ? false : await renderUseCaseDraft(parsed.spec, undefined, () => {
           if (
             currentUcSpec.current !== ucSpec &&
             !window.confirm(copy.current.confirmReplaceWhileWaiting)
@@ -967,7 +994,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     setError(null)
     setNotice(null)
     try {
-      const rawSpec = await generateSpec(text, token)
+      const { spec: rawSpec, acceptance } = await generateSpec(text, token)
       const parsed = parseSpec(rawSpec)
       if (!parsed.ok) {
         setError({
@@ -982,11 +1009,15 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       const adoptSpec = () => {
         setSpec(parsed.spec)
         setErSource(text)
+        retainAcceptance('er', acceptance, parsed.spec, text)
         setPositionsById(undefined)
         setRelationPositionsById(undefined)
         setTab('overview')
       }
-      const rendered = await renderDraft(parsed.spec, undefined, () => {
+      if (acceptance?.status === 'rejected_structure') {
+        setError({ title: copy.current.modelSpecBad, detail: acceptance.findings.map(f => f.message).join('；'), keptPreview: true })
+      }
+      const rendered = acceptance?.status === 'rejected_structure' ? false : await renderDraft(parsed.spec, undefined, () => {
         if (currentSpec.current !== spec && !window.confirm(copy.current.confirmReplaceWhileWaiting)) {
           cancelled = true
           return false
@@ -1383,7 +1414,6 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       setUcPositionsById(parsed.positionsById)
       setUcLabelPositionsById(parsed.labelPositionsById)
       setUcManualOpen(true)
-      setUcResult(null)
       setError(null)
       setTab('overview')
       lastGeneratedUcSpec.current = parsed.spec
@@ -1430,7 +1460,6 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     setErSource('')
     setPositionsById(parsed.positionsById)
     setRelationPositionsById(parsed.relationPositionsById)
-    setResult(null)
     setError(null)
     setTab('overview')
     lastGeneratedSpec.current = parsed.spec
@@ -1639,8 +1668,25 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       </header>
 
       <main className="workspace">
-        {(error || errors.length > 0 || notice || warnings.length > 0) && (
+        {(error || errors.length > 0 || notice || warnings.length > 0 || activeAcceptance || hasLayoutConflicts(latestQuality)) && (
           <div className="messages">
+            {activeAcceptance && <div className="banner" style={{ display: 'block' }} data-testid="acceptance-panel">
+              <strong>{locale === 'zh' ? '生成规格验收' : 'Generated specification check'} · {locale === 'zh'
+                ? (!acceptanceCurrent ? '草稿已变化，请重新检查' : activeAcceptance.acceptance.status === 'accepted' ? '本地检查通过' : activeAcceptance.acceptance.status === 'rejected_structure' ? '结构未通过' : '有待核对')
+                : (!acceptanceCurrent ? 'Draft changed — recheck needed' : activeAcceptance.acceptance.status === 'accepted' ? 'Local checks passed' : activeAcceptance.acceptance.status === 'rejected_structure' ? 'Invalid structure' : 'Needs confirmation')}</strong>
+              <p>{locale === 'zh' ? activeAcceptance.acceptance.scope : 'Checks structure and explicit object lists only; this does not prove business correctness.'}</p>
+              <SkillReviewCards report={activeAcceptance.report} token={token} busy={loading || generating}
+                workbench={{ diagramKind, spec, useCaseSpec: ucSpec, issues: isUseCase ? ucIssues : erIssues,
+                  sourceText: isUseCase ? ucSource : erSource, onLocate: locateSpec }}
+                onLocate={locateSpec} onRecheck={onReview} />
+            </div>}
+            {hasLayoutConflicts(latestQuality) && <div className="banner banner-error" style={{ display: 'block' }} role="alert" data-testid="layout-feedback">
+              <strong>{locale === 'zh' ? '排版仍有冲突' : 'Layout conflicts remain'}</strong>
+              <p>{locale === 'zh' ? '最近一次排版：' : 'Last layout attempt: '}
+                {locale === 'zh' ? '重叠 / 穿框 / 交叉 / 标签：' : 'overlaps / node hits / crossings / labels: '}
+                {[latestQuality?.overlaps, latestQuality?.hits, latestQuality?.crossings, latestQuality?.labelConflicts].map(n => n ?? '—').join(' / ')}</p>
+              <p>{locale === 'zh' ? (activeResult ? '请编辑规格或重新排版；保留的旧预览不代表本次排版成功。' : '本次未得到可用图片，规格仍可编辑。') : (activeResult ? 'Edit the specification or retry layout. A retained preview is from an earlier result.' : 'No image was produced. The specification remains editable.')}</p>
+            </div>}
             {error && (
               <div
                 className={`banner banner-error${error.action === 'channel' ? ' has-channel' : ''}`}

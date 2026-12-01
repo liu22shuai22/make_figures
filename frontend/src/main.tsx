@@ -41,6 +41,7 @@ function Root() {
   const [theme, setTheme] = useState<Theme>(readTheme)
   const [auth, setAuth] = useState<AuthSession | null>(() => loadSession())
   const [assistantOpen, setAssistantOpen] = useState(false)
+  const [reviewRequest, setReviewRequest] = useState<{ nonce: number; token?: string }>()
   const [assistantDraft, setAssistantDraft] = useState<AssistantDraft>()
   const [assistantTarget, setAssistantTarget] = useState<string>()
   const nonce = useRef(0)
@@ -164,10 +165,12 @@ function Root() {
           token={auth?.token}
           onOpenApiPlatform={() => go(API_PLATFORM)}
           onAssistantDraft={setAssistantDraft}
+          onReview={() => { setReviewRequest({ nonce: Date.now(), token: auth?.token }); setAssistantOpen(true) }}
         />
       </div>
       <div hidden={route !== HOME && route !== WORKBENCH}>
         <AiAssistant
+          reviewRequest={reviewRequest}
           key={auth?.token ?? 'guest'}
           onUsage={() => { setAssistantOpen(false); go(USAGE) }}
           open={assistantOpen}

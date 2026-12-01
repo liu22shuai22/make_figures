@@ -21,11 +21,12 @@ class State(TypedDict, total=False):
 
 
 def check_structure(state: State) -> dict:
-    relations = state["spec"]["relations"]
+    from er_generator import normalize_spec
+    relations = normalize_spec(state["spec"], report_isolated=False)["rels"]
     seen = set()
     findings = []
     for index, relation in enumerate(relations):
-        ends = tuple(sorted(zip(relation["entities"], relation["card"])))
+        ends = tuple(sorted(relation["ends"]))
         signature = relation["name"], ends, tuple(sorted(relation["attrs"]))
         if signature in seen:
             findings.append(Finding(kind="relation", index=index,
@@ -38,9 +39,45 @@ graph = (StateGraph(State).add_node("check_structure", check_structure)
          .add_edge(START, "check_structure").add_edge("check_structure", END).compile())
 
 
-def review_model(spec: dict) -> dict:
+def parse_er_semantic_review(reply: str, text: str) -> list:
+    from assistant.skill_review import ReviewReport
+    from er_generator import SpecError, extract_json
+
+    report = ReviewReport.model_validate(extract_json(reply))
+    if any(f.evidence_source != "description" or f.evidence not in text for f in report.findings):
+        raise SpecError("审查意见没有逐字引用原文")
+    return report.findings
+
+
+def review_model(spec: dict, text: str = "", *, semantic: bool = False) -> dict:
+    from spec_acceptance import accept_spec, add_semantic_findings
+
+    acceptance = accept_spec(text, spec)
+    if acceptance["status"] == "rejected_structure":
+        return {"structural": [], "status": "local", "acceptance": acceptance,
+                "semantic_status": "skipped"}
     result = graph.invoke({"spec": spec})
-    return {"structural": result["structural"], "status": "local"}
+    semantic_status = "skipped"
+    if semantic and text.strip():
+        from assistant.skill_review import REVIEW_PROMPT
+        from er_generator import LLMError, SpecError, llm_chat, llm_settings
+        from request_limits import BusyError
+        from token_usage import record_usage
+
+        try:
+            provider, model, key, base_url = llm_settings()
+            reply = llm_chat([{"role": "user", "content": json.dumps(
+                {"description": text, "spec": spec}, ensure_ascii=False)}],
+                provider, model, key, base_url,
+                system_prompt=REVIEW_PROMPT + "\n本次每条意见必须引用 description 原文，evidence_source 必须为 description。",
+                timeout=25, stream=False, on_usage=record_usage)
+            acceptance = add_semantic_findings(acceptance, parse_er_semantic_review(reply, text))
+            semantic_status = "complete"
+        except (LLMError, SpecError, ValidationError, BusyError) as error:
+            logger.warning("E-R semantic review unavailable: %s", type(error).__name__)
+            semantic_status = "unavailable"
+    return {"structural": result["structural"], "status": "local", "acceptance": acceptance,
+            "semantic_status": semantic_status}
 
 
 class UseCaseFinding(BaseModel):

@@ -1,0 +1,14 @@
+{
+  "id": "dense-shared-24-cases",
+  "status": 422,
+  "seconds": 32.983,
+  "layoutQuality": {
+    "overlaps": 0,
+    "hits": 13,
+    "crossings": 106,
+    "pen": null,
+    "labelConflicts": 8
+  },
+  "detail": "当前布局仍有连线或标注冲突，请调整规格、位置或重新排版；未输出冲突图片",
+  "hasOverview": false
+}

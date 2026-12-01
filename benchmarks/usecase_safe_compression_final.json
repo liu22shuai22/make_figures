@@ -1,0 +1,456 @@
+{
+  "fixtureDigest": "8bddc3aaff1cb5b862e30cefe69cbac0d76f4aa9134bb84a043c026e8a81c17a",
+  "repeats": 1,
+  "environment": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "python": "3.14.7",
+    "networkx": "3.7",
+    "matplotlib": "3.11.2",
+    "font": "simsun.ttc"
+  },
+  "layoutSources": {
+    "er_generator.py": "c746b4595326ca18d58ff0f12bc6ffef14bc4b926690dbf08ed6e83b69db969e",
+    "usecase_generator.py": "46d45a96d19156e4289fedc6a178e607ccfc8f8ee85e56385d53820d9f391594"
+  },
+  "summary": {
+    "regression": {
+      "runs": 10,
+      "completed": 10,
+      "zeroConflicts": 10,
+      "allStraight": 10,
+      "zeroConflictsAndStraight": 10,
+      "medianSeconds": 0.0706,
+      "p95Seconds": 10.637
+    },
+    "evaluation": {
+      "runs": 4,
+      "completed": 4,
+      "zeroConflicts": 4,
+      "allStraight": 2,
+      "zeroConflictsAndStraight": 2,
+      "medianSeconds": 4.2197,
+      "p95Seconds": 6.2513
+    },
+    "stress": {
+      "runs": 2,
+      "completed": 2,
+      "zeroConflicts": 1,
+      "allStraight": 2,
+      "zeroConflictsAndStraight": 1,
+      "medianSeconds": 15.6824,
+      "p95Seconds": 30.3583
+    }
+  },
+  "cases": [
+    {
+      "group": "regression",
+      "id": "library",
+      "counts": {
+        "actors": 2,
+        "use_cases": 5,
+        "links": 7,
+        "dependencies": 2
+      },
+      "graphPlanar": true,
+      "seconds": 0.0728,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 0,
+        "lineConflicts": 0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "bentLines": 0,
+      "width": 9.9,
+      "height": 6.38,
+      "alternatives": [],
+      "repeat": 1
+    },
+    {
+      "group": "regression",
+      "id": "library-order-0",
+      "counts": {
+        "actors": 2,
+        "use_cases": 5,
+        "links": 7,
+        "dependencies": 2
+      },
+      "graphPlanar": true,
+      "seconds": 0.0661,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 0,
+        "lineConflicts": 0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "bentLines": 0,
+      "width": 9.9,
+      "height": 6.38,
+      "alternatives": [],
+      "repeat": 1
+    },
+    {
+      "group": "regression",
+      "id": "library-order-1",
+      "counts": {
+        "actors": 2,
+        "use_cases": 5,
+        "links": 7,
+        "dependencies": 2
+      },
+      "graphPlanar": true,
+      "seconds": 0.0684,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 0,
+        "lineConflicts": 0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "bentLines": 0,
+      "width": 9.9,
+      "height": 6.38,
+      "alternatives": [],
+      "repeat": 1
+    },
+    {
+      "group": "regression",
+      "id": "library-order-2",
+      "counts": {
+        "actors": 2,
+        "use_cases": 5,
+        "links": 7,
+        "dependencies": 2
+      },
+      "graphPlanar": true,
+      "seconds": 0.0599,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 0,
+        "lineConflicts": 0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "bentLines": 0,
+      "width": 9.9,
+      "height": 6.38,
+      "alternatives": [],
+      "repeat": 1
+    },
+    {
+      "group": "regression",
+      "id": "library-order-3",
+      "counts": {
+        "actors": 2,
+        "use_cases": 5,
+        "links": 7,
+        "dependencies": 2
+      },
+      "graphPlanar": true,
+      "seconds": 0.0566,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 0,
+        "lineConflicts": 0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "bentLines": 0,
+      "width": 9.9,
+      "height": 6.38,
+      "alternatives": [],
+      "repeat": 1
+    },
+    {
+      "group": "regression",
+      "id": "library-order-4",
+      "counts": {
+        "actors": 2,
+        "use_cases": 5,
+        "links": 7,
+        "dependencies": 2
+      },
+      "graphPlanar": true,
+      "seconds": 0.0556,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 0,
+        "lineConflicts": 0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "bentLines": 0,
+      "width": 9.9,
+      "height": 6.38,
+      "alternatives": [],
+      "repeat": 1
+    },
+    {
+      "group": "regression",
+      "id": "library-identity",
+      "counts": {
+        "actors": 2,
+        "use_cases": 4,
+        "links": 6,
+        "dependencies": 2
+      },
+      "graphPlanar": true,
+      "seconds": 0.2348,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 0,
+        "lineConflicts": 0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "bentLines": 0,
+      "width": 9.725,
+      "height": 4.87,
+      "alternatives": [],
+      "repeat": 1
+    },
+    {
+      "group": "regression",
+      "id": "library-identity-order-3",
+      "counts": {
+        "actors": 2,
+        "use_cases": 4,
+        "links": 6,
+        "dependencies": 2
+      },
+      "graphPlanar": true,
+      "seconds": 0.2071,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 0,
+        "lineConflicts": 0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "bentLines": 0,
+      "width": 9.725,
+      "height": 4.87,
+      "alternatives": [],
+      "repeat": 1
+    },
+    {
+      "group": "regression",
+      "id": "launch-dependency-fan",
+      "counts": {
+        "actors": 8,
+        "use_cases": 18,
+        "links": 10,
+        "dependencies": 10
+      },
+      "graphPlanar": true,
+      "seconds": 5.6341,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 0,
+        "lineConflicts": 0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "bentLines": 0,
+      "width": 13.86,
+      "height": 17.22,
+      "alternatives": [],
+      "repeat": 1
+    },
+    {
+      "group": "regression",
+      "id": "four-workflows",
+      "counts": {
+        "actors": 8,
+        "use_cases": 24,
+        "links": 32,
+        "dependencies": 12
+      },
+      "graphPlanar": true,
+      "seconds": 10.637,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 0,
+        "lineConflicts": 0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "bentLines": 0,
+      "width": 9.62,
+      "height": 24.97,
+      "alternatives": [],
+      "repeat": 1
+    },
+    {
+      "group": "evaluation",
+      "id": "hotel-shared-cases",
+      "counts": {
+        "actors": 3,
+        "use_cases": 8,
+        "links": 10,
+        "dependencies": 4
+      },
+      "graphPlanar": true,
+      "seconds": 6.2513,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 0,
+        "lineConflicts": 0,
+        "labelConflicts": 0
+      },
+      "bends": 3,
+      "bentLines": 2,
+      "width": 9.597,
+      "height": 6.38,
+      "alternatives": [],
+      "repeat": 1
+    },
+    {
+      "group": "evaluation",
+      "id": "hotel-shared-cases-order-3",
+      "counts": {
+        "actors": 3,
+        "use_cases": 8,
+        "links": 10,
+        "dependencies": 4
+      },
+      "graphPlanar": true,
+      "seconds": 6.1024,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 0,
+        "lineConflicts": 0,
+        "labelConflicts": 0
+      },
+      "bends": 3,
+      "bentLines": 2,
+      "width": 9.597,
+      "height": 6.38,
+      "alternatives": [],
+      "repeat": 1
+    },
+    {
+      "group": "evaluation",
+      "id": "clinic-dependency-chain",
+      "counts": {
+        "actors": 3,
+        "use_cases": 9,
+        "links": 6,
+        "dependencies": 5
+      },
+      "graphPlanar": true,
+      "seconds": 0.9132,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 0,
+        "lineConflicts": 0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "bentLines": 0,
+      "width": 11.493,
+      "height": 5.83,
+      "alternatives": [],
+      "repeat": 1
+    },
+    {
+      "group": "evaluation",
+      "id": "warehouse-fan",
+      "counts": {
+        "actors": 2,
+        "use_cases": 9,
+        "links": 3,
+        "dependencies": 6
+      },
+      "graphPlanar": true,
+      "seconds": 2.337,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 0,
+        "lineConflicts": 0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "bentLines": 0,
+      "width": 9.285,
+      "height": 10.21,
+      "alternatives": [],
+      "repeat": 1
+    },
+    {
+      "group": "stress",
+      "id": "shared-nonplanar",
+      "counts": {
+        "actors": 3,
+        "use_cases": 3,
+        "links": 9,
+        "dependencies": 0
+      },
+      "graphPlanar": false,
+      "seconds": 1.0066,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 0,
+        "lineConflicts": 0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "bentLines": 0,
+      "width": 6.25,
+      "height": 3.99,
+      "alternatives": [],
+      "repeat": 1
+    },
+    {
+      "group": "stress",
+      "id": "dense-shared-24-cases",
+      "counts": {
+        "actors": 12,
+        "use_cases": 24,
+        "links": 48,
+        "dependencies": 24
+      },
+      "graphPlanar": false,
+      "seconds": 30.3583,
+      "quality": {
+        "overlaps": 0,
+        "boxHits": 12,
+        "lineConflicts": 97,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "bentLines": 0,
+      "width": 26.678,
+      "height": 22.03,
+      "alternatives": [
+        {
+          "beforeArea": 713.7080097755137,
+          "afterArea": 587.7114163247967,
+          "conflicts": [
+            0,
+            12,
+            97,
+            0
+          ],
+          "bends": 0
+        },
+        {
+          "beforeArea": 165.59366666666665,
+          "afterArea": 165.59366666666665,
+          "conflicts": [
+            0,
+            30,
+            97,
+            2
+          ],
+          "bends": 0
+        }
+      ],
+      "repeat": 1
+    }
+  ],
+  "safeCompression": true,
+  "rollout": "experimental; disabled by default after evaluation"
+}

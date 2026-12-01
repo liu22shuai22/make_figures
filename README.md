@@ -221,11 +221,21 @@ node frontend/scripts/check-assistant-review.cjs
 node frontend/scripts/check-assistant-source.cjs
 ```
 
-用例排版基准：
+E-R / 用例排版基准（在仓库根目录运行）：
 
 ```bash
 python -X utf8 benchmark_usecase.py --baseline benchmarks/usecase_baseline.json --output usecase_report.json
+python -X utf8 benchmark_er.py --baseline benchmarks/er_baseline.json --output er_report.json
 ```
+
+E-R 基线口径与 report-only 策略见 [排版基准说明](docs/er-layout-benchmark.md)。
+首次创建 E-R 基线才运行 `python -X utf8 benchmark_er.py`（默认写入 `benchmarks/er_baseline.json`）；日常回归使用上面的对比命令，保留原基线。
+
+生成接口新增只读 `acceptance`（结构、显式漏项、待确认），不额外依赖模型；字段、可选语义审查和能力边界见 [规格验收说明](docs/spec-acceptance.md)。
+
+工作台验收卡、重新审查入口、排版冲突计数及失败保留预览见 [阶段4页面接线与验收](docs/layout-stage4.md)。
+
+规格验收本地回归：`python -X utf8 -m unittest tests.test_spec_acceptance -q`；页面数据检查：`node frontend/scripts/check-generation-feedback.cjs`。排版与规格问题的复现材料、验收含义见 [测试与反馈](docs/testing-feedback.md)。本地检查不调用外部模型，不等同于真实模型生成验收。
 
 ---
 

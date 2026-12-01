@@ -1,0 +1,489 @@
+{
+  "fixtureDigest": "1818498421ab83f899538a45f5f4d9d7083ca8480f51e95c88389041ca732c67",
+  "repeats": 1,
+  "profile": "web-layout-only-v1",
+  "environment": {
+    "system": "Windows",
+    "python": "3.14.7",
+    "matplotlib": "3.11.2",
+    "font": "simsun.ttc"
+  },
+  "layoutSources": {
+    "er_generator.py": "c746b4595326ca18d58ff0f12bc6ffef14bc4b926690dbf08ed6e83b69db969e"
+  },
+  "summary": {
+    "all": {
+      "runs": 15,
+      "completed": 15,
+      "zeroConflicts": 15,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 1.138,
+      "p95Seconds": 27.8968
+    },
+    "regression": {
+      "runs": 1,
+      "completed": 1,
+      "zeroConflicts": 1,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 0.0282,
+      "p95Seconds": 0.0282
+    },
+    "motif-self-loop": {
+      "runs": 2,
+      "completed": 2,
+      "zeroConflicts": 2,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 0.149,
+      "p95Seconds": 0.2099
+    },
+    "motif-binary-1": {
+      "runs": 2,
+      "completed": 2,
+      "zeroConflicts": 2,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 0.1823,
+      "p95Seconds": 0.3539
+    },
+    "motif-binary-parallel": {
+      "runs": 2,
+      "completed": 2,
+      "zeroConflicts": 2,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 1.3663,
+      "p95Seconds": 1.5947
+    },
+    "motif-n-ary": {
+      "runs": 2,
+      "completed": 2,
+      "zeroConflicts": 2,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 0.7631,
+      "p95Seconds": 1.0898
+    },
+    "motif-star-entity": {
+      "runs": 1,
+      "completed": 1,
+      "zeroConflicts": 1,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 6.0149,
+      "p95Seconds": 6.0149
+    },
+    "motif-chain": {
+      "runs": 1,
+      "completed": 1,
+      "zeroConflicts": 1,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 3.1009,
+      "p95Seconds": 3.1009
+    },
+    "motif-attr-heavy-rel": {
+      "runs": 1,
+      "completed": 1,
+      "zeroConflicts": 1,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 5.6719,
+      "p95Seconds": 5.6719
+    },
+    "evaluation": {
+      "runs": 1,
+      "completed": 1,
+      "zeroConflicts": 1,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 18.7659,
+      "p95Seconds": 18.7659
+    },
+    "stress": {
+      "runs": 2,
+      "completed": 2,
+      "zeroConflicts": 2,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 24.4165,
+      "p95Seconds": 27.8968
+    }
+  },
+  "cases": [
+    {
+      "group": "regression",
+      "id": "course-selection",
+      "counts": {
+        "entities": 2,
+        "relations": 1
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "seconds": 0.0282,
+      "repeat": 1
+    },
+    {
+      "group": "motif-self-loop",
+      "id": "self-loop-1",
+      "counts": {
+        "entities": 1,
+        "relations": 1
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 0.0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "seconds": 0.0881,
+      "repeat": 1
+    },
+    {
+      "group": "motif-self-loop",
+      "id": "self-loop-2",
+      "counts": {
+        "entities": 1,
+        "relations": 2
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 0.0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "seconds": 0.2099,
+      "repeat": 1
+    },
+    {
+      "group": "motif-binary-1",
+      "id": "binary-1-0",
+      "counts": {
+        "entities": 2,
+        "relations": 1
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "seconds": 0.0107,
+      "repeat": 1
+    },
+    {
+      "group": "motif-binary-1",
+      "id": "binary-1-2",
+      "counts": {
+        "entities": 2,
+        "relations": 1
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 0.0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "seconds": 0.3539,
+      "repeat": 1
+    },
+    {
+      "group": "motif-binary-parallel",
+      "id": "binary-parallel-2",
+      "counts": {
+        "entities": 2,
+        "relations": 2
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 0.0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "seconds": 1.5947,
+      "repeat": 1
+    },
+    {
+      "group": "motif-binary-parallel",
+      "id": "binary-parallel-3",
+      "counts": {
+        "entities": 2,
+        "relations": 3
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 0.0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "seconds": 1.138,
+      "repeat": 1
+    },
+    {
+      "group": "motif-n-ary",
+      "id": "n-ary-3-attrs-0",
+      "counts": {
+        "entities": 3,
+        "relations": 1
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 0.0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "seconds": 0.4363,
+      "repeat": 1
+    },
+    {
+      "group": "motif-n-ary",
+      "id": "n-ary-3-attrs-2",
+      "counts": {
+        "entities": 3,
+        "relations": 1
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 0.0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "seconds": 1.0898,
+      "repeat": 1
+    },
+    {
+      "group": "motif-star-entity",
+      "id": "star-7",
+      "counts": {
+        "entities": 7,
+        "relations": 6
+      },
+      "budget": {
+        "effort": 0.5,
+        "timeLimit": 4.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 0.0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "seconds": 6.0149,
+      "repeat": 1
+    },
+    {
+      "group": "motif-chain",
+      "id": "chain-8",
+      "counts": {
+        "entities": 8,
+        "relations": 7
+      },
+      "budget": {
+        "effort": 0.5,
+        "timeLimit": 4.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 0.0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "seconds": 3.1009,
+      "repeat": 1
+    },
+    {
+      "group": "motif-attr-heavy-rel",
+      "id": "heavy-10",
+      "counts": {
+        "entities": 2,
+        "relations": 1
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "seconds": 5.6719,
+      "repeat": 1
+    },
+    {
+      "group": "evaluation",
+      "id": "medium-12",
+      "counts": {
+        "entities": 12,
+        "relations": 14
+      },
+      "budget": {
+        "effort": 0.5,
+        "timeLimit": 4.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "seconds": 18.7659,
+      "repeat": 1
+    },
+    {
+      "group": "stress",
+      "id": "hub-20-30",
+      "counts": {
+        "entities": 20,
+        "relations": 30
+      },
+      "budget": {
+        "effort": 0.8,
+        "timeLimit": 7.0,
+        "layoutBudget": 32.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "seconds": 27.8968,
+      "repeat": 1
+    },
+    {
+      "group": "stress",
+      "id": "mesh-20-30",
+      "counts": {
+        "entities": 20,
+        "relations": 30
+      },
+      "budget": {
+        "effort": 0.8,
+        "timeLimit": 7.0,
+        "layoutBudget": 32.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "seconds": 20.9362,
+      "repeat": 1
+    }
+  ],
+  "reportOnly": true
+}

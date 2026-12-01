@@ -81,9 +81,14 @@ def uncertain(text):
 
 def declared_omissions(spec, kind, source):
     """Only explicit typed object lists; no inferred actors from arbitrary prose."""
-    groups = ('entities',) if kind == 'er' else ('actors',)
+    if kind == 'usecase':
+        return (_declared_group_omissions(spec, source, ('actors',), '(?:参与者|角色)')
+                + _declared_group_omissions(spec, source, ('useCases',), '用例'))
+    return _declared_group_omissions(spec, source, ('entities',), '实体')
+
+
+def _declared_group_omissions(spec, source, groups, label):
     names = [n.get('name', '') for group in groups for n in spec.get(group, []) if isinstance(n, dict)]
-    label = '实体' if kind == 'er' else '(?:参与者|角色)'
     findings = []
     for sentence in re.split(r'[。！？\n]', source):
         if uncertain(sentence):
