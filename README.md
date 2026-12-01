@@ -8,7 +8,7 @@
 
 本机可部署的 E-R 图与 UML 用例图工作台：描述系统 → 生成规格 → 微调布局 → 导出图片。
 
-[测试反馈](docs/testing-feedback.md) · [助手使用说明](docs/assistant-user-guide.md) · [执行面说明](docs/assistant-execution-plane.md)
+[测试反馈](docs/testing-feedback.md) · [助手使用说明](docs/assistant-user-guide.md) · [Skills](docs/assistant-skills.md) · [执行面说明](docs/assistant-execution-plane.md)
 
 [截图](#截图) · [功能](#功能) · [能力一览](#能力一览) · [快速开始](#快速开始) · [部署](#部署) · [文档](#文档) · [许可证](#许可证)
 
@@ -67,6 +67,7 @@ Semantic Sand（语义沙）是自托管的图表工作台：用自然语言描�
 - 多模型渠道（硅基流动、DeepSeek、TokenMore、New API、Ollama 等）；API 平台可一键打开官网获取密钥
 - 账号登录、邮箱验证码注册；按账号统计 Token 用量
 - 语义沙助手：改名、属性增删、基数建议、用例关联与节点新增（确认后才改图）
+- 可安装 Skills：E-R / 用例只读审查包，按账号安装与启停；审查结果以问题卡展示并可定位
 - 登录后工作台草稿自动保存到本机（`localStorage`）；刷新可恢复规格与布局，预览会重新排版
 
 欢迎页支持中 / 英文与浅色 / 深色主题。
@@ -81,7 +82,7 @@ Semantic Sand（语义沙）是自托管的图表工作台：用自然语言描�
 | 编辑 | 表单改规格；拖拽布局；导入导出 JSON |
 | 模型渠道 | 在 API 平台导入 OpenAI 兼容 / Anthropic 等渠道，探测网关并拉取模型 |
 | 用量 | 按账号查看 Token 趋势与分项（重试、续写计入） |
-| 助手 | FAQ、检查入口、受控百科；可确认的改名 / 属性 / 基数 / 用例关联与节点 |
+| 助手 | FAQ、检查入口、受控百科；可确认的改名 / 属性 / 基数 / 用例关联与节点；可安装只读审查 Skills |
 | 部署 | 本机 SQLite；Nginx HTTPS 反代示例；字体与并发可配置 |
 
 ### 技术栈
@@ -172,6 +173,7 @@ cd frontend && npm run build
 | 文档 | 内容 |
 | --- | --- |
 | [助手使用说明](docs/assistant-user-guide.md) | 改名 / 属性 / 用例编辑示例与验收清单 |
+| [助手 Skills](docs/assistant-skills.md) | 审查包安装、JSON 格式、原文绑定与问题定位 |
 | [执行面说明](docs/assistant-execution-plane.md) | 路由、工具、权限、运行预算与验收路径 |
 | [测试反馈指引](docs/testing-feedback.md) | Issue 分类与推荐测试范围 |
 | [字体说明](fonts/README.md) | 本机字体与线上拖拽一致性 |
@@ -191,6 +193,7 @@ cd frontend && npm run build
 | `token-usage.sqlite3` / `user-usage/` | 用量统计（gitignore） |
 | `service-limits.sqlite3` | 同机并发准入（gitignore） |
 | `assistant-traces.sqlite3` | 助手执行记录（gitignore） |
+| `assistant-skills.sqlite3` | 账号 Skills 安装数据（gitignore） |
 
 ```bash
 cp smtp.local.example.json smtp.local.json
@@ -207,10 +210,12 @@ cp smtp.local.example.json smtp.local.json
 **回归：**
 
 ```bash
-python -m unittest discover -s tests -p test_multiuser.py
+python -m unittest discover -s tests -v
 node frontend/scripts/check-assistant-rename.cjs
 node frontend/scripts/check-assistant-attribute.cjs
 node frontend/scripts/check-assistant-link.cjs
+node frontend/scripts/check-assistant-review.cjs
+node frontend/scripts/check-assistant-source.cjs
 ```
 
 用例排版基准：
@@ -245,8 +250,8 @@ python -X utf8 benchmark_usecase.py --baseline benchmarks/usecase_baseline.json 
 | `python start_backend.py` | 启动后端（可用 `--no-reload`；Windows 可用 `py -3`） |
 | `cd frontend && npm run dev` | 前端开发服 `127.0.0.1:5173` |
 | `cd frontend && npm run build` | 类型检查并构建 |
-| `node frontend/scripts/check-assistant-*.cjs` | 助手草稿校验 |
-| `python -m unittest discover -s tests -p test_multiuser.py` | 多用户回归 |
+| `node frontend/scripts/check-assistant-*.cjs` | 助手草稿 / Skills / 本地草稿校验 |
+| `python -m unittest discover -s tests -v` | 后端回归（含 Skills） |
 
 ---
 

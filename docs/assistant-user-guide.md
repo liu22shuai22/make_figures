@@ -52,7 +52,7 @@
 
 ## 页面验收清单
 
-可安装的审查能力见 [Skills 使用与包格式](assistant-skills.md)：助手面板新增 Skills 入口，可安装 E-R / UML 审查包，或导入自定义 JSON。
+可安装的审查能力见 [助手 Skills](assistant-skills.md)：助手面板「技能」页可安装 E-R / UML 审查包，或导入自定义 JSON；结果以问题卡展示，可「重新审查」。
 
 助手正在回复时可以点「停止」，然后继续提问。停止当前请求后，已有草稿和图片保留。切换账号、图种或离开页面也会取消该次助手请求。网络操作可能需要等到检查点或超时才结束；已经确认提交的排版操作不由这个按钮取消。
 
@@ -78,6 +78,8 @@ py -3 -X utf8 -m unittest discover -s tests -v
 node frontend/scripts/check-assistant-rename.cjs
 node frontend/scripts/check-assistant-attribute.cjs
 node frontend/scripts/check-assistant-link.cjs
+node frontend/scripts/check-assistant-review.cjs
+node frontend/scripts/check-assistant-source.cjs
 npm.cmd --prefix frontend run build
 ```
 
