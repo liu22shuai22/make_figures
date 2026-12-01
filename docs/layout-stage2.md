@@ -118,3 +118,5 @@ python -X utf8 benchmark_usecase_generalization.py --safe-compression --output b
 ```
 
 默认路径及实验安全约束完整回归92项通过（46.764秒）。本阶段实现机制、保留对照记录，没有默认发布存在回归的新排法，也没有增加前端功能。
+
+后续进度：阶段 3–5（规格验收、工作台反馈、单测文档）已完成；阶段 6 Motif 专用排法仍待做，见 [chatgpt-execution-layout-and-motifs.md](chatgpt-execution-layout-and-motifs.md)。

@@ -61,6 +61,6 @@ node frontend/scripts/check-generation-feedback.cjs
 node frontend/scripts/check-assistant-review.cjs
 ```
 
-这些检查不等同于真实模型或浏览器验收；真实网页观察记录见 [阶段四验收](layout-stage4.md)。
+这些检查不等同于真实模型或浏览器验收；真实网页观察记录见 [阶段四验收](layout-stage4.md)。排版分档与冲突门禁口径见 [阶段二说明](layout-stage2.md)；E-R 基准见 [排版基准说明](er-layout-benchmark.md)。
 
 [打开全部反馈模板](https://github.com/liu22shuai22/make_figures/issues/new/choose)

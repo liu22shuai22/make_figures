@@ -29,4 +29,10 @@ python -X utf8 -m unittest discover -s tests -p test_er_benchmark.py -v
 
 `/api/render` 与 `/api/render-usecase` 成功响应保留原 `layout`，并增加顶层 `layoutQuality`，统一字段为 overlaps / hits / crossings / pen / labelConflicts。数据转换为普通 Python 数值，避免 numpy int64 序列化错误。
 
-渲染校验失败、超时及渲染 HTTP 错误尽量在错误 JSON 中附上同一结构，`detail` 维持原格式。E-R 验证器明确提供的冲突计数可随错误传出；尚未排版或没有统计的字段为 null，不能伪造零冲突。中间件早期拒绝（如准入、上传大小）额外带 `X-Layout-Quality` 头，其值全为 null，不表示已做排版。前端提示与自适应预算留待后续阶段。
+渲染校验失败、超时及渲染 HTTP 错误尽量在错误 JSON 中附上同一结构，`detail` 维持原格式。E-R 验证器明确提供的冲突计数可随错误传出；尚未排版或没有统计的字段为 null，不能伪造零冲突。中间件早期拒绝（如准入、上传大小）额外带 `X-Layout-Quality` 头，其值全为 null，不表示已做排版。
+
+后续已落地（勿当作「仍未做」）：
+
+- 分档预算与冲突重搜 / 用例冲突出图门禁：[layout-stage2.md](layout-stage2.md)
+- 工作台冲突计数与验收卡：[layout-stage4.md](layout-stage4.md)
+- Motif 专用排法：**尚未实现**；fixtures 的 `motif-*` 组目前仍走通用搜索，执行入口见 [chatgpt-execution-layout-and-motifs.md](chatgpt-execution-layout-and-motifs.md) 阶段 6

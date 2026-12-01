@@ -231,11 +231,15 @@ python -X utf8 benchmark_er.py --baseline benchmarks/er_baseline.json --output e
 E-R 基线口径与 report-only 策略见 [排版基准说明](docs/er-layout-benchmark.md)。
 首次创建 E-R 基线才运行 `python -X utf8 benchmark_er.py`（默认写入 `benchmarks/er_baseline.json`）；日常回归使用上面的对比命令，保留原基线。
 
-生成接口新增只读 `acceptance`（结构、显式漏项、待确认），不额外依赖模型；字段、可选语义审查和能力边界见 [规格验收说明](docs/spec-acceptance.md)。
+Web / E-R 分档预算、冲突重搜与用例冲突出图门禁见 [阶段2排版说明](docs/layout-stage2.md)（`layout_budget.py` / `layout_quality.py`）。
+
+生成接口新增只读 `acceptance`（结构、显式漏项、待确认），不额外依赖模型；字段、可选语义审查和能力边界见 [规格验收说明](docs/spec-acceptance.md)（`spec_acceptance.py`）。
 
 工作台验收卡、重新审查入口、排版冲突计数及失败保留预览见 [阶段4页面接线与验收](docs/layout-stage4.md)。
 
 规格验收本地回归：`python -X utf8 -m unittest tests.test_spec_acceptance -q`；页面数据检查：`node frontend/scripts/check-generation-feedback.cjs`。排版与规格问题的复现材料、验收含义见 [测试与反馈](docs/testing-feedback.md)。本地检查不调用外部模型，不等同于真实模型生成验收。
+
+排版与验收阶段 1–5 已落地；剩余 **ER Motif 专用排法（阶段 6）** 的执行说明见 [chatgpt-execution-layout-and-motifs.md](docs/chatgpt-execution-layout-and-motifs.md)。Motif fixtures（`motif-*`）已在基准集中，专用几何策略尚未接入。
 
 ---
 
@@ -247,11 +251,16 @@ E-R 基线口径与 report-only 策略见 [排版基准说明](docs/er-layout-be
 ├── api.py                 # FastAPI 入口
 ├── er_generator.py        # E-R 生成与排版
 ├── usecase_generator.py   # 用例图生成与排版
+├── layout_budget.py       # Web/E-R 排版分档预算
+├── layout_quality.py      # layoutQuality 字段规范化
+├── spec_acceptance.py     # 生成后本地规格验收
+├── benchmark_er.py        # E-R 排版基准
 ├── llm_providers.py       # 模型渠道
 ├── assistant/             # 语义沙执行面
 ├── deploy/                # HTTPS 反代等部署示例
 ├── docs/                  # 使用说明与界面截图
 ├── examples/              # 样例规格
+├── benchmarks/            # E-R / 用例基准与测量报告
 ├── tests/                 # 回归
 └── frontend/              # Vite + React 工作台
 ```
