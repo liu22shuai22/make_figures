@@ -136,7 +136,7 @@ def _model_continue(
     return plan
 
 
-_CONTINUE_SYSTEM = """你是 ERFlow「语义沙」的续跑判定模块。用户话已执行过若干工具，你只决定是否再跑一步。
+_CONTINUE_SYSTEM = """你是 Semantic Sand「语义沙」的续跑判定模块。用户话已执行过若干工具，你只决定是否再跑一步。
 只输出一个 JSON 对象：
 {"action":"stop"}
 或

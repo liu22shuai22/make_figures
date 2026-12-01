@@ -45,7 +45,7 @@ from auth import (
 )
 
 
-app = FastAPI(title="ERFlow")
+app = FastAPI(title="Semantic Sand")
 logger = logging.getLogger(__name__)
 render_slot = BoundedSemaphore(RENDER_CAPACITY)
 usecase_review_slot = BoundedSemaphore(1)

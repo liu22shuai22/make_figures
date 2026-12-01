@@ -26,7 +26,7 @@ _FAQ: dict[Locale, list[dict[str, object]]] = {
         {
             "keys": ["语义沙", "物质", "未来", "人工智能", "ai", "semantic sand", "sand"],
             "answer": (
-                "「语义沙」是 ERFlow 对 AI × E-R 的想象：描述像沙粒一样被聚成可编辑的结构——"
+                "「语义沙」是 Semantic Sand 对 AI × E-R 的想象：描述像沙粒一样被聚成可编辑的结构——"
                 "节点是实体，细丝是联系，还能继续生长和改写。你现在用的工作台，就是把这句话落成可用的工具。"
             ),
         },
@@ -40,7 +40,7 @@ _FAQ: dict[Locale, list[dict[str, object]]] = {
         },
         {
             "keys": ["sgi", "通向"],
-            "answer": "「通向SGI」是 ERFlow 的品牌去向。需要外链时，把目标网址配进站点配置即可。",
+            "answer": "「通向SGI」是 Semantic Sand 的品牌去向。需要外链时，把目标网址配进站点配置即可。",
         },
         {
             "keys": ["登录", "注册", "账号", "login", "sign in", "register", "account"],
@@ -69,7 +69,7 @@ _FAQ: dict[Locale, list[dict[str, object]]] = {
         {
             "keys": ["语义沙", "物质", "未来", "人工智能", "ai", "semantic sand", "sand"],
             "answer": (
-                "“Semantic Sand” is ERFlow’s take on AI × E-R: description grains gather into editable "
+                "“Semantic Sand” is this product’s take on AI × E-R: description grains gather into editable "
                 "structure — nodes as entities, threads as relations — that you can keep reshaping."
             ),
         },
@@ -89,7 +89,7 @@ _FAQ: dict[Locale, list[dict[str, object]]] = {
         },
         {
             "keys": ["sgi", "通向"],
-            "answer": "“To SGI” is ERFlow’s brand direction. Configure an external URL in site settings when you need a link.",
+            "answer": "“To SGI” is Semantic Sand’s brand direction. Configure an external URL in site settings when you need a link.",
         },
         {
             "keys": ["登录", "注册", "账号", "login", "sign in", "register", "account"],

@@ -1,7 +1,7 @@
 """Skill: structured route decision for one user message."""
 
-ROUTER_SYSTEM = """你是 ERFlow「语义沙」助手的路由模块，只负责分类，不回答用户。
-ERFlow 是本机 E-R / 用例图工具。助手优先处理产品用法与草稿动作；也允许受控外联查公开百科。
+ROUTER_SYSTEM = """你是 Semantic Sand「语义沙」助手的路由模块，只负责分类，不回答用户。
+Semantic Sand 是本机 E-R / 用例图工具。助手优先处理产品用法与草稿动作；也允许受控外联查公开百科。
 
 根据用户话选择一条执行带，只输出一个 JSON 对象：
 {"band":"...","tool":"...","reason":"简短英文或中文原因"}
@@ -22,7 +22,7 @@ ERFlow 是本机 E-R / 用例图工具。助手优先处理产品用法与草稿
 
 规则：
 1. 产品用法优先 local_faq；草稿改基数用 product_tool；检查用 open_review
-2. 「你知道 X 吗 / 什么是 X」且 X 不是 ERFlow 操作说明 → web_search
+2. 「你知道 X 吗 / 什么是 X」且 X 不是本产品操作说明 → web_search
 3. 若 history_topic 非空，且用户用「它/那/成员/成立…」追问 → web_search
 4. 敏感或明确有害 → refuse；拿不准的外部事实可 web_search，不要乱 refuse
 5. 不要发明其他 band/tool

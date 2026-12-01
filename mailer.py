@@ -61,11 +61,11 @@ def _load_smtp():
 def send_verification_code(email: str, code: str) -> None:
     host, port, user, password, sender, use_ssl = _load_smtp()
     message = EmailMessage()
-    message["Subject"] = "ERFlow 注册验证码"
+    message["Subject"] = "Semantic Sand 注册验证码"
     message["From"] = sender
     message["To"] = email
     message.set_content(
-        f"你的 ERFlow 注册验证码是 {code}，10 分钟内有效。\n"
+        f"你的 Semantic Sand 注册验证码是 {code}，10 分钟内有效。\n"
         "如果不是你本人在注册，忽略这封邮件即可。\n"
     )
     stage = "connect"

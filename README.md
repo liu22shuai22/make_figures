@@ -29,7 +29,7 @@
 
 Semantic Sand（语义沙）是自托管的图表工作台：用自然语言描述系统或场景，生成可编辑的 E-R / 用例图规格，在浏览器里改模型、拖拽微调布局，并导出 PNG / SVG / PDF / JSON。
 
-自带多模型渠道接入、按账号 Token 用量，以及「语义沙」助手（问答、结构检查、可确认的草稿编辑）。仓库与部分内部模块仍保留历史名 ERFlow。
+自带多模型渠道接入、按账号 Token 用量，以及「语义沙」助手（问答、结构检查、可确认的草稿编辑）。对外品牌为 Semantic Sand；存储键与 `X-ERFlow-Providers` 等协议字段仍保留历史名 ERFlow，以免破坏已有客户端。
 
 > [!NOTE]
 > - 请使用你自己合法取得的上游 API Key，并遵守各服务商条款与当地法规。
@@ -144,9 +144,12 @@ npm run dev
 ### 4. 自检
 
 ```bash
-python -m unittest discover -s tests -p test_multiuser.py
+python -m unittest discover -s tests -v
+python scripts/smoke_api.py
 npm.cmd --prefix frontend run build
 ```
+
+CI（`.github/workflows/ci.yml`）会在 push / PR 上跑同样的后端测试、API 冒烟与前端构建。
 
 ---
 
@@ -250,6 +253,7 @@ python -X utf8 benchmark_usecase.py --baseline benchmarks/usecase_baseline.json 
 | `python start_backend.py` | 启动后端（可用 `--no-reload`；Windows 可用 `py -3`） |
 | `cd frontend && npm run dev` | 前端开发服 `127.0.0.1:5173` |
 | `cd frontend && npm run build` | 类型检查并构建 |
+| `python scripts/smoke_api.py` | 短暂拉起 API 并检查 `/api/fonts` |
 | `node frontend/scripts/check-assistant-*.cjs` | 助手草稿 / Skills / 本地草稿校验 |
 | `python -m unittest discover -s tests -v` | 后端回归（含 Skills） |
 

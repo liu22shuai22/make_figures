@@ -15,7 +15,7 @@ from ..types import Locale, TurnContext, TurnMessage, TurnResult
 
 logger = logging.getLogger(__name__)
 
-_UA = "ERFlowSemanticSand/0.1 (local assistant; educational)"
+_UA = "SemanticSand/0.1 (local assistant; educational)"
 _TIMEOUT = 12
 
 _STRIP_RE = re.compile(
@@ -394,13 +394,13 @@ def _model_brief_answer(query: str, locale: Locale) -> str | None:
     if locale == "zh":
         system = (
             "你是简明百科助手。用中文回答用户询问的概念/组织/术语，3～6 句，客观准确。"
-            "不要编造精确数据；不确定就明说。不要提 ERFlow，不要输出 JSON。"
+            "不要编造精确数据；不确定就明说。不要提产品内部实现名，不要输出 JSON。"
         )
         user = f"请简要介绍：{query}"
     else:
         system = (
             "You are a concise encyclopedia helper. Answer in English in 3–6 sentences. "
-            "Be factual; say when unsure. Do not mention ERFlow. No JSON."
+            "Be factual; say when unsure. Do not mention internal product codenames. No JSON."
         )
         user = f"Briefly explain: {query}"
     try:

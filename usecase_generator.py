@@ -306,14 +306,14 @@ def validate_usecase_workflow(model):
 
 def usecase_dependency_cycle_issues(model):
     issues = []
-    # ERFlow's supported workflow subset disallows recursive extension chains;
+    # Supported workflow subset disallows recursive extension chains;
     # this is a product constraint, not a claim about all UML Extend models.
     for kind in ("include", "generalize", "extend"):
         dependencies = nx.DiGraph((dep["from"], dep["to"]) for dep in model["dependencies"] if dep["kind"] == kind)
         if not nx.is_directed_acyclic_graph(dependencies):
             cycle = nx.find_cycle(dependencies)
             names = " → ".join(model["use_cases"][index]["name"] for index in [cycle[0][0], *(target for _, target in cycle)])
-            prefix = "ERFlow 不支持循环扩展：" if kind == "extend" else f"{kind} 依赖形成循环："
+            prefix = "不支持循环扩展：" if kind == "extend" else f"{kind} 依赖形成循环："
             issues.append(prefix + names)
     return issues
 

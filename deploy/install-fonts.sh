@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install free CJK fonts for ERFlow on Debian/Ubuntu-like hosts.
+# Install free CJK fonts for Semantic Sand on Debian/Ubuntu-like hosts.
 # Prefer copying Windows fonts into ../fonts/ for metric parity with local Windows.
 set -euo pipefail
 

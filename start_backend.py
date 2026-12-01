@@ -1,4 +1,4 @@
-"""Start the ERFlow API with optional auto-reload. Model keys live in API 平台 / llm.local.json."""
+"""Start the Semantic Sand API with optional auto-reload. Model keys live in API 平台 / llm.local.json."""
 import argparse
 import os
 from pathlib import Path
@@ -78,7 +78,7 @@ def run_with_reload():
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="启动 ERFlow 后端（模型请在 API 平台配置）")
+    parser = argparse.ArgumentParser(description="启动 Semantic Sand 后端（模型请在 API 平台配置）")
     parser.add_argument("--no-reload", action="store_true", help="关闭开发时的 Python 代码自动重载")
     args = parser.parse_args()
     clear_llm_environ()
