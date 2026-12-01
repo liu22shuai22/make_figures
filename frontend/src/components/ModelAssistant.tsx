@@ -7,6 +7,7 @@ import type { UseCaseSpecDraft } from '../types'
 import { useLocale } from '../LocaleContext'
 
 export interface AssistantDraft {
+  sourceText?: string
   diagramKind?: 'er' | 'usecase'
   useCaseCount?: number
   spec: SpecDraft

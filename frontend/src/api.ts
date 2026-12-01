@@ -101,12 +101,14 @@ export async function assistantTurn(input: {
   spec?: JsonSpec | UseCaseJsonSpec | null
   token?: string
   signal?: AbortSignal
+  source_text?: string
   history?: Array<{ role: 'user' | 'bot'; text: string; band?: string; topic?: string }>
 }): Promise<AssistantTurnResult> {
   const result = await postJson(
     '/api/assistant/turn',
     {
       message: input.message,
+      source_text: input.source_text ?? '',
       surface: input.surface,
       locale: input.locale,
       diagram_kind: input.diagram_kind ?? 'er',

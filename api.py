@@ -112,7 +112,7 @@ async def isolate_user_requests(request: Request, call_next):
         kind = ("render" if path in {"/api/render", "/api/render-usecase"} else
                 "auth" if path in {"/api/auth/login", "/api/auth/register", "/api/auth/email-code"} else
                 "probe" if path in {"/api/providers/probe-gateway", "/api/providers/list-models"} else
-                "assistant" if path == "/api/assistant/turn" else None)
+                "assistant" if path == "/api/assistant/turn" or path.startswith('/api/assistant/skills') else None)
         if kind:
             # Authentication is always IP-limited: switching bearer tokens must not reset it.
             owner = ("account:" + username) if username and kind != "auth" else ("ip:" + (request.client.host if request.client else "unknown"))
@@ -173,6 +173,7 @@ class AssistantHistoryItem(BaseModel):
 
 
 class AssistantTurnRequest(BaseModel):
+    source_text: Annotated[str, StringConstraints(max_length=4000)] = ''
     message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=0, max_length=200)]
     surface: Literal["welcome", "workbench"] = "welcome"
     locale: Literal["zh", "en"] = "zh"
@@ -477,6 +478,7 @@ def _assistant_turn_sync(body: AssistantTurnRequest, authorization: str | None =
         diagram_kind=body.diagram_kind,
         spec=body.spec,
         authenticated=username is not None,
+        source_text=body.source_text,
         history=history,
     )
     if username:
@@ -492,6 +494,38 @@ def _assistant_turn_sync(body: AssistantTurnRequest, authorization: str | None =
 def assistant_traces(username: Annotated[str, Depends(require_render_account)]):
     from assistant.trace_store import recent
     return {"turns": recent(username)}
+
+
+@app.get('/api/assistant/skills')
+def assistant_skills(username: Annotated[str, Depends(require_render_account)]):
+    from assistant.skill_store import list_skills, builtin_packages
+    return {'installed': list_skills(username), 'catalog': [s.model_dump() for s in builtin_packages()]}
+
+
+@app.post('/api/assistant/skills')
+def assistant_install_skill(body: dict, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.skill_store import install
+    try:
+        install(username, body)
+    except ValueError:
+        raise HTTPException(422, 'Skill 包无效：请检查格式、字段长度、触发词和安装数量') from None
+    return {'ok': True}
+
+
+@app.put('/api/assistant/skills/{skill_id}')
+def assistant_toggle_skill(skill_id: str, body: dict, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.skill_store import change
+    if set(body) != {'enabled'} or not isinstance(body['enabled'], bool):
+        raise HTTPException(422, 'enabled 必须为布尔值')
+    change(username, skill_id, body['enabled'])
+    return {'ok': True}
+
+
+@app.delete('/api/assistant/skills/{skill_id}')
+def assistant_remove_skill(skill_id: str, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.skill_store import change
+    change(username, skill_id)
+    return {'ok': True}
 
 @app.post("/api/assistant/review", dependencies=[Depends(require_render_account)])
 def assistant_review(body: ReviewRequest):

@@ -8,10 +8,12 @@ from .policy import check_access
 from .types import TurnContext, TurnResult
 from .catalog import CATALOG
 from .proposals import normalize_suggestions
+from .skill_store import execute_skill
 
 ToolFn = Callable[[TurnContext], TurnResult]
 
 TOOLS: dict[str, ToolFn] = {
+    "skill.run": execute_skill,
     "faq.answer": faq.answer_faq,
     "scope.refuse": faq.refuse_scope,
     "usage.explain_channel": usage_info.explain_channel,

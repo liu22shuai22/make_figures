@@ -12,12 +12,14 @@ export interface WorkbenchDraftSnapshot {
   er: {
     spec: SpecDraft
     describe: string
+    sourceText?: string
     positionsById?: DiagramPositions
     relationPositionsById?: DiagramPositions
   }
   usecase: {
     spec: UseCaseSpecDraft
     describe: string
+    sourceText?: string
     positionsById?: DiagramPositions
     labelPositionsById?: DiagramPositions
   }
@@ -174,12 +176,14 @@ export function parseWorkbenchDraft(raw: string): WorkbenchDraftSnapshot | null 
       er: {
         spec: erSpec,
         describe: erDescribe,
+        sourceText: parseSource((er as { sourceText?: unknown }).sourceText),
         positionsById: parsePositions((er as { positionsById?: unknown }).positionsById),
         relationPositionsById: parsePositions((er as { relationPositionsById?: unknown }).relationPositionsById),
       },
       usecase: {
         spec: ucSpec,
         describe: ucDescribe,
+        sourceText: parseSource((usecase as { sourceText?: unknown }).sourceText),
         positionsById: parsePositions((usecase as { positionsById?: unknown }).positionsById),
         labelPositionsById: parsePositions((usecase as { labelPositionsById?: unknown }).labelPositionsById),
       },
@@ -218,12 +222,14 @@ export function saveWorkbenchDraft(username: string, snapshot: WorkbenchDraftSna
       er: {
         spec: snapshot.er.spec,
         describe: snapshot.er.describe,
+        sourceText: parseSource(snapshot.er.sourceText),
         positionsById: snapshot.er.positionsById,
         relationPositionsById: snapshot.er.relationPositionsById,
       },
       usecase: {
         spec: snapshot.usecase.spec,
         describe: snapshot.usecase.describe,
+        sourceText: parseSource(snapshot.usecase.sourceText),
         positionsById: snapshot.usecase.positionsById,
         labelPositionsById: snapshot.usecase.labelPositionsById,
       },
@@ -261,4 +267,8 @@ export function emptyWorkbenchSnapshot(diagramKind: DiagramKind = 'er'): Workben
     format: 'png',
     ratio: 'auto',
   }
+}
+
+function parseSource(value: unknown): string {
+  return typeof value === 'string' && Array.from(value).length <= 4000 ? value : ''
 }

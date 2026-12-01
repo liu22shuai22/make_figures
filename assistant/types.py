@@ -11,6 +11,7 @@ Locale = Literal["zh", "en"]
 
 @dataclass
 class TurnContext:
+    source_text: str = field(default='', kw_only=True)
     message: str
     surface: Surface = "welcome"
     locale: Locale = "zh"

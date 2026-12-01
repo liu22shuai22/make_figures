@@ -22,6 +22,9 @@ _BAND_TOOLS = {band: {name for name, tool in CATALOG.items() if tool.band == ban
 
 def route(ctx: TurnContext) -> RoutePlan:
     """Prefer model router when eligible; always safe to call repeatedly."""
+    from .skill_store import select_skill
+    if ctx.message.strip().startswith('/skill ') or select_skill(ctx):
+        return RoutePlan('product_tool', 'skill.run', 'installed_skill')
     forced = force_plan(ctx)
     # Keep cheap deterministic intents off the model (check / identity / clear edit).
     if forced is not None:

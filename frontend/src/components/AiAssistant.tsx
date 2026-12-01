@@ -8,6 +8,9 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import BrandMark from './BrandMark'
+import SkillReviewCards from './SkillReviewCards'
+import { readSkillFindings, type SkillReport } from '../assistantReview'
+import AssistantSkills from './AssistantSkills'
 import ModelAssistant, { type AssistantDraft } from './ModelAssistant'
 import { useLocale } from '../LocaleContext'
 import { buildCardinalityProposal } from '../assistantCardinality'
@@ -61,6 +64,7 @@ type Role = 'bot' | 'user'
 type Proposal = NonNullable<ReturnType<typeof buildCardinalityProposal>>
 
 interface Message {
+  review?: SkillReport
   id: string
   role: Role
   text: string
@@ -145,11 +149,10 @@ export default function AiAssistant({
   const { locale, app } = useLocale()
   const a = app.assistant
   const panelId = useId()
-  const [view, setView] = useState<'chat' | 'review' | 'records'>('chat')
+  const [view, setView] = useState<'chat' | 'review' | 'records' | 'skills'>('chat')
   const [records, setRecords] = useState<AssistantRecord[]>([])
   const [recordState, setRecordState] = useState<'loading' | 'ready' | 'error'>('ready')
   const [sessionRecords, setSessionRecords] = useState<AssistantRecord[]>([])
-  const zh = locale === 'zh'
   const visibleRecords = token ? records : sessionRecords
   useEffect(() => {
     if (!open || view !== 'records' || !token) return
@@ -186,7 +189,10 @@ export default function AiAssistant({
   const [pos, setPos] = useState<AssistPos | null>(() =>
     typeof window === 'undefined' ? null : readAssistPos(),
   )
-  const showQuick = messages.length <= 2
+  const [quickOpen, setQuickOpen] = useState(true)
+  useEffect(() => {
+    if (messages.length > 2) setQuickOpen(false)
+  }, [messages.length])
 
   useEffect(() => {
     const onResize = () => setPos((current) => (current ? clampAssistPos(current.right, current.bottom) : current))
@@ -273,11 +279,11 @@ export default function AiAssistant({
     role: Role,
     text: string,
     band?: AssistantBand,
-    extra?: { topic?: string; trace?: Record<string, unknown> },
+    extra?: { topic?: string; trace?: Record<string, unknown>; review?: SkillReport },
   ) => {
     setMessages((prev) => [
       ...prev,
-      { id: nextId(), role, text, band, topic: extra?.topic, trace: extra?.trace },
+      { id: nextId(), role, text, band, topic: extra?.topic, trace: extra?.trace, review: extra?.review },
     ])
   }
 
@@ -336,6 +342,7 @@ export default function AiAssistant({
       const turn = await assistantTurn({
         signal: request.signal,
         message: cleaned,
+        source_text: variant === 'workbench' ? workbench?.sourceText ?? '' : '',
         surface: variant,
         locale,
         diagram_kind: variant === 'workbench' ? workbench?.diagramKind ?? 'er' : 'er',
@@ -358,7 +365,11 @@ export default function AiAssistant({
       for (const item of turn.messages) {
         const trace = item.trace ?? turn.trace
         const topic = typeof trace?.topic === 'string' ? trace.topic : undefined
-        push('bot', item.text, item.band ?? turn.band, { topic, trace })
+        const findings = trace?.tool === 'skill.run' ? readSkillFindings(trace.review_findings) : null
+        const review: SkillReport | undefined = findings && renameSource && trace?.review_kind === kind
+          && typeof trace.skill === 'string' && /^[a-z][a-z0-9-]{2,63}$/.test(trace.skill)
+          ? { findings, source: renameSource, kind, sourceText: workbench?.sourceText ?? '', token, skillId: trace.skill } : undefined
+        push('bot', item.text, item.band ?? turn.band, { topic, trace, review })
       }
 
       if (renameSource) {
@@ -416,7 +427,7 @@ export default function AiAssistant({
       setEditPlan(undefined)
       setEditChoices([])
       setRenameUndo(undefined)
-      push('bot', zh ? '草稿已变化，请重新提出修改；撤销也不会覆盖后续编辑。' : 'Draft changed. Request a new edit; undo will not overwrite later edits.')
+      push('bot', a.editStale)
       return
     }
     setBusy(true)
@@ -426,33 +437,72 @@ export default function AiAssistant({
         setEditPlan(undefined)
         setEditChoices([])
         setRenameUndo(undo ? undefined : { ...planned, source: planned.draft, draft: planned.source })
-        push('bot', undo ? (zh ? '已撤销修改并重新排版。' : 'Edit undone and layout updated.') : planned.operation === 'add_attribute'
-          ? (zh ? '已添加属性并重新排版。' : 'Attribute added and layout updated.')
-          : planned.operation === 'delete_attribute' ? (zh ? '已删除属性并重新排版，可撤销。' : 'Attribute deleted and layout updated. Undo is available.')
-          : planned.operation === 'add_actor' || planned.operation === 'add_usecase' ? (zh ? '已新增对象及关联并重新排版，可撤销。' : 'Node and association added. Undo is available.')
-          : planned.operation === 'add_link' || planned.operation === 'delete_link' ? (zh ? '已更新关联并重新排版，可撤销。' : 'Association updated and layout applied. Undo is available.')
-          : (zh ? '已应用改名并重新排版。' : 'Rename applied and layout updated.'), 'product_tool')
-      } else push('bot', zh ? '本次未应用，草稿或排版状态已变化；请检查提示后重试。' : 'Not applied. Check the draft and layout status before retrying.')
+        push(
+          'bot',
+          undo
+            ? a.editUndone
+            : planned.operation === 'add_attribute'
+              ? a.editAppliedAddAttr
+              : planned.operation === 'delete_attribute'
+                ? a.editAppliedDeleteAttr
+                : planned.operation === 'add_actor' || planned.operation === 'add_usecase'
+                  ? a.editAppliedNode
+                  : planned.operation === 'add_link' || planned.operation === 'delete_link'
+                    ? a.editAppliedLink
+                    : a.editAppliedRename,
+          'product_tool',
+        )
+      } else push('bot', a.editNotApplied)
     } finally { setBusy(false) }
   }
 
   const renameTargetLabel = (target: string) => {
     const [kind, index, , attr] = target.split(':')
-    const labels: Record<string, string> = zh
-      ? { entity: '实体', relation: '联系', actor: '参与者', usecase: '用例' }
-      : { entity: 'Entity', relation: 'Relation', actor: 'Actor', usecase: 'Use case' }
-    return `${labels[kind] ?? ''} ${Number(index) + 1}${attr === undefined ? '' : ` / ${zh ? '属性' : 'Attribute'} ${Number(attr) + 1}`}`
+    const labels: Record<string, string> = {
+      entity: a.editEntity,
+      relation: a.editRelation,
+      actor: a.editActor,
+      usecase: a.editUseCase,
+    }
+    return `${labels[kind] ?? ''} ${Number(index) + 1}${attr === undefined ? '' : ` / ${a.editAttribute} ${Number(attr) + 1}`}`
   }
 
-  const editSummary = (plan: EditPlan) => plan.operation === 'add_actor' || plan.operation === 'add_usecase'
-    ? `${zh ? '新增' : 'Add'} ${plan.operation === 'add_actor' ? (zh ? '参与者' : 'Actor') : (zh ? '用例' : 'Use case')} ${plan.choice.newName}${plan.operation === 'add_actor' ? ` (${plan.choice.actorKind === 'secondary' ? (zh ? '辅助角色' : 'Secondary') : (zh ? '主要角色' : 'Primary')})` : ''} ↔ ${plan.choice.oldName} (${zh ? '自动重新排版' : 'Automatic layout'})`
-    : plan.operation === 'add_link' || plan.operation === 'delete_link'
-    ? `${plan.choice.oldName} ↔ ${plan.choice.newName}：${plan.operation === 'add_link' ? (zh ? '无关联 → 添加关联' : 'No association → Add') : (zh ? '已有关联 → 删除关联' : 'Existing association → Delete')}`
-    : plan.operation === 'delete_attribute'
-    ? `${renameTargetLabel(plan.choice.target)} ${plan.choice.owner}：${plan.choice.oldName} → ${zh ? '删除' : 'Delete'}`
-    : plan.operation === 'add_attribute'
-    ? `${renameTargetLabel(plan.choice.target)} ${plan.choice.oldName}：+ ${plan.choice.newName} (${plan.choice.pk ? (zh ? '主键' : 'Primary key') : (zh ? '普通属性' : 'Attribute')})`
-    : `${plan.choice.owner ? `${plan.choice.owner} / ` : ''}${plan.choice.oldName} → ${plan.choice.newName}`
+  const editSummary = (plan: EditPlan) => {
+    if (plan.operation === 'add_actor' || plan.operation === 'add_usecase') {
+      const role =
+        plan.operation === 'add_actor'
+          ? ` (${plan.choice.actorKind === 'secondary' ? a.editSecondary : a.editPrimary})`
+          : ''
+      const kindLabel = plan.operation === 'add_actor' ? a.editActor : a.editUseCase
+      return `${a.editAdd} ${kindLabel} ${plan.choice.newName}${role} ↔ ${plan.choice.oldName} (${a.editAutoLayout})`
+    }
+    if (plan.operation === 'add_link' || plan.operation === 'delete_link') {
+      return `${plan.choice.oldName} ↔ ${plan.choice.newName}：${plan.operation === 'add_link' ? a.editLinkAdd : a.editLinkDelete}`
+    }
+    if (plan.operation === 'delete_attribute') {
+      return `${renameTargetLabel(plan.choice.target)} ${plan.choice.owner}：${plan.choice.oldName} → ${a.editDelete}`
+    }
+    if (plan.operation === 'add_attribute') {
+      return `${renameTargetLabel(plan.choice.target)} ${plan.choice.oldName}：+ ${plan.choice.newName} (${plan.choice.pk ? a.editPk : a.editNormalAttr})`
+    }
+    return `${plan.choice.owner ? `${plan.choice.owner} / ` : ''}${plan.choice.oldName} → ${plan.choice.newName}`
+  }
+
+  const editConfirmLabel = (plan: EditPlan) => {
+    if (plan.operation === 'add_actor' || plan.operation === 'add_usecase') return a.editConfirmNode
+    if (plan.operation === 'add_link' || plan.operation === 'delete_link') return a.editConfirmLink
+    if (plan.operation === 'delete_attribute') return a.editConfirmDeleteAttr
+    if (plan.operation === 'add_attribute') return a.editConfirmAddAttr
+    return a.editConfirmRename
+  }
+
+  const editUndoLabel = (plan: EditPlan) => {
+    if (plan.operation === 'add_actor' || plan.operation === 'add_usecase') return a.editUndoNode
+    if (plan.operation === 'add_link' || plan.operation === 'delete_link') return a.editUndoLink
+    if (plan.operation === 'delete_attribute') return a.editUndoDeleteAttr
+    if (plan.operation === 'add_attribute') return a.editUndoAddAttr
+    return a.editUndoRename
+  }
 
   const bandLabel = (band?: AssistantBand) => {
     if (!band) return null
@@ -517,8 +567,21 @@ export default function AiAssistant({
             >
               {a.tabRecords}
             </button>
+            <button
+              type="button"
+              role="tab"
+              className="ai-assist-tab"
+              aria-selected={view === 'skills'}
+              onClick={() => setView('skills')}
+            >
+              {a.tabSkills}
+            </button>
           </div>
 
+          {view === 'skills' && <div className="ai-assist-body">
+            <AssistantSkills key={token ?? 'guest'} token={token} kind={variant === 'workbench' ? workbench?.diagramKind ?? 'er' : undefined}
+              onRun={message => { if (!busy) { setView('chat'); void ask(message) } }} />
+          </div>}
           <div className="ai-assist-body" hidden={view !== 'records'}>
             <div className="ai-assist-records">
               <div className="ai-assist-records-head">
@@ -551,13 +614,10 @@ export default function AiAssistant({
                           <summary>
                             <span className="ai-assist-record-tone" aria-hidden="true" />
                             <span className="ai-assist-record-main">
-                              <span className="ai-assist-record-tools" aria-label={labels.join(' → ')}>
-                                {labels.map((label, index) => (
-                                  <span key={`${record.id}-tool-${index}`} className="ai-assist-record-chip">
-                                    {index > 0 ? <span className="ai-assist-record-arrow" aria-hidden="true">→</span> : null}
-                                    <span>{label}</span>
-                                  </span>
-                                ))}
+                              <span className="ai-assist-record-title">
+                                <span className="ai-assist-record-tools-text">
+                                  {labels.join(' → ')}
+                                </span>
                                 {tools.length > 1 ? (
                                   <span className="ai-assist-record-tag">
                                     {record.steps.some((step) => step.stage === 'loop')
@@ -621,15 +681,50 @@ export default function AiAssistant({
 
           <div className="ai-assist-body" hidden={view !== 'review'}>
             <div className="ai-assist-review">
-              {variant === 'workbench' && workbench?.diagramKind === 'usecase' && (
-                <section aria-label={a.reviewAria}>
-                  <strong>{zh ? '用例图结构检查' : 'Use-case structure check'}</strong>
-                  {workbench.issues.length ? <ul>{workbench.issues.map((issue, index) =>
-                    <li key={index}>{issue.message}</li>)}</ul> : <p>{workbench.useCaseCount
-                      ? (zh ? '当前草稿通过结构检查。' : 'The draft passed structural checks.')
-                      : (zh ? '请先载入用例草稿。' : 'Open a use-case draft first.')}</p>}
-                </section>)}
-              {variant === 'workbench' && workbench && workbench.diagramKind !== 'usecase' && (
+              {variant === 'welcome' ? (
+                <section className="ai-review-panel" aria-label={a.reviewAria}>
+                  <p className="ai-review-hint">{a.welcomeReviewHint}</p>
+                  <div className="ai-assist-links">
+                    <button type="button" className="ai-assist-link is-accent" onClick={onStart}>
+                      {a.enterWorkbench}
+                    </button>
+                  </div>
+                </section>
+              ) : null}
+              {variant === 'workbench' && workbench?.diagramKind === 'usecase' ? (
+                <section className="ai-review-panel" aria-label={a.reviewAria}>
+                  <div className="ai-review-head">
+                    <strong>{a.usecaseReviewTitle}</strong>
+                    <span className="ai-review-tag">{a.localRules}</span>
+                  </div>
+                  {workbench.issues.length ? (
+                    <ul className="ai-review-list">
+                      {workbench.issues.map((issue, index) => (
+                        <li key={index} className="ai-review-item">
+                          <span className={'ai-review-badge is-' + (issue.level === 'error' ? 'error' : 'hint')}>
+                            {issue.level === 'error' ? a.structError : a.structHint}
+                          </span>
+                          <span className="ai-review-message">{issue.message}</span>
+                          {issue.targetId ? (
+                            <button
+                              type="button"
+                              className="ai-skills-btn"
+                              onClick={() => onLocate(issue.targetId!)}
+                            >
+                              {a.locate}
+                            </button>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="ai-review-hint">
+                      {workbench.useCaseCount ? a.usecaseReviewOk : a.usecaseReviewEmpty}
+                    </p>
+                  )}
+                </section>
+              ) : null}
+              {variant === 'workbench' && workbench && workbench.diagramKind !== 'usecase' ? (
                 <ModelAssistant
                   key={token ?? ''}
                   {...workbench}
@@ -637,15 +732,8 @@ export default function AiAssistant({
                   checkRequest={checkRequest}
                   onLocate={onLocate}
                 />
-              )}
+              ) : null}
             </div>
-            {variant === 'welcome' && (
-              <div className="ai-assist-links">
-                <button type="button" className="ai-assist-link is-accent" onClick={onStart}>
-                  {a.enterWorkbench}
-                </button>
-              </div>
-            )}
           </div>
 
           <div className="ai-assist-body" hidden={view !== 'chat'}>
@@ -655,11 +743,20 @@ export default function AiAssistant({
                   {message.role === 'bot' && message.band && (
                     <span className={'ai-assist-band is-' + message.band}>{bandLabel(message.band)}</span>
                   )}
-                  <div className="ai-assist-text">{message.text}</div>
-                  {message.trace?.tool === 'usage.explain' && <button type="button" className="btn btn-sm"
-                    onClick={onUsage}>{zh ? '查看 Token 用量' : 'View token usage'}</button>}
-                  {message.trace?.tool === 'draft.open_review' && !message.trace.blocked && <button type="button"
-                    className="btn btn-sm" onClick={() => setView('review')}>{a.tabReview}</button>}
+                  {message.review ? <SkillReviewCards report={message.review} workbench={variant === 'workbench' ? workbench : undefined}
+                    token={token} busy={busy} onLocate={workbench?.onLocate ?? onLocate}
+                    onRecheck={() => void ask('/skill ' + message.review!.skillId)} />
+                    : <div className="ai-assist-text">{message.text}</div>}
+                  {message.trace?.tool === 'usage.explain' ? (
+                    <button type="button" className="ai-skills-btn is-primary" onClick={onUsage}>
+                      {a.viewUsage}
+                    </button>
+                  ) : null}
+                  {message.trace?.tool === 'draft.open_review' && !message.trace.blocked ? (
+                    <button type="button" className="ai-skills-btn" onClick={() => setView('review')}>
+                      {a.tabReview}
+                    </button>
+                  ) : null}
                   {message.role === 'bot' && traceBits(message.trace).length > 0 && (
                     <div className="ai-assist-trace">
                       {traceBits(message.trace).map((bit) => (
@@ -669,58 +766,146 @@ export default function AiAssistant({
                   )}
                 </div>
               ))}
-              {choices.length > 0 && (
-                <div className="ai-assist-bubble is-bot">
-                  <p>{a.cardinalityChooseRelation}</p>
-                  {choices.map((choice) => (
-                    <button type="button" className="btn btn-sm" key={choice.relationIndex}
-                      onClick={() => selectProposal(choice)} disabled={busy}>
-                      {a.cardinalityChoice(choice.relationIndex + 1, choice.relation, choice.target, choice.previous)}
+              {choices.length > 0 ? (
+                <div className="ai-assist-proposal">
+                  <div className="ai-assist-proposal-head">
+                    <strong>{a.cardinalityChooseRelation}</strong>
+                  </div>
+                  <div className="ai-assist-proposal-choices">
+                    {choices.map((choice) => (
+                      <button
+                        type="button"
+                        className="ai-skills-btn"
+                        key={choice.relationIndex}
+                        onClick={() => selectProposal(choice)}
+                        disabled={busy}
+                      >
+                        {a.cardinalityChoice(choice.relationIndex + 1, choice.relation, choice.target, choice.previous)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              {proposal ? (
+                <div className="ai-assist-proposal">
+                  <div className="ai-assist-proposal-head">
+                    <strong>{a.editConfirmTitle}</strong>
+                  </div>
+                  <p className="ai-assist-proposal-body">
+                    {a.cardinalityProposal(proposal.relation, proposal.target, proposal.previous, proposal.card)}
+                  </p>
+                  {!token ? <p className="ai-assist-proposal-note">{a.cardinalityLogin}</p> : null}
+                  <div className="ai-skills-actions">
+                    <button
+                      type="button"
+                      className="ai-skills-btn is-primary"
+                      disabled={busy || !token}
+                      onClick={() => void applyProposal()}
+                    >
+                      {a.cardinalityApply}
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      className="ai-skills-btn"
+                      disabled={busy}
+                      onClick={() => setProposal(undefined)}
+                    >
+                      {a.cardinalityCancel}
+                    </button>
+                  </div>
                 </div>
-              )}
-              {proposal && (
-                <div className="ai-assist-bubble is-bot">
-                  <p>{a.cardinalityProposal(proposal.relation, proposal.target, proposal.previous, proposal.card)}</p>
-                  {!token && <p>{a.cardinalityLogin}</p>}
-                  <button type="button" className="btn btn-sm btn-primary" disabled={busy || !token}
-                    onClick={() => void applyProposal()}>{a.cardinalityApply}</button>
-                  <button type="button" className="btn btn-sm" disabled={busy}
-                    onClick={() => setProposal(undefined)}>{a.cardinalityCancel}</button>
+              ) : null}
+              {renameChoices.length > 0 ? (
+                <div className="ai-assist-proposal">
+                  <div className="ai-assist-proposal-head">
+                    <strong>{a.editChooseTarget}</strong>
+                  </div>
+                  <div className="ai-assist-proposal-choices">
+                    {renameChoices.map((plan) => (
+                      <button
+                        type="button"
+                        className="ai-skills-btn"
+                        key={plan.choice.target}
+                        disabled={busy}
+                        onClick={() => {
+                          setEditPlan(plan)
+                          setEditChoices([])
+                        }}
+                      >
+                        {editSummary(plan)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              )}
-              {renameChoices.length > 0 && <div className="ai-assist-bubble is-bot">
-                <p>{zh ? '请选择要修改的对象：' : 'Select the edit target:'}</p>
-                {renameChoices.map(plan => <button type="button" className="btn btn-sm" key={plan.choice.target} disabled={busy}
-                  onClick={() => { setEditPlan(plan); setEditChoices([]) }}>
-                  {editSummary(plan)}
-                </button>)}
-              </div>}
-              {renamePlan && <div className="ai-assist-bubble is-bot">
-                <p>{editSummary(renamePlan)}</p>
-                <button type="button" className="btn btn-sm btn-primary" disabled={busy || !token} onClick={() => void applyRenamePlan(renamePlan)}>{renamePlan.operation === 'add_actor' || renamePlan.operation === 'add_usecase' ? (zh ? '确认新增及关联' : 'Confirm node and association') : renamePlan.operation === 'add_link' || renamePlan.operation === 'delete_link' ? (zh ? '确认修改关联' : 'Confirm association edit') : renamePlan.operation === 'delete_attribute' ? (zh ? '确认删除属性' : 'Confirm attribute deletion') : renamePlan.operation === 'add_attribute' ? (zh ? '确认添加属性' : 'Confirm attribute') : (zh ? '确认改名' : 'Confirm rename')}</button>
-                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setEditPlan(undefined)}>{zh ? '取消' : 'Cancel'}</button>
-              </div>}
-              {renameUndo && <button type="button" className="btn btn-sm" disabled={busy || !token} onClick={() => void applyRenamePlan(renameUndo, true)}>{renameUndo.operation === 'add_actor' || renameUndo.operation === 'add_usecase' ? (zh ? '撤销新增对象' : 'Undo new node') : renameUndo.operation === 'add_link' || renameUndo.operation === 'delete_link' ? (zh ? '撤销关联修改' : 'Undo association edit') : renameUndo.operation === 'delete_attribute' ? (zh ? '撤销删除属性' : 'Undo deleting attribute') : renameUndo.operation === 'add_attribute' ? (zh ? '撤销添加属性' : 'Undo adding attribute') : (zh ? '撤销上次改名' : 'Undo last rename')}</button>}
+              ) : null}
+              {renamePlan ? (
+                <div className="ai-assist-proposal">
+                  <div className="ai-assist-proposal-head">
+                    <strong>{a.editConfirmTitle}</strong>
+                  </div>
+                  <p className="ai-assist-proposal-body">{editSummary(renamePlan)}</p>
+                  <div className="ai-skills-actions">
+                    <button
+                      type="button"
+                      className="ai-skills-btn is-primary"
+                      disabled={busy || !token}
+                      onClick={() => void applyRenamePlan(renamePlan)}
+                    >
+                      {editConfirmLabel(renamePlan)}
+                    </button>
+                    <button
+                      type="button"
+                      className="ai-skills-btn"
+                      disabled={busy}
+                      onClick={() => setEditPlan(undefined)}
+                    >
+                      {a.cardinalityCancel}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+              {renameUndo ? (
+                <div className="ai-assist-proposal is-undo">
+                  <div className="ai-skills-actions">
+                    <button
+                      type="button"
+                      className="ai-skills-btn"
+                      disabled={busy || !token}
+                      onClick={() => void applyRenamePlan(renameUndo, true)}
+                    >
+                      {editUndoLabel(renameUndo)}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               {busy && <div className="ai-assist-bubble is-bot is-typing">{a.typing}</div>}
             </div>
 
-            {showQuick && (
-              <div className="ai-assist-quick" aria-label={a.quickAria}>
-                {a.quick.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    className="ai-assist-chip"
-                    onClick={() => void ask(item)}
-                    disabled={busy}
-                  >
-                    {item}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="ai-assist-quick-bar">
+              <button
+                type="button"
+                className={'ai-assist-quick-toggle' + (quickOpen ? ' is-open' : '')}
+                aria-expanded={quickOpen}
+                onClick={() => setQuickOpen((open) => !open)}
+              >
+                {quickOpen ? a.hideQuick : a.showQuick}
+              </button>
+              {quickOpen ? (
+                <div className="ai-assist-quick" aria-label={a.quickAria}>
+                  {a.quick.map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      className="ai-assist-chip"
+                      onClick={() => void ask(item)}
+                      disabled={busy}
+                    >
+                      {item}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
 
             <div className="ai-assist-composer">
               <form className="ai-assist-form" onSubmit={onSubmit}>
@@ -734,23 +919,48 @@ export default function AiAssistant({
                   maxLength={200}
                   disabled={busy}
                 />
-                {busy && turnRequest.current ? <button type="button" className="btn" onClick={() => turnRequest.current?.abort()}>{zh ? '停止' : 'Stop'}</button> : <button type="submit" className="btn btn-primary" disabled={busy || !draft.trim()}>
-                  {a.send}
-                </button>}
+                {busy && turnRequest.current ? (
+                  <button type="button" className="btn" onClick={() => turnRequest.current?.abort()}>
+                    {a.stop}
+                  </button>
+                ) : (
+                  <button type="submit" className="btn btn-primary" disabled={busy || !draft.trim()}>
+                    {a.send}
+                  </button>
+                )}
               </form>
-              <div className="ai-assist-links">
-                <button type="button" className="ai-assist-link is-accent" onClick={onStart}>
-                  {variant === 'workbench' ? a.goDescribe : a.startDrawing}
-                </button>
-                <span className="ai-assist-dot" aria-hidden="true" />
-                <button type="button" className="ai-assist-link" onClick={onSample}>
-                  {variant === 'workbench' ? a.loadSample : a.trySample}
-                </button>
-                <span className="ai-assist-dot" aria-hidden="true" />
-                <button type="button" className="ai-assist-link" onClick={onOpen}>
-                  {variant === 'workbench' ? a.backHome : a.workbench}
-                </button>
-              </div>
+              {variant === 'welcome' ? (
+                <div className="ai-assist-links">
+                  <button type="button" className="ai-assist-link is-accent" onClick={onStart}>
+                    {a.startDrawing}
+                  </button>
+                  <span className="ai-assist-dot" aria-hidden="true" />
+                  <button type="button" className="ai-assist-link" onClick={onSample}>
+                    {a.trySample}
+                  </button>
+                  <span className="ai-assist-dot" aria-hidden="true" />
+                  <button type="button" className="ai-assist-link" onClick={onOpen}>
+                    {a.workbench}
+                  </button>
+                </div>
+              ) : (
+                <details className="ai-assist-more">
+                  <summary>{a.moreActions}</summary>
+                  <div className="ai-assist-links">
+                    <button type="button" className="ai-assist-link is-accent" onClick={onStart}>
+                      {a.goDescribe}
+                    </button>
+                    <span className="ai-assist-dot" aria-hidden="true" />
+                    <button type="button" className="ai-assist-link" onClick={onSample}>
+                      {a.loadSample}
+                    </button>
+                    <span className="ai-assist-dot" aria-hidden="true" />
+                    <button type="button" className="ai-assist-link" onClick={onOpen}>
+                      {a.backHome}
+                    </button>
+                  </div>
+                </details>
+              )}
             </div>
           </div>
         </section>

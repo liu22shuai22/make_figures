@@ -185,6 +185,8 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   /** 自然语言生成（E-R / 用例各自保留描述） */
   const [describe, setDescribe] = useState('')
   const [ucDescribe, setUcDescribe] = useState('')
+  const [erSource, setErSource] = useState('')
+  const [ucSource, setUcSource] = useState('')
   const [describeError, setDescribeError] = useState<string | null>(null)
   const [ucDescribeError, setUcDescribeError] = useState<string | null>(null)
   const [generating, setGenerating] = useState(false)
@@ -265,12 +267,18 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   useLayoutEffect(() => { currentUcSpec.current = ucSpec }, [ucSpec])
 
   const locateSpec = useCallback((id: string) => {
+    setManualOpen(true)
+    setUcManualOpen(true)
+    setLocatedId(id)
+    const locate = () => {
     const target = document.getElementById(`spec-${id}`)
     if (!target) return
     setLocatedId(id)
     target.focus({ preventScroll: true })
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     target.scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth', block: 'center', inline: 'nearest' })
+    }
+    window.requestAnimationFrame(() => window.requestAnimationFrame(locate))
   }, [])
 
   const emptyErDraft = !spec.title.trim() && !spec.entities.length && !spec.relations.length
@@ -543,9 +551,9 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   useLayoutEffect(() => {
     onAssistantDraft(isUseCase
       ? { diagramKind: 'usecase', spec: EMPTY_SPEC, useCaseSpec: ucSpec, issues: ucIssues,
-          useCaseCount: ucSpec.useCases.length, onLocate: locateSpec, applyRename }
-      : { diagramKind: 'er', spec, issues: erIssues, onLocate: locateSpec, applyCardinality, applyRename })
-  }, [isUseCase, spec, ucSpec, erIssues, ucIssues, locateSpec, onAssistantDraft, applyCardinality, applyRename])
+          sourceText: ucSource, useCaseCount: ucSpec.useCases.length, onLocate: locateSpec, applyRename }
+      : { diagramKind: 'er', sourceText: erSource, spec, issues: erIssues, onLocate: locateSpec, applyCardinality, applyRename })
+  }, [isUseCase, spec, ucSpec, erSource, ucSource, erIssues, ucIssues, locateSpec, onAssistantDraft, applyCardinality, applyRename])
 
   const buildDraftSnapshot = useCallback((): WorkbenchDraftSnapshot => ({
     version: WORKBENCH_DRAFT_VERSION,
@@ -554,12 +562,14 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     er: {
       spec,
       describe,
+      sourceText: erSource,
       positionsById,
       relationPositionsById,
     },
     usecase: {
       spec: ucSpec,
       describe: ucDescribe,
+      sourceText: ucSource,
       positionsById: ucPositionsById,
       labelPositionsById: ucLabelPositionsById,
     },
@@ -568,6 +578,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     ratio,
   }), [
     diagramKind,
+    erSource, ucSource,
     spec,
     describe,
     positionsById,
@@ -625,10 +636,12 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     }
     setDiagramKind(snapshot.diagramKind)
     setSpec(snapshot.er.spec)
+    setErSource(snapshot.er.sourceText ?? '')
     setDescribe(snapshot.er.describe)
     setPositionsById(snapshot.er.positionsById)
     setRelationPositionsById(snapshot.er.relationPositionsById)
     setUcSpec(snapshot.usecase.spec)
+    setUcSource(snapshot.usecase.sourceText ?? '')
     setUcDescribe(snapshot.usecase.describe)
     setUcPositionsById(snapshot.usecase.positionsById)
     setUcLabelPositionsById(snapshot.usecase.labelPositionsById)
@@ -719,10 +732,12 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     clearWorkbenchDraft(username)
     const blank = emptyWorkbenchSnapshot(diagramKind)
     setSpec(blank.er.spec)
+    setErSource('')
     setDescribe('')
     setPositionsById(undefined)
     setRelationPositionsById(undefined)
     setUcSpec(blank.usecase.spec)
+    setUcSource('')
     setUcDescribe('')
     setUcPositionsById(undefined)
     setUcLabelPositionsById(undefined)
@@ -852,6 +867,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
         let cancelled = false
         const adoptSpec = () => {
           setUcSpec(parsed.spec)
+          setUcSource(text)
           attachUseCaseReview(text, parsed.spec, review)
           lastGeneratedUcSpec.current = parsed.spec
           setUcPositionsById(undefined)
@@ -965,6 +981,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       let cancelled = false
       const adoptSpec = () => {
         setSpec(parsed.spec)
+        setErSource(text)
         setPositionsById(undefined)
         setRelationPositionsById(undefined)
         setTab('overview')
@@ -1233,6 +1250,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     const sample = readSample()
     setDiagramKind('er')
     setSpec(sample.spec)
+    setErSource('')
     setPositionsById(undefined)
     setRelationPositionsById(undefined)
     setResult(null)
@@ -1269,6 +1287,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     const sample = readUseCaseSample()
     setDiagramKind('usecase')
     setUcSpec(sample.spec)
+    setUcSource('')
     setUcReview(null)
     setUcPositionsById(undefined)
     setUcLabelPositionsById(undefined)
@@ -1359,6 +1378,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       }
       setDiagramKind('usecase')
       setUcSpec(parsed.spec)
+    setUcSource('')
       setUcReview(null)
       setUcPositionsById(parsed.positionsById)
       setUcLabelPositionsById(parsed.labelPositionsById)
@@ -1407,6 +1427,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     }
     setDiagramKind('er')
     setSpec(parsed.spec)
+    setErSource('')
     setPositionsById(parsed.positionsById)
     setRelationPositionsById(parsed.relationPositionsById)
     setResult(null)

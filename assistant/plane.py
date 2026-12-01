@@ -16,6 +16,7 @@ def run_turn(
     diagram_kind: str = "er",
     spec: dict | None = None,
     authenticated: bool = False,
+    source_text: str = '',
     history: list[Any] | None = None,
 ) -> TurnResult:
     ctx = TurnContext(
@@ -25,6 +26,7 @@ def run_turn(
         diagram_kind=diagram_kind or "er",
         spec=spec,
         authenticated=bool(authenticated),
+        source_text=source_text,
         history=normalize_history(history),
     )
     from .runtime import turn_budget

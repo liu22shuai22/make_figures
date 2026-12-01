@@ -1,0 +1,111 @@
+"""Account-scoped declarative skills. Packages contain data, never Python or shell."""
+import json
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field
+
+DB_PATH = Path(__file__).resolve().parents[1] / 'assistant-skills.sqlite3'
+
+
+class SkillPackage(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    schema_version: Literal[1] = 1
+    id: str = Field(pattern=r'^[a-z][a-z0-9-]{2,63}$')
+    name: str = Field(min_length=1, max_length=60)
+    version: str = Field(pattern=r'^\d+\.\d+\.\d+$')
+    description: str = Field(min_length=1, max_length=240)
+    diagram_kind: Literal['er', 'usecase']
+    triggers: list[str] = Field(min_length=1, max_length=8)
+    instructions: str = Field(min_length=1, max_length=8000)
+    tool: Literal['draft.review_skill'] = 'draft.review_skill'
+
+
+def builtin_packages():
+    return [SkillPackage(id='er-design-review', name='E-R 设计审查', version='1.0.0',
+        description='只读检查实体、属性、联系与基数；不凭常识补充业务需求。', diagram_kind='er',
+        triggers=['E-R 设计审查', 'ER设计审查'], instructions='检查重复建模、主键与联系端点、基数的一致性。区分确定的结构问题与需要业务确认的问题；不要凭常识认定遗漏。'),
+        SkillPackage(id='uml-usecase-review', name='UML 用例审查', version='1.0.0',
+        description='只读检查角色职责、用例目标和依赖语义。', diagram_kind='usecase',
+        triggers=['UML 用例审查', '用例设计审查'], instructions='检查参与者职责、孤立节点与 include/extend/generalize 的语义。没有业务原文支持的判断标为待确认。不要将先后发生误当成 extend。')]
+
+
+def _connect():
+    db = sqlite3.connect(DB_PATH, timeout=2)
+    db.execute('CREATE TABLE IF NOT EXISTS skills (owner TEXT, id TEXT, package TEXT NOT NULL, enabled INTEGER NOT NULL, PRIMARY KEY(owner,id))')
+    return db
+
+
+def list_skills(owner, *, details=False):
+    with closing(_connect()) as db:
+        rows = db.execute('SELECT package,enabled FROM skills WHERE owner=? ORDER BY id', (owner,)).fetchall()
+    return [{**{k: v for k, v in json.loads(raw).items() if details or k != 'instructions'}, 'enabled': bool(enabled)} for raw, enabled in rows]
+
+
+def install(owner, package):
+    package = SkillPackage.model_validate(package)
+    if any(not t.strip() or len(t) > 60 for t in package.triggers):
+        raise ValueError('触发词长度须为 1–60 字')
+    with closing(_connect()) as db, db:
+        count = db.execute('SELECT COUNT(*) FROM skills WHERE owner=?', (owner,)).fetchone()[0]
+        exists = db.execute('SELECT 1 FROM skills WHERE owner=? AND id=?', (owner, package.id)).fetchone()
+        if count >= 20 and not exists:
+            raise ValueError('每个账号最多安装 20 个 Skill')
+        db.execute('INSERT INTO skills VALUES (?,?,?,1) ON CONFLICT(owner,id) DO UPDATE SET package=excluded.package,enabled=1',
+                   (owner, package.id, package.model_dump_json()))
+
+
+def change(owner, skill_id, enabled=None):
+    with closing(_connect()) as db, db:
+        if enabled is None:
+            db.execute('DELETE FROM skills WHERE owner=? AND id=?', (owner, skill_id))
+        else:
+            db.execute('UPDATE skills SET enabled=? WHERE owner=? AND id=?', (int(enabled), owner, skill_id))
+
+
+def select_skill(ctx):
+    from request_scope import current_scope
+    scope = current_scope.get()
+    if not ctx.authenticated or ctx.surface != 'workbench' or not scope or not scope.username:
+        return None
+    # Discovery reads metadata only; detailed instructions load only after a unique match.
+    matches = [s for s in list_skills(scope.username) if s['enabled'] and s['diagram_kind'] == ctx.diagram_kind
+               and (ctx.message.strip() == '/skill ' + s['id'] or any(t.casefold() in ctx.message.casefold() for t in s['triggers']))]
+    return matches[0] if len(matches) == 1 else None
+
+
+def execute_skill(ctx):
+    from .types import TurnMessage, TurnResult
+    from .runtime import check_budget
+    from request_scope import current_scope
+    from er_generator import llm_settings, llm_chat, LLMError
+    from token_usage import record_usage
+    from .skill_review import REVIEW_PROMPT, parse_review, format_review
+    skill = select_skill(ctx)
+    def result(text, status):
+        return TurnResult('product_tool', [TurnMessage('bot', text)], trace={'tool': 'skill.run', 'skill': skill['id'] if skill else '', 'version': skill['version'] if skill else '', 'status': status,
+                          **({'error': status} if status in {'llm', 'no_match', 'shape'} else {})})
+    if not skill or not ctx.spec:
+        return result('请在对应图种打开草稿，并指定一个已启用的 Skill。', 'no_match')
+    owner = current_scope.get().username
+    package = next((p for p in list_skills(owner, details=True) if p['id'] == skill['id'] and p['enabled']), None)
+    if not package:
+        return result('Skill 已停用，请重新选择。', 'no_match')
+    check_budget()
+    try:
+        provider, model, key, url = llm_settings()
+        reply = llm_chat([{'role': 'user', 'content': json.dumps({'skill_instructions': package['instructions'], 'request': ctx.message, 'draft': ctx.spec, 'description': ctx.source_text}, ensure_ascii=False)}],
+                        provider, model, key, url, timeout=22, stream=False, on_usage=record_usage,
+                        system_prompt=REVIEW_PROMPT)
+    except LLMError:
+        return result('Skill 未完成审查，请检查当前模型渠道后重试。草稿未修改。', 'llm')
+    try:
+        findings = parse_review(reply, ctx.spec, ctx.diagram_kind, ctx.source_text)
+    except (ValueError, TypeError):
+        return result('模型审查结果格式不合要求，未采纳结论。请重试；草稿未修改。', 'shape')
+    source_note = '已参考生成时的业务原文；原文引用已校验，遗漏判断仍需人工核对。' if ctx.source_text else '业务原文未提供，模型判断均按待确认处理。'
+    outcome = result(f"{skill['name']} · {skill['version']}\n{format_review(findings)}\n以上为审查建议，请核对；{source_note}草稿未修改。", 'complete')
+    outcome.trace['review_findings'] = [f.model_dump() for f in findings]
+    outcome.trace['review_kind'] = ctx.diagram_kind
+    return outcome

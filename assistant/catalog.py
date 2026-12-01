@@ -20,6 +20,7 @@ def edit(operation, kinds):
 
 
 CATALOG = {
+    "skill.run": ToolDefinition("product_tool", login=True, kinds=frozenset({"er", "usecase"}), workbench=True, terminal=True),
     "faq.answer": ToolDefinition("local_faq", loopable=True, combinable=True),
     "scope.refuse": ToolDefinition("refuse", terminal=True),
     "usage.explain_channel": ToolDefinition("local_faq", loopable=True, combinable=True),
