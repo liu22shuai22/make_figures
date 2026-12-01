@@ -485,7 +485,7 @@ def _merge_spec_page(spec, key, records, validate):
     return added, valid
 
 
-def _read_siliconflow_stream(response, deadline, usage=None):
+def _read_siliconflow_stream(response, deadline, usage=None, on_delta=None):
     limit = 8 * 1024 * 1024
     read_bytes = 0
     event, chunks = [], []
@@ -562,8 +562,12 @@ def _read_siliconflow_stream(response, deadline, usage=None):
             raise LLMError("模型流式响应格式异常")
         choice = choices[0]
         delta = choice.get("delta") or {}
+        if on_delta and isinstance(delta, dict) and isinstance(delta.get('reasoning_content'), str):
+            on_delta('reasoning', delta['reasoning_content'])
         content = delta.get("content") if isinstance(delta, dict) else None
         if isinstance(content, str) and content:
+            if on_delta:
+                on_delta('answer', content)
             chunks.append(content)
             text_length += len(content)
         finish_reason = choice.get("finish_reason")
@@ -587,7 +591,7 @@ def _parse_chat_payload(payload, usage=None):
     return data
 
 
-def _http_json(url, headers, body, timeout=180, *, stream=None, on_usage=None):
+def _http_json(url, headers, body, timeout=180, *, stream=None, on_usage=None, on_delta=None):
     req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
     usage = {} if on_usage is not None else None
     try:
@@ -595,7 +599,7 @@ def _http_json(url, headers, body, timeout=180, *, stream=None, on_usage=None):
         from model_transport import model_urlopen
         with model_urlopen(req, timeout=timeout) as resp:
             if stream and getattr(resp, "headers", {}).get("Content-Type", "").lower().startswith("text/event-stream"):
-                return _read_siliconflow_stream(resp, deadline, usage)
+                return _read_siliconflow_stream(resp, deadline, usage, on_delta)
             limit = 1024 * 1024
             from assistant.runtime import read_payload
             payload = read_payload(resp, limit)
@@ -646,7 +650,7 @@ from request_limits import model_admitted
 
 @model_admitted
 def llm_chat(messages, provider, model, api_key, base_url, *, timeout=180, system_prompt=SYSTEM_PROMPT,
-             stream=True, on_usage=None):
+             stream=True, on_usage=None, on_delta=None):
     def tracked(usage):
         if on_usage is None:
             return
@@ -668,7 +672,10 @@ def llm_chat(messages, provider, model, api_key, base_url, *, timeout=180, syste
                           {"model": model, "max_tokens": 4096, "system": system_prompt, "messages": messages},
                           timeout=timeout, on_usage=notify)
         try:
-            return "".join(block.get("text", "") for block in data["content"])
+            text = "".join(block.get("text", "") for block in data["content"])
+            if on_delta:
+                on_delta('answer', text)
+            return text
         except (KeyError, TypeError, AttributeError):
             raise LLMError("大模型接口未返回可用文本") from None
     endpoint = (base_url or "https://api.openai.com/v1").rstrip("/")
@@ -681,9 +688,15 @@ def llm_chat(messages, provider, model, api_key, base_url, *, timeout=180, syste
     # 导致 DeepSeek 断连时日志写「改用流式」实际仍一次读完 JSON，IncompleteRead 无法抢救半包。
     body["stream"] = bool(stream)
     headers["Accept"] = "text/event-stream" if stream else "application/json"
-    if siliconflow and model == "deepseek-ai/DeepSeek-V4.1-Flash":
+    if siliconflow and model == "deepseek-ai/DeepSeek-V4.1-Flash" and on_delta is None:
         body["enable_thinking"] = False
-    data = _http_json(url, headers, body, timeout=timeout, stream=bool(stream), on_usage=notify)
+    data = _http_json(url, headers, body, timeout=timeout, stream=bool(stream), on_usage=notify, on_delta=on_delta)
+    if on_delta and not stream:
+        message = data.get('choices', [{}])[0].get('message', {})
+        if isinstance(message.get('reasoning_content'), str):
+            on_delta('reasoning', message['reasoning_content'])
+        if isinstance(message.get('content'), str):
+            on_delta('answer', message['content'])
     try:
         content = data["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError):

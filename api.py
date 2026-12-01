@@ -430,6 +430,17 @@ def providers_list_models(body: ModelsProbeRequest):
 @app.post("/api/assistant/turn")
 async def assistant_turn(http_request: Request, body: AssistantTurnRequest, authorization: str | None = Header(default=None)):
     scope = current_scope.get()
+    if 'text/event-stream' in http_request.headers.get('accept', ''):
+        token = bearer_token(authorization)
+        if token:
+            try:
+                await run_in_threadpool(session_username, token)
+            except AuthError:
+                raise HTTPException(401, '登录已失效，请重新登录') from None
+        if body.spec is not None and len(render_request_body(body.spec, 'png')) > RENDER_REQUEST_LIMIT:
+            raise HTTPException(413, '规格太大')
+        from assistant.streaming import stream_response
+        return stream_response(body, authorization, _assistant_turn_sync, scope)
     async def watch_disconnect():
         while True:
             if await http_request.is_disconnected():

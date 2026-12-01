@@ -82,6 +82,7 @@ def execute_skill(ctx):
     from er_generator import llm_settings, llm_chat, LLMError
     from token_usage import record_usage
     from .skill_review import REVIEW_PROMPT, parse_review, format_review
+    from .streaming import review_delta, sink
     skill = select_skill(ctx)
     def result(text, status):
         return TurnResult('product_tool', [TurnMessage('bot', text)], trace={'tool': 'skill.run', 'skill': skill['id'] if skill else '', 'version': skill['version'] if skill else '', 'status': status,
@@ -96,7 +97,8 @@ def execute_skill(ctx):
     try:
         provider, model, key, url = llm_settings()
         reply = llm_chat([{'role': 'user', 'content': json.dumps({'skill_instructions': package['instructions'], 'request': ctx.message, 'draft': ctx.spec, 'description': ctx.source_text}, ensure_ascii=False)}],
-                        provider, model, key, url, timeout=22, stream=False, on_usage=record_usage,
+                        provider, model, key, url, timeout=22, stream=bool(sink.get()), on_usage=record_usage,
+                        on_delta=review_delta() if sink.get() else None,
                         system_prompt=REVIEW_PROMPT)
     except LLMError:
         return result('Skill 未完成审查，请检查当前模型渠道后重试。草稿未修改。', 'llm')

@@ -102,6 +102,7 @@ export async function assistantTurn(input: {
   token?: string
   signal?: AbortSignal
   source_text?: string
+  onEvent?: (event: { type: string; text?: string }) => void
   history?: Array<{ role: 'user' | 'bot'; text: string; band?: string; topic?: string }>
 }): Promise<AssistantTurnResult> {
   const result = await postJson(
@@ -117,6 +118,7 @@ export async function assistantTurn(input: {
     },
     {
       token: input.token,
+      onEvent: input.onEvent,
       signal: input.signal,
       timeoutMs: 32_000,
       timeoutMessage: '助手响应超时，请稍后重试。',
@@ -229,7 +231,7 @@ export async function reviewSpec(spec: JsonSpec, token: string): Promise<ModelRe
 async function postJson(
   path: string,
   payload: unknown,
-  options: { timeoutMs: number; timeoutMessage: string; token?: string; signal?: AbortSignal },
+  options: { timeoutMs: number; timeoutMessage: string; token?: string; signal?: AbortSignal; onEvent?: (event: { type: string; text?: string }) => void },
 ): Promise<RawResponse> {
   const controller = new AbortController()
   const cancel = () => controller.abort()
@@ -240,6 +242,7 @@ async function postJson(
     const needsChannel = path.startsWith('/api/generate') || path.startsWith('/api/assistant/')
     const headers: Record<string, string> = { 'Content-Type': 'application/json', ...(needsChannel ? channelHeaders(options.token) : {}) }
     if (options.token) headers.Authorization = `Bearer ${options.token}`
+    if (options.onEvent) headers.Accept = 'text/event-stream'
     let response: Response
     try {
       response = await fetch(path, {
@@ -254,6 +257,30 @@ async function postJson(
       throw new ApiError(NETWORK_HINT, 'network')
     }
 
+    if (response.ok && response.headers.get('content-type')?.includes('text/event-stream')) {
+      if (!response.body) throw new ApiError('流式响应为空', 'shape')
+      const reader = response.body.getReader(), decoder = new TextDecoder()
+      let buffer = '', result: unknown = null, completed = false
+      try {
+        while (!completed) {
+          const { value, done } = await reader.read()
+          buffer += decoder.decode(value, { stream: !done })
+          let boundary: number
+          while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+            const frame = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 2)
+            const data = frame.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trimStart()).join('\n')
+            if (!data) continue
+            const event = JSON.parse(data)
+            if (event.type === 'error') throw new ApiError(event.text || '助手执行失败', 'http', event.status)
+            if (event.type === 'result') { result = event.data; completed = true }
+            else options.onEvent?.(event)
+          }
+          if (done) break
+        }
+        if (!completed) throw new ApiError('助手连接提前结束，未采纳未完成的建议。', 'network')
+        return { status: response.status, data: result, rawBody: '' }
+      } finally { await reader.cancel().catch(() => {}); reader.releaseLock() }
+    }
     const rawBody = await response.text()
     let data: unknown = null
     if (rawBody.trim()) {

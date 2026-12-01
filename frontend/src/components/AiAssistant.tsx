@@ -64,6 +64,7 @@ type Role = 'bot' | 'user'
 type Proposal = NonNullable<ReturnType<typeof buildCardinalityProposal>>
 
 interface Message {
+  reasoning?: string
   review?: SkillReport
   id: string
   role: Role
@@ -166,6 +167,7 @@ export default function AiAssistant({
   const [checkRequest, setCheckRequest] = useState(0)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
+  const [streamPreview, setStreamPreview] = useState({ answer: '', reasoning: '', status: '' })
   const turnRequest = useRef<AbortController | null>(null)
   useEffect(() => () => { turnRequest.current?.abort() }, [token, variant, workbench?.diagramKind])
   const [proposal, setProposal] = useState<Proposal>()
@@ -279,11 +281,11 @@ export default function AiAssistant({
     role: Role,
     text: string,
     band?: AssistantBand,
-    extra?: { topic?: string; trace?: Record<string, unknown>; review?: SkillReport },
+    extra?: { topic?: string; trace?: Record<string, unknown>; review?: SkillReport; reasoning?: string },
   ) => {
     setMessages((prev) => [
       ...prev,
-      { id: nextId(), role, text, band, topic: extra?.topic, trace: extra?.trace, review: extra?.review },
+      { id: nextId(), role, text, band, topic: extra?.topic, trace: extra?.trace, review: extra?.review, reasoning: extra?.reasoning },
     ])
   }
 
@@ -327,6 +329,8 @@ export default function AiAssistant({
     const cleaned = text.trim()
     if (!cleaned || busy) return
     const request = new AbortController()
+    let reasoning = ''
+    setStreamPreview({ answer: '', reasoning: '', status: '' })
     turnRequest.current = request
     push('user', cleaned)
     setDraft('')
@@ -340,6 +344,14 @@ export default function AiAssistant({
       const kind = workbench?.diagramKind ?? 'er'
       const renameSource = variant === 'workbench' ? (kind === 'usecase' ? workbench?.useCaseSpec : workbench?.spec) : undefined
       const turn = await assistantTurn({
+        onEvent: event => {
+          if (request.signal.aborted) return
+          const text = typeof event.text === 'string' ? event.text : ''
+          if (event.type === 'reasoning') reasoning = (reasoning + text).slice(0, 16000)
+          setStreamPreview(p => event.type === 'reasoning' ? { ...p, reasoning }
+            : event.type === 'answer' ? { ...p, answer: (p.answer + text).slice(0, 16000) }
+            : { ...p, status: text })
+        },
         signal: request.signal,
         message: cleaned,
         source_text: variant === 'workbench' ? workbench?.sourceText ?? '' : '',
@@ -369,7 +381,7 @@ export default function AiAssistant({
         const review: SkillReport | undefined = findings && renameSource && trace?.review_kind === kind
           && typeof trace.skill === 'string' && /^[a-z][a-z0-9-]{2,63}$/.test(trace.skill)
           ? { findings, source: renameSource, kind, sourceText: workbench?.sourceText ?? '', token, skillId: trace.skill } : undefined
-        push('bot', item.text, item.band ?? turn.band, { topic, trace, review })
+        push('bot', item.text, item.band ?? turn.band, { topic, trace, review, reasoning })
       }
 
       if (renameSource) {
@@ -743,6 +755,7 @@ export default function AiAssistant({
                   {message.role === 'bot' && message.band && (
                     <span className={'ai-assist-band is-' + message.band}>{bandLabel(message.band)}</span>
                   )}
+                  {message.reasoning && <details><summary>模型返回的思考内容</summary><div className="ai-assist-text">{message.reasoning}</div></details>}
                   {message.review ? <SkillReviewCards report={message.review} workbench={variant === 'workbench' ? workbench : undefined}
                     token={token} busy={busy} onLocate={workbench?.onLocate ?? onLocate}
                     onRecheck={() => void ask('/skill ' + message.review!.skillId)} />
@@ -878,7 +891,11 @@ export default function AiAssistant({
                   </div>
                 </div>
               ) : null}
-              {busy && <div className="ai-assist-bubble is-bot is-typing">{a.typing}</div>}
+              {busy && <div className="ai-assist-bubble is-bot" aria-live="polite">
+                {streamPreview.reasoning && <details><summary>模型正在思考（可展开）</summary><div className="ai-assist-text">{streamPreview.reasoning}</div></details>}
+                <p>{streamPreview.answer ? '生成中，尚未校验；以最终结果为准。' : streamPreview.status || a.typing}</p>
+                {streamPreview.answer && <div className="ai-assist-text">{streamPreview.answer}</div>}
+              </div>}
             </div>
 
             <div className="ai-assist-quick-bar">

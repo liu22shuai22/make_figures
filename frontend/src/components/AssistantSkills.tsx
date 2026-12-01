@@ -189,7 +189,10 @@ export default function AssistantSkills({
                     type="button"
                     className="ai-skills-btn is-primary"
                     disabled={busy}
-                    onClick={() => void mutate('', 'POST', skill)}
+                    onClick={() => {
+                      const original = catalog.find(item => item.id === skill.id)
+                      if (original) void mutate('', 'POST', original)
+                    }}
                   >
                     {copy.skillsInstall}
                   </button>

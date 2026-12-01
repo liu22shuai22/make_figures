@@ -404,6 +404,7 @@ def _model_brief_answer(query: str, locale: Locale) -> str | None:
         )
         user = f"Briefly explain: {query}"
     try:
+        from assistant.streaming import emit, sink
         reply = llm_chat(
             [{"role": "user", "content": user}],
             provider,
@@ -411,7 +412,8 @@ def _model_brief_answer(query: str, locale: Locale) -> str | None:
             key,
             base_url,
             timeout=25,
-            stream=False,
+            stream=bool(sink.get()),
+            on_delta=(lambda kind, text: emit(kind, text)) if sink.get() else None,
             system_prompt=system,
             on_usage=record_usage,
         )

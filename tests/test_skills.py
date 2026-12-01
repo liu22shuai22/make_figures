@@ -13,6 +13,50 @@ from request_scope import RequestScope, current_scope
 
 
 class SkillTests(unittest.TestCase):
+    def test_review_stream_preview_never_publishes_partial_json_as_action(self):
+        from assistant.streaming import sink, review_delta
+        events = []
+        marker = sink.set(events.append)
+        try:
+            callback = review_delta()
+            callback('reasoning', '检查依据')
+            callback('answer', '{"findings":[{"object":"学生",')
+            self.assertEqual([e['type'] for e in events], ['reasoning'])
+            callback('answer', '"message":"核对基数"}]}')
+            self.assertEqual(events[-1], {'type': 'answer', 'text': '学生：核对基数\n'})
+            self.assertFalse(any(e['type'] in {'result', 'action'} for e in events))
+        finally:
+            sink.reset(marker)
+    def test_stream_endpoint_keeps_result_and_auth_errors(self):
+        import json
+        response = self.client.post('/api/assistant/turn', headers={'Accept': 'text/event-stream'},
+                                    json={'message': '怎么开始'})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('text/event-stream', response.headers['content-type'])
+        events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith('data: ')]
+        self.assertEqual(events[0]['type'], 'status')
+        self.assertEqual(events[-1]['type'], 'result')
+        self.assertTrue(events[-1]['data']['messages'])
+        rejected = self.client.post('/api/assistant/turn', headers={'Accept': 'text/event-stream', 'Authorization': 'Bearer invalid'}, json={'message': '怎么开始'})
+        self.assertEqual(rejected.status_code, 401)
+
+    def test_real_sse_parser_separates_reasoning_from_content(self):
+        import json
+        from io import BytesIO
+        from time import monotonic
+        from er_generator import _read_siliconflow_stream
+        for reasoning in ('分析', ''):
+            packets = [{'choices': [{'delta': {'reasoning_content': reasoning}}]},
+                       {'choices': [{'delta': {'content': '答案'}, 'finish_reason': 'stop'}]}]
+            response = BytesIO(''.join('data: ' + json.dumps(p) + '\n\n' for p in packets).encode())
+            response.headers = {}
+            deltas = []
+            result = _read_siliconflow_stream(response, monotonic() + 3, on_delta=lambda kind, text: deltas.append((kind, text)))
+            self.assertEqual(result['choices'][0]['message']['content'], '答案')
+            self.assertIn(('answer', '答案'), deltas)
+            if reasoning:
+                self.assertIn(('reasoning', reasoning), deltas)
+
     def test_explicit_object_list_omissions_are_stable_without_model_guess(self):
         from assistant.skill_review import parse_review
         source = '参与者包括读者、管理员和审核员。'
