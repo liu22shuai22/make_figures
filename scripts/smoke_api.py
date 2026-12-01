@@ -23,7 +23,7 @@ def wait_ready(timeout: float = 20.0) -> None:
             with urllib.request.urlopen(f"{BASE}/api/fonts", timeout=2) as response:
                 if response.status == 200:
                     return
-        except (urllib.error.URLError, TimeoutError) as error:
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
             last_error = error
             time.sleep(0.25)
     raise RuntimeError(f"API did not become ready: {last_error}")
