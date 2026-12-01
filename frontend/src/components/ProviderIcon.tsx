@@ -21,6 +21,7 @@ import openrouter from '../assets/providers/openrouter.svg?raw'
 import sensenova from '../assets/providers/sensenova.svg?raw'
 import siliconflow from '../assets/providers/siliconflow.svg?raw'
 import spark from '../assets/providers/spark.svg?raw'
+import tokenmore from '../assets/providers/tokenmore.svg?raw'
 import stepfun from '../assets/providers/stepfun.svg?raw'
 import together from '../assets/providers/together.svg?raw'
 import xai from '../assets/providers/xai.svg?raw'
@@ -36,6 +37,7 @@ const ICONS: Record<string, string> = {
   anthropic,
   gemini,
   openrouter,
+  tokenmore,
   moonshot,
   dashscope,
   xiaomi,

@@ -16,6 +16,7 @@ _HOST_NAMES = {
     "api.deepseek.com": "DeepSeek",
     "api.siliconflow.cn": "硅基流动",
     "api.siliconflow.com": "硅基流动",
+    "api.tokenmore.ai": "TokenMore",
     "api.openai.com": "OpenAI",
     "api.anthropic.com": "Anthropic",
     "api.moonshot.cn": "月之暗面",

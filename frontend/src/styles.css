@@ -2558,6 +2558,11 @@ select.input {
   font-size: 11px;
 }
 
+.draft-hint {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .spec-search {
   position: relative;
   display: flex;
@@ -7505,6 +7510,14 @@ select.input {
   --provider-soft: color-mix(in srgb, #0369a1 14%, var(--panel));
 }
 
+.api-platform[data-provider='tokenmore'],
+.api-shell[data-provider='tokenmore'],
+.api-editor[data-provider='tokenmore'],
+[data-provider='tokenmore'] {
+  --provider: #0d9488;
+  --provider-soft: color-mix(in srgb, #0d9488 14%, var(--panel));
+}
+
 .api-platform[data-provider='moonshot'],
 .api-shell[data-provider='moonshot'],
 .api-editor[data-provider='moonshot'],
@@ -7724,6 +7737,22 @@ select.input {
 .api-text-btn:disabled {
   color: var(--muted);
   cursor: default;
+}
+
+.api-recommend-btn {
+  color: #0f766e;
+}
+
+.api-recommend-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, #0d9488 14%, var(--panel));
+}
+
+[data-theme='dark'] .api-recommend-btn {
+  color: #5eead4;
+}
+
+[data-theme='dark'] .api-recommend-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, #0d9488 22%, var(--panel));
 }
 
 .api-guide {

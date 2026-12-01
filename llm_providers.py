@@ -85,6 +85,15 @@ PRESETS: dict[str, dict[str, str]] = {
         "hint": "聚合多家上游，模型 ID 形如 provider/model。",
         "site": "https://openrouter.ai/keys",
     },
+    "tokenmore": {
+        "name": "TokenMore",
+        "kind": "openai",
+        "base_url": "https://api.tokenmore.ai/v1",
+        "api_key": "",
+        "model": "deepseek-chat",
+        "hint": "推荐的 OpenAI 兼容中转站，聚合多家上游；注册后填 API Key，再「拉取模型」。",
+        "site": "https://tokenmore.ai/?source=s_6577f8be6889737b",
+    },
     "gemini": {
         "name": "Google Gemini",
         "kind": "openai",

@@ -234,6 +234,8 @@ function providerTone(id?: string | null) {
       return 'gemini'
     case 'openrouter':
       return 'openrouter'
+    case 'tokenmore':
+      return 'tokenmore'
     case 'moonshot':
       return 'moonshot'
     case 'dashscope':
@@ -649,6 +651,18 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
     sparkWire()
   }
 
+  const recommendTokenMore = () => {
+    const preset = (payload?.presets || []).find((item) => item.id === 'tokenmore')
+    if (preset) {
+      setRailScope('intl')
+      setRailQuery('')
+      applyPreset(preset)
+    }
+    const site =
+      preset?.site || 'https://tokenmore.ai/?source=s_6577f8be6889737b'
+    window.open(site, '_blank', 'noopener,noreferrer')
+  }
+
   const applyCustomEndpoint = (endpoint: CustomEndpoint, useOriginal = false) => {
     const base_url =
       useOriginal && endpoint.original_base_url ? endpoint.original_base_url : endpoint.base_url
@@ -935,6 +949,14 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
         <div className="api-bar">
           <p className="api-scope">{a.lead}</p>
           <div className="api-bar-actions">
+            <button
+              type="button"
+              className="api-text-btn api-recommend-btn"
+              title={a.recommendRelayHint}
+              onClick={recommendTokenMore}
+            >
+              {a.recommendRelay}
+            </button>
             <button
               type="button"
               className="api-text-btn"

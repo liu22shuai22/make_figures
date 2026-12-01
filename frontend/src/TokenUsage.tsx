@@ -38,6 +38,7 @@ const ICON_KEYWORDS: Array<[RegExp, string]> = [
   [/anthropic|claude/, 'anthropic'],
   [/gemini|generativelanguage/, 'gemini'],
   [/openrouter/, 'openrouter'],
+  [/tokenmore/, 'tokenmore'],
   [/moonshot|kimi|月之暗面/, 'moonshot'],
   [/dashscope|aliyuncs|通义|qwen/, 'dashscope'],
   [/zhipu|bigmodel|智谱/, 'zhipu'],

@@ -33,6 +33,17 @@ import { downloadDataUrl, downloadText, safeFileName } from './download'
 import { SAMPLE_JSON } from './sample'
 import { USECASE_SAMPLE_JSON } from './usecaseSample'
 import {
+  WORKBENCH_DRAFT_VERSION,
+  clearWorkbenchDraft,
+  emptyWorkbenchSnapshot,
+  isEmptyErSpec,
+  isEmptyUcSpec,
+  isEmptyWorkbenchSnapshot,
+  loadWorkbenchDraft,
+  saveWorkbenchDraft,
+  type WorkbenchDraftSnapshot,
+} from './workbenchDraft'
+import {
   LIMITS,
   newEntity,
   newRelation,
@@ -167,6 +178,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   const [ucResult, setUcResult] = useState<RenderResult | null>(null)
   const [error, setError] = useState<WorkbenchError | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [draftHint, setDraftHint] = useState<string | null>(null)
   const [tab, setTab] = useState('overview')
   const [locatedId, setLocatedId] = useState<string>()
 
@@ -245,6 +257,10 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   const lastGeneratedSpec = useRef<SpecDraft | null>(null)
   const lastGeneratedUcSpec = useRef<UseCaseSpecDraft | null>(null)
   const descriptionVersion = useRef(0)
+  /** 当前账号已完成一次草稿恢复尝试后才允许自动保存，避免空状态盖住快照 */
+  const draftSaveEnabled = useRef(false)
+  const draftHydratedUser = useRef<string | null>(null)
+  const pendingDraftRelayout = useRef(false)
   useLayoutEffect(() => { currentSpec.current = spec }, [spec])
   useLayoutEffect(() => { currentUcSpec.current = ucSpec }, [ucSpec])
 
@@ -530,6 +546,201 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
           useCaseCount: ucSpec.useCases.length, onLocate: locateSpec, applyRename }
       : { diagramKind: 'er', spec, issues: erIssues, onLocate: locateSpec, applyCardinality, applyRename })
   }, [isUseCase, spec, ucSpec, erIssues, ucIssues, locateSpec, onAssistantDraft, applyCardinality, applyRename])
+
+  const buildDraftSnapshot = useCallback((): WorkbenchDraftSnapshot => ({
+    version: WORKBENCH_DRAFT_VERSION,
+    updatedAt: Date.now(),
+    diagramKind,
+    er: {
+      spec,
+      describe,
+      positionsById,
+      relationPositionsById,
+    },
+    usecase: {
+      spec: ucSpec,
+      describe: ucDescribe,
+      positionsById: ucPositionsById,
+      labelPositionsById: ucLabelPositionsById,
+    },
+    renderStyle,
+    format,
+    ratio,
+  }), [
+    diagramKind,
+    spec,
+    describe,
+    positionsById,
+    relationPositionsById,
+    ucSpec,
+    ucDescribe,
+    ucPositionsById,
+    ucLabelPositionsById,
+    renderStyle,
+    format,
+    ratio,
+  ])
+
+  const relayoutFromSnapshot = useCallback(async (snapshot: WorkbenchDraftSnapshot) => {
+    if (!token) return false
+    if (snapshot.diagramKind === 'usecase') {
+      if (isEmptyUcSpec(snapshot.usecase.spec)) return false
+      if (validateUseCaseSpec(snapshot.usecase.spec).some((issue) => issue.level === 'error')) return false
+      const nodes = [
+        ...snapshot.usecase.spec.actors,
+        ...snapshot.usecase.spec.useCases,
+      ]
+      const positions = positionsByName(nodes, snapshot.usecase.positionsById)
+      const labels = snapshot.usecase.spec.dependencies.map(
+        ({ id }) => snapshot.usecase.labelPositionsById?.[id] ?? null,
+      )
+      return renderUseCaseDraft(snapshot.usecase.spec, positions, undefined, labels)
+    }
+    if (isEmptyErSpec(snapshot.er.spec)) return false
+    if (validateSpec(snapshot.er.spec).some((issue) => issue.level === 'error')) return false
+    const positions = positionsByName(snapshot.er.spec.entities, snapshot.er.positionsById)
+    const relationPositions = snapshot.er.spec.relations.map(
+      ({ id }) => snapshot.er.relationPositionsById?.[id] ?? null,
+    )
+    return renderDraft(snapshot.er.spec, positions, undefined, relationPositions)
+  }, [renderDraft, renderUseCaseDraft, token])
+
+  useEffect(() => {
+    if (!username) {
+      draftHydratedUser.current = null
+      draftSaveEnabled.current = false
+      pendingDraftRelayout.current = false
+      setDraftHint(null)
+      return
+    }
+    if (draftHydratedUser.current === username) return
+    draftHydratedUser.current = username
+    draftSaveEnabled.current = false
+    pendingDraftRelayout.current = false
+    const snapshot = loadWorkbenchDraft(username)
+    if (!snapshot || isEmptyWorkbenchSnapshot(snapshot)) {
+      draftSaveEnabled.current = true
+      setDraftHint(null)
+      return
+    }
+    setDiagramKind(snapshot.diagramKind)
+    setSpec(snapshot.er.spec)
+    setDescribe(snapshot.er.describe)
+    setPositionsById(snapshot.er.positionsById)
+    setRelationPositionsById(snapshot.er.relationPositionsById)
+    setUcSpec(snapshot.usecase.spec)
+    setUcDescribe(snapshot.usecase.describe)
+    setUcPositionsById(snapshot.usecase.positionsById)
+    setUcLabelPositionsById(snapshot.usecase.labelPositionsById)
+    setRenderStyle(snapshot.renderStyle)
+    setFormat(snapshot.format)
+    setRatio(snapshot.ratio)
+    setResult(null)
+    setUcResult(null)
+    setUcReview(null)
+    setError(null)
+    setTab('overview')
+    setManualOpen(!isEmptyErSpec(snapshot.er.spec))
+    setUcManualOpen(!isEmptyUcSpec(snapshot.usecase.spec))
+    lastGeneratedSpec.current = snapshot.er.spec
+    lastGeneratedUcSpec.current = snapshot.usecase.spec
+    draftSaveEnabled.current = true
+    setDraftHint(copy.current.draftRestored)
+    void (async () => {
+      const rendered = await relayoutFromSnapshot(snapshot)
+      if (!rendered) pendingDraftRelayout.current = true
+      setNotice({
+        title: copy.current.draftRestored,
+        items: [rendered ? copy.current.draftRestoredHint : copy.current.draftRestoredRelayout],
+        action: rendered
+          ? {
+              label: copy.current.viewPreview,
+              run: () => document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+            }
+          : undefined,
+      })
+    })()
+  }, [username, relayoutFromSnapshot])
+
+  useEffect(() => {
+    if (!username || !token || !pendingDraftRelayout.current || !draftSaveEnabled.current) return
+    pendingDraftRelayout.current = false
+    const snapshot = buildDraftSnapshot()
+    if (isEmptyWorkbenchSnapshot(snapshot)) return
+    void (async () => {
+      const rendered = await relayoutFromSnapshot(snapshot)
+      if (!rendered) return
+      setNotice({
+        title: copy.current.draftRestored,
+        items: [copy.current.draftRestoredHint],
+        action: {
+          label: copy.current.viewPreview,
+          run: () => document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+        },
+      })
+    })()
+  }, [username, token, buildDraftSnapshot, relayoutFromSnapshot])
+
+  const persistDraft = useCallback(() => {
+    if (!username || !draftSaveEnabled.current || draftHydratedUser.current !== username) return
+    const snapshot = buildDraftSnapshot()
+    if (!saveWorkbenchDraft(username, snapshot)) {
+      if (!isEmptyWorkbenchSnapshot(snapshot)) {
+        setNotice({
+          title: copy.current.draftSaveFailed,
+          items: [],
+        })
+      }
+      return
+    }
+    setDraftHint(isEmptyWorkbenchSnapshot(snapshot) ? null : copy.current.draftAutoSaved)
+  }, [username, buildDraftSnapshot])
+
+  const persistDraftRef = useRef(persistDraft)
+  persistDraftRef.current = persistDraft
+
+  useEffect(() => {
+    if (!username || !draftSaveEnabled.current) return
+    const timer = window.setTimeout(() => persistDraftRef.current(), 400)
+    return () => window.clearTimeout(timer)
+  }, [username, buildDraftSnapshot])
+
+  // 出图成功后立即再存一版（含最新布局坐标）
+  useEffect(() => {
+    if (!username || !draftSaveEnabled.current) return
+    if (!result?.renderedAt && !ucResult?.renderedAt) return
+    persistDraftRef.current()
+  }, [result?.renderedAt, ucResult?.renderedAt, username])
+
+  const handleClearLocalDraft = () => {
+    if (!username) return
+    if (!window.confirm(copy.current.clearLocalDraftConfirm)) return
+    draftSaveEnabled.current = false
+    clearWorkbenchDraft(username)
+    const blank = emptyWorkbenchSnapshot(diagramKind)
+    setSpec(blank.er.spec)
+    setDescribe('')
+    setPositionsById(undefined)
+    setRelationPositionsById(undefined)
+    setUcSpec(blank.usecase.spec)
+    setUcDescribe('')
+    setUcPositionsById(undefined)
+    setUcLabelPositionsById(undefined)
+    setResult(null)
+    setUcResult(null)
+    setUcReview(null)
+    setError(null)
+    setManualOpen(false)
+    setUcManualOpen(false)
+    lastGeneratedSpec.current = null
+    lastGeneratedUcSpec.current = null
+    originalResult.current = null
+    originalUcResult.current = null
+    pendingDraftRelayout.current = false
+    draftSaveEnabled.current = true
+    setDraftHint(null)
+    setNotice({ title: copy.current.draftCleared, items: [] })
+  }
 
   const renderCurrent = () => {
     if (ratioOnly) void applyRatio()
@@ -1546,6 +1757,26 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
                     >
                       {t.exportJson}
                     </button>
+                    {username ? (
+                      <>
+                        <span className="tool-sep" aria-hidden="true">
+                          |
+                        </span>
+                        <button
+                          type="button"
+                          className="link-btn"
+                          onClick={handleClearLocalDraft}
+                          data-testid="clear-local-draft"
+                        >
+                          {t.clearLocalDraft}
+                        </button>
+                        {draftHint ? (
+                          <span className="muted draft-hint" data-testid="draft-hint">
+                            {draftHint}
+                          </span>
+                        ) : null}
+                      </>
+                    ) : null}
                     {!isUseCase && <SpecSearch spec={spec} onSelect={locateSpec} />}
                   </>
                 )}
