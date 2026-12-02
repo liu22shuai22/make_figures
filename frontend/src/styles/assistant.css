@@ -911,6 +911,56 @@
   white-space: pre-wrap;
 }
 
+.ai-assist-think {
+  margin: 0 0 8px;
+}
+
+.ai-assist-think > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  cursor: pointer;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  user-select: none;
+}
+
+.ai-assist-think > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ai-assist-think > summary:hover,
+.ai-assist-think[open] > summary {
+  color: var(--ink-soft, var(--ink));
+}
+
+.ai-assist-think-chevron {
+  width: 0.45em;
+  height: 0.45em;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+  opacity: 0.75;
+}
+
+.ai-assist-think[open] > summary .ai-assist-think-chevron {
+  transform: rotate(45deg);
+}
+
+.ai-assist-think-body {
+  margin-top: 8px;
+  padding-left: 10px;
+  border-left: 2px solid color-mix(in srgb, var(--paper-line) 80%, transparent);
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
 .ai-assist-trace {
   display: flex;
   flex-wrap: wrap;

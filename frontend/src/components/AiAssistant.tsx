@@ -66,6 +66,7 @@ type Proposal = NonNullable<ReturnType<typeof buildCardinalityProposal>>
 
 interface Message {
   reasoning?: string
+  reasoningMs?: number
   review?: SkillReport
   id: string
   role: Role
@@ -73,6 +74,30 @@ interface Message {
   band?: AssistantBand
   topic?: string
   trace?: Record<string, unknown>
+}
+
+function ThinkingBlock({
+  text,
+  seconds,
+  done,
+  thinkingLabel,
+  thoughtLabel,
+}: {
+  text: string
+  seconds: number
+  done: boolean
+  thinkingLabel: (seconds: number) => string
+  thoughtLabel: (seconds: number) => string
+}) {
+  return (
+    <details className="ai-assist-think" open={!done}>
+      <summary>
+        <span className="ai-assist-think-label">{done ? thoughtLabel(seconds) : thinkingLabel(seconds)}</span>
+        <span className="ai-assist-think-chevron" aria-hidden="true" />
+      </summary>
+      <div className="ai-assist-think-body">{text}</div>
+    </details>
+  )
 }
 
 let messageSeq = 0
@@ -170,6 +195,8 @@ export default function AiAssistant({
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [streamPreview, setStreamPreview] = useState({ answer: '', reasoning: '', status: '' })
+  const [thinkElapsed, setThinkElapsed] = useState(0)
+  const thinkStartedAt = useRef(0)
   const turnRequest = useRef<AbortController | null>(null)
   useEffect(() => () => { turnRequest.current?.abort() }, [token, variant, workbench?.diagramKind])
   const [proposal, setProposal] = useState<Proposal>()
@@ -279,15 +306,33 @@ export default function AiAssistant({
     if (open && view === 'chat') inputRef.current?.focus()
   }, [open, view])
 
+  useEffect(() => {
+    if (!busy || !streamPreview.reasoning || !thinkStartedAt.current) return
+    const tick = () => setThinkElapsed(Math.max(0, Math.floor((Date.now() - thinkStartedAt.current) / 1000)))
+    tick()
+    const id = window.setInterval(tick, 1000)
+    return () => window.clearInterval(id)
+  }, [busy, streamPreview.reasoning])
+
   const push = (
     role: Role,
     text: string,
     band?: AssistantBand,
-    extra?: { topic?: string; trace?: Record<string, unknown>; review?: SkillReport; reasoning?: string },
+    extra?: { topic?: string; trace?: Record<string, unknown>; review?: SkillReport; reasoning?: string; reasoningMs?: number },
   ) => {
     setMessages((prev) => [
       ...prev,
-      { id: nextId(), role, text, band, topic: extra?.topic, trace: extra?.trace, review: extra?.review, reasoning: extra?.reasoning },
+      {
+        id: nextId(),
+        role,
+        text,
+        band,
+        topic: extra?.topic,
+        trace: extra?.trace,
+        review: extra?.review,
+        reasoning: extra?.reasoning,
+        reasoningMs: extra?.reasoningMs,
+      },
     ])
   }
 
@@ -332,6 +377,9 @@ export default function AiAssistant({
     if (!cleaned || busy) return
     const request = new AbortController()
     let reasoning = ''
+    let thinkEndedAt = 0
+    thinkStartedAt.current = 0
+    setThinkElapsed(0)
     setStreamPreview({ answer: '', reasoning: '', status: '' })
     turnRequest.current = request
     push('user', cleaned)
@@ -349,10 +397,18 @@ export default function AiAssistant({
         onEvent: event => {
           if (request.signal.aborted) return
           const text = typeof event.text === 'string' ? event.text : ''
-          if (event.type === 'reasoning') reasoning = (reasoning + text).slice(0, 16000)
-          setStreamPreview(p => event.type === 'reasoning' ? { ...p, reasoning }
-            : event.type === 'answer' ? { ...p, answer: (p.answer + text).slice(0, 16000) }
-            : { ...p, status: text })
+          if (event.type === 'reasoning') {
+            if (!thinkStartedAt.current) thinkStartedAt.current = Date.now()
+            reasoning = (reasoning + text).slice(0, 16000)
+            setStreamPreview(p => ({ ...p, reasoning }))
+            return
+          }
+          if (event.type === 'answer') {
+            if (thinkStartedAt.current && !thinkEndedAt) thinkEndedAt = Date.now()
+            setStreamPreview(p => ({ ...p, answer: (p.answer + text).slice(0, 16000) }))
+            return
+          }
+          setStreamPreview(p => ({ ...p, status: text }))
         },
         signal: request.signal,
         message: cleaned,
@@ -376,6 +432,9 @@ export default function AiAssistant({
         const now = Date.now()
         setSessionRecords(items => [{ id: now, created: new Date(now).toISOString(), steps: steps as AssistantStep[] }, ...items].slice(0, 30))
       }
+      const reasoningMs = reasoning && thinkStartedAt.current
+        ? Math.max(0, (thinkEndedAt || Date.now()) - thinkStartedAt.current)
+        : undefined
       for (const item of turn.messages) {
         const trace = item.trace ?? turn.trace
         const topic = typeof trace?.topic === 'string' ? trace.topic : undefined
@@ -383,7 +442,7 @@ export default function AiAssistant({
         const review: SkillReport | undefined = findings && renameSource && trace?.review_kind === kind
           && typeof trace.skill === 'string' && /^[a-z][a-z0-9-]{2,63}$/.test(trace.skill)
           ? { findings, source: renameSource, kind, sourceText: workbench?.sourceText ?? '', token, skillId: trace.skill } : undefined
-        push('bot', item.text, item.band ?? turn.band, { topic, trace, review, reasoning })
+        push('bot', item.text, item.band ?? turn.band, { topic, trace, review, reasoning, reasoningMs })
       }
 
       if (renameSource) {
@@ -408,6 +467,9 @@ export default function AiAssistant({
       push('bot', error instanceof ApiError ? error.message : a.turnFailed, 'refuse')
     } finally {
       if (turnRequest.current === request) turnRequest.current = null
+      setStreamPreview({ answer: '', reasoning: '', status: '' })
+      setThinkElapsed(0)
+      thinkStartedAt.current = 0
       setBusy(false)
     }
   }
@@ -766,7 +828,15 @@ export default function AiAssistant({
                   {message.role === 'bot' && message.band && (
                     <span className={'ai-assist-band is-' + message.band}>{bandLabel(message.band)}</span>
                   )}
-                  {message.reasoning && <details><summary>模型返回的思考内容</summary><div className="ai-assist-text">{message.reasoning}</div></details>}
+                  {message.reasoning && (
+                    <ThinkingBlock
+                      text={message.reasoning}
+                      seconds={Math.max(1, Math.round((message.reasoningMs ?? 1000) / 1000))}
+                      done
+                      thinkingLabel={a.thinking}
+                      thoughtLabel={a.thought}
+                    />
+                  )}
                   {message.review ? <SkillReviewCards report={message.review} workbench={variant === 'workbench' ? workbench : undefined}
                     token={token} busy={busy} onLocate={workbench?.onLocate ?? onLocate}
                     onRecheck={() => void ask('/skill ' + message.review!.skillId)} />
@@ -903,7 +973,15 @@ export default function AiAssistant({
                 </div>
               ) : null}
               {busy && <div className="ai-assist-bubble is-bot" aria-live="polite">
-                {streamPreview.reasoning && <details><summary>模型正在思考（可展开）</summary><div className="ai-assist-text">{streamPreview.reasoning}</div></details>}
+                {streamPreview.reasoning && (
+                  <ThinkingBlock
+                    text={streamPreview.reasoning}
+                    seconds={thinkElapsed}
+                    done={false}
+                    thinkingLabel={a.thinking}
+                    thoughtLabel={a.thought}
+                  />
+                )}
                 <p>{streamPreview.answer ? '生成中，尚未校验；以最终结果为准。' : streamPreview.status || a.typing}</p>
                 {streamPreview.answer && <div className="ai-assist-text">{streamPreview.answer}</div>}
               </div>}
