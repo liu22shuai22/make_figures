@@ -12,6 +12,7 @@ A self-hostable workbench for E-R diagrams and UML use-case diagrams: describe a
 
 [Screenshots](#screenshots) · [Features](#features) · [Capabilities](#capabilities) · [Quick start](#quick-start) · [Deploy](#deploy) · [Docs](#docs) · [License](#license)
 
+[![CI](https://github.com/liu22shuai22/make_figures/actions/workflows/ci.yml/badge.svg)](https://github.com/liu22shuai22/make_figures/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
@@ -302,15 +303,25 @@ Third-party provider icons remain under their original licenses; see `frontend/s
 
 ---
 
-## Star History
+## Test History
+
+CI unit-test counts over recent `main` pushes ([Actions](https://github.com/liu22shuai22/make_figures/actions/workflows/ci.yml)). Charts fill in after the next successful CI run with metrics.
 
 <div align="center">
 
-<a href="https://star-history.com/#liu22shuai22/make_figures&Date">
+<a href="https://buildstats.io/liu22shuai22/make_figures/backend_tests">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=liu22shuai22/make_figures&type=Date&theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=liu22shuai22/make_figures&type=Date" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=liu22shuai22/make_figures&type=Date" width="600" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://buildstats.io/liu22shuai22/make_figures/backend_tests.svg?theme=dark&w=600" />
+    <img alt="Backend unit test count history" src="https://buildstats.io/liu22shuai22/make_figures/backend_tests.svg?w=600" width="600" />
+  </picture>
+</a>
+
+<br />
+
+<a href="https://buildstats.io/liu22shuai22/make_figures/frontend_tests">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://buildstats.io/liu22shuai22/make_figures/frontend_tests.svg?theme=dark&w=600" />
+    <img alt="Frontend unit test count history" src="https://buildstats.io/liu22shuai22/make_figures/frontend_tests.svg?w=600" width="600" />
   </picture>
 </a>
 

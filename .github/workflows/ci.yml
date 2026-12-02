@@ -5,6 +5,10 @@ on:
     branches: [main, master]
   pull_request:
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -22,6 +26,16 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: API smoke
         run: python scripts/smoke_api.py
+      - name: Count backend tests
+        id: backend_tests
+        run: |
+          count=$(python -c 'import unittest; print(unittest.defaultTestLoader.discover("tests").countTestCases())')
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+      - uses: buildstats-io/action@v1
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        with:
+          metrics: |
+            backend_tests=${{ steps.backend_tests.outputs.count }} higher
 
   frontend:
     runs-on: ubuntu-latest
@@ -40,7 +54,12 @@ jobs:
       - name: Typecheck and build
         run: npm run build
       - name: Unit tests
-        run: npm test
+        run: npm test -- --reporter=json --outputFile=vitest-report.json
+      - name: Count frontend tests
+        id: frontend_tests
+        run: |
+          count=$(node -e "const r=require('./vitest-report.json'); console.log(Number(r.numPassedTests||0))")
+          echo "count=$count" >> "$GITHUB_OUTPUT"
       - name: Assistant draft checks
         working-directory: .
         run: |
@@ -49,3 +68,8 @@ jobs:
           node frontend/scripts/check-assistant-link.cjs
           node frontend/scripts/check-assistant-review.cjs
           node frontend/scripts/check-assistant-source.cjs
+      - uses: buildstats-io/action@v1
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        with:
+          metrics: |
+            frontend_tests=${{ steps.frontend_tests.outputs.count }} higher
