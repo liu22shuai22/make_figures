@@ -1,0 +1,163 @@
+import type { RefObject } from 'react'
+import type { ChangeEvent } from 'react'
+import BrandMark from './BrandMark'
+import DiagramKindSwitch from './DiagramKindSwitch'
+import ProviderIcon from './ProviderIcon'
+import { useLocale } from '../LocaleContext'
+import type { ProviderPublic } from '../providersApi'
+import type { DiagramKind } from '../types'
+
+interface WorkbenchTopbarProps {
+  diagramKind: DiagramKind
+  isUseCase: boolean
+  generating: boolean
+  loading: boolean
+  emptyDraft: boolean
+  blocked: boolean
+  renderLabel: string
+  activeChannel: ProviderPublic | null
+  username: string | null
+  fileInput: RefObject<HTMLInputElement>
+  onHome: () => void
+  onDiagramKindChange: (kind: DiagramKind) => void
+  onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
+  onRender: () => void
+  onOpenApiPlatform: () => void
+  onUsage: () => void
+  onLogin: () => void
+}
+
+export default function WorkbenchTopbar({
+  diagramKind,
+  isUseCase,
+  generating,
+  loading,
+  emptyDraft,
+  blocked,
+  renderLabel,
+  activeChannel,
+  username,
+  fileInput,
+  onHome,
+  onDiagramKindChange,
+  onFileChange,
+  onRender,
+  onOpenApiPlatform,
+  onUsage,
+  onLogin,
+}: WorkbenchTopbarProps) {
+  const { app: t } = useLocale()
+
+  return (
+    <header className="topbar">
+      <a
+        className="brand"
+        href="/"
+        onClick={(event) => {
+          event.preventDefault()
+          onHome()
+        }}
+        title={t.homeTitle}
+        data-testid="go-home"
+      >
+        <BrandMark />
+        <div className="brand-text">
+          <h1>{t.workbenchTitle}</h1>
+          <p>{isUseCase ? t.workbenchSubUc : t.workbenchSubEr}</p>
+        </div>
+      </a>
+
+      <DiagramKindSwitch
+        value={diagramKind}
+        onChange={onDiagramKindChange}
+        disabled={generating || loading}
+      />
+
+      <div className="toolbar">
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={onFileChange}
+          data-testid="file-input"
+        />
+
+        {(generating || loading) && (
+          <span className="wb-busy" data-testid="wb-busy" role="status">
+            <span className="spinner spinner-sm spinner-accent" aria-hidden="true" />
+            {loading ? t.busyLayout : t.busyGenerate}
+          </span>
+        )}
+
+        {!emptyDraft && (
+          <button
+            type="button"
+            className={loading || generating ? 'btn btn-primary is-busy' : blocked ? 'btn' : 'btn btn-primary'}
+            onClick={onRender}
+            disabled={loading || generating || blocked}
+            title={blocked ? t.fixLeftFirst : t.submitLayout}
+            data-testid="render"
+            aria-busy={loading || generating}
+          >
+            {loading ? (
+              <>
+                <span className="spinner spinner-sm" aria-hidden="true" />
+                {t.busyLayoutEllipsis}
+              </>
+            ) : generating ? (
+              <>
+                <span className="spinner spinner-sm" aria-hidden="true" />
+                {t.busyGenerateEllipsis}
+              </>
+            ) : (
+              renderLabel
+            )}
+          </button>
+        )}
+
+        <button
+          type="button"
+          className={
+            'wb-channel' +
+            (activeChannel?.ready ? ' is-ready' : activeChannel ? ' is-warn' : ' is-idle')
+          }
+          onClick={onOpenApiPlatform}
+          title={
+            activeChannel
+              ? t.channelOpenNamed(activeChannel.name, activeChannel.model || t.channelNoModel)
+              : t.channelOpenTitle
+          }
+          data-testid="open-api-platform"
+          data-provider={activeChannel?.preset || undefined}
+        >
+          {activeChannel ? (
+            <ProviderIcon id={activeChannel.preset} size={15} className="wb-channel-logo" />
+          ) : null}
+          <span className="wb-channel-copy">
+            <em>
+              {activeChannel?.ready
+                ? t.channelReady
+                : activeChannel
+                  ? t.channelWarn
+                  : username
+                    ? t.channelIdle
+                    : t.apiPlatform}
+            </em>
+            <strong>
+              {activeChannel ? activeChannel.name : username ? t.channelConnect : t.channelModels}
+            </strong>
+          </span>
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={onUsage}>
+          {t.tokenUsage}
+        </button>
+        {!username && (
+          <button type="button" className="btn btn-primary" onClick={onLogin} data-testid="login-entry">
+            {t.login}
+          </button>
+        )}
+      </div>
+    </header>
+  )
+}

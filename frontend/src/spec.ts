@@ -112,7 +112,7 @@ function parseCards(input: unknown, count: number, owner: string, notices: strin
 }
 
 type ParseOutcome =
-  | { ok: true; spec: SpecDraft; notices: string[]; positionsById?: DiagramPositions; relationPositionsById?: DiagramPositions }
+  | { ok: true; spec: SpecDraft; notices: string[]; positionsById?: DiagramPositions; relationPositionsById?: DiagramPositions; attributePositionsById?: DiagramPositions }
   | { ok: false; error: string }
 
 type NamedNode = { id: string; name: string }
@@ -246,14 +246,26 @@ export function parseSpec(raw: unknown): ParseOutcome {
       notices.push('联系布局坐标无效，将自动摆放联系。')
     }
   }
-  return { ok: true, spec: { title: toText(raw.title), entities, relations }, notices, positionsById, relationPositionsById }
+  let attributePositionsById: DiagramPositions | undefined
+  if (raw.attributePositions !== undefined) {
+    const rows = raw.attributePositions
+    if (positionsById && Array.isArray(rows) && rows.length === relations.length
+        && rows.every((row, i) => Array.isArray(row) && row.length === relations[i].attrs.length
+          && row.length === (isObject(relationsRaw[i]) && Array.isArray(relationsRaw[i].attrs) ? relationsRaw[i].attrs.length : 0)
+          && row.every(point => Array.isArray(point) && point.length === 2
+            && point.every(v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= LIMITS.coordinate)))) {
+      attributePositionsById = Object.fromEntries(relations.flatMap((r, i) => r.attrs.map((a, j) => [a.id, rows[i][j]])))
+    } else notices.push('联系属性布局坐标无效或与属性不匹配，将重新摆放属性。')
+  }
+  return { ok: true, spec: { title: toText(raw.title), entities, relations }, notices, positionsById, relationPositionsById, attributePositionsById }
 }
 
 /**
  * 草稿 → 提交给后端的规格 / 导出的 JSON。
  * 两者用同一份输出，保证「导出的 JSON 就是刚才出图的那份规格」。
  */
-export function toJsonSpec(spec: SpecDraft, positions?: DiagramPositions, relationPositions?: RelationPositions): JsonSpec {
+export function toJsonSpec(spec: SpecDraft, positions?: DiagramPositions, relationPositions?: RelationPositions,
+                           attributePositions?: [number, number][][]): JsonSpec {
   const nameById = new Map(spec.entities.map((entity) => [entity.id, entity.name.trim()]))
   return {
     title: spec.title.trim(),
@@ -270,13 +282,20 @@ export function toJsonSpec(spec: SpecDraft, positions?: DiagramPositions, relati
       attrs: relation.attrs.map((attr) => attr.name.trim()).filter((label) => label !== ''),
     })),
     ...(positions ? { positions } : {}),
+    ...(positions && attributePositions ? { attributePositions } : {}),
     ...(positions && relationPositions?.some(Boolean) ? { relationPositions } : {}),
   }
 }
 
 /** 规格指纹：用于判断预览是否已经落后于编辑内容 */
-export function signatureOf(spec: SpecDraft, positions?: DiagramPositions, relationPositions?: RelationPositions): string {
-  return JSON.stringify(toJsonSpec(spec, positions, relationPositions))
+export function signatureOf(spec: SpecDraft, positions?: DiagramPositions, relationPositions?: RelationPositions,
+                            attributePositions?: [number, number][][]): string {
+  return JSON.stringify(toJsonSpec(spec, positions, relationPositions, attributePositions))
+}
+
+export function attributePoints(spec: SpecDraft, byId?: DiagramPositions): [number, number][][] | undefined {
+  if (!byId || spec.relations.some(r => r.attrs.some(a => !byId[a.id]))) return undefined
+  return spec.relations.map(r => r.attrs.map(a => byId[a.id]))
 }
 
 export interface Issue {

@@ -15,6 +15,7 @@ export interface WorkbenchDraftSnapshot {
     sourceText?: string
     positionsById?: DiagramPositions
     relationPositionsById?: DiagramPositions
+    attributePositionsById?: DiagramPositions
   }
   usecase: {
     spec: UseCaseSpecDraft
@@ -179,6 +180,7 @@ export function parseWorkbenchDraft(raw: string): WorkbenchDraftSnapshot | null 
         sourceText: parseSource((er as { sourceText?: unknown }).sourceText),
         positionsById: parsePositions((er as { positionsById?: unknown }).positionsById),
         relationPositionsById: parsePositions((er as { relationPositionsById?: unknown }).relationPositionsById),
+        attributePositionsById: parsePositions((er as { attributePositionsById?: unknown }).attributePositionsById),
       },
       usecase: {
         spec: ucSpec,
@@ -225,6 +227,7 @@ export function saveWorkbenchDraft(username: string, snapshot: WorkbenchDraftSna
         sourceText: parseSource(snapshot.er.sourceText),
         positionsById: snapshot.er.positionsById,
         relationPositionsById: snapshot.er.relationPositionsById,
+        attributePositionsById: snapshot.er.attributePositionsById,
       },
       usecase: {
         spec: snapshot.usecase.spec,

@@ -1,10 +1,7 @@
-import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { StrictMode, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import Welcome from './Welcome'
-import TokenUsage from './TokenUsage'
-import ApiPlatform from './ApiPlatform'
-import AuthPage from './AuthPage'
 import AiAssistant from './components/AiAssistant'
 import type { AssistantDraft } from './components/ModelAssistant'
 import './styles.css'
@@ -14,6 +11,22 @@ import { LocaleProvider, useLocale } from './LocaleContext'
 import { clearSession, loadSession, logoutSession, verifySession } from './auth'
 import type { AuthSession } from './auth'
 import type { WorkbenchCommand } from './types'
+
+const TokenUsage = lazy(() => import('./TokenUsage'))
+const ApiPlatform = lazy(() => import('./ApiPlatform'))
+const AuthPage = lazy(() => import('./AuthPage'))
+
+function RouteFallback() {
+  const { app } = useLocale()
+  return (
+    <div className="app" role="status" aria-busy="true" data-testid="route-fallback">
+      <div className="messages" style={{ padding: '48px 24px', textAlign: 'center' }}>
+        <span className="spinner spinner-accent" aria-hidden="true" />
+        <p className="muted" style={{ marginTop: 12 }}>{app.busyLayoutEllipsis}</p>
+      </div>
+    </div>
+  )
+}
 
 const container = document.getElementById('root')
 if (!container) throw new Error('找不到 #root 挂载点')
@@ -191,25 +204,27 @@ function Root() {
           }}
         />
       </div>
-      {route === USAGE && <TokenUsage onBack={() => go(WORKBENCH)} />}
-      {route === API_PLATFORM && (
-        <ApiPlatform
-          onBack={() => go(WORKBENCH)}
-          onLogin={() => go(LOGIN)}
-          token={auth?.token ?? null}
-        />
-      )}
-      {(route === LOGIN || route === REGISTER) && (
-        <AuthPage
-          mode={route === REGISTER ? 'register' : 'login'}
-          onModeChange={(mode) => go(mode === 'register' ? REGISTER : LOGIN)}
-          onSuccess={(session) => {
-            setAuth(session)
-            go(WORKBENCH)
-          }}
-          onBack={() => go(HOME)}
-        />
-      )}
+      <Suspense fallback={<RouteFallback />}>
+        {route === USAGE && <TokenUsage onBack={() => go(WORKBENCH)} />}
+        {route === API_PLATFORM && (
+          <ApiPlatform
+            onBack={() => go(WORKBENCH)}
+            onLogin={() => go(LOGIN)}
+            token={auth?.token ?? null}
+          />
+        )}
+        {(route === LOGIN || route === REGISTER) && (
+          <AuthPage
+            mode={route === REGISTER ? 'register' : 'login'}
+            onModeChange={(mode) => go(mode === 'register' ? REGISTER : LOGIN)}
+            onSuccess={(session) => {
+              setAuth(session)
+              go(WORKBENCH)
+            }}
+            onBack={() => go(HOME)}
+          />
+        )}
+      </Suspense>
     </>
   )
 }

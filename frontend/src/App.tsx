@@ -1,24 +1,16 @@
 import type { EditDraft } from './assistantEdits'
-import SkillReviewCards from './components/SkillReviewCards'
 import { reportIsCurrent, type SkillReport } from './assistantReview'
-import { hasLayoutConflicts, type Acceptance, type LayoutQuality } from './generationFeedback'
+import { type Acceptance, type LayoutQuality } from './generationFeedback'
 import { DEFAULT_RENDER_STYLE, type RenderStyle } from './types'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import EntityCard from './components/EntityCard'
-import RelationCard from './components/RelationCard'
-import SpecSearch from './components/SpecSearch'
 import PreviewPanel from './components/PreviewPanel'
-import DescribeBox, { DESCRIBE_LIMIT } from './components/DescribeBox'
+import { DESCRIBE_LIMIT } from './components/DescribeBox'
 import type { AssistantDraft } from './components/ModelAssistant'
-import DiagramKindSwitch from './components/DiagramKindSwitch'
-import ActorCard from './components/ActorCard'
-import UseCaseCard from './components/UseCaseCard'
-import UseCaseLinkCard from './components/UseCaseLinkCard'
-import UseCaseDepCard from './components/UseCaseDepCard'
 import { reframeDiagrams } from './canvasRatio'
-import BrandMark from './components/BrandMark'
-import ProviderIcon from './components/ProviderIcon'
+import WorkbenchEditorPanel from './components/WorkbenchEditorPanel'
+import WorkbenchMessages from './components/WorkbenchMessages'
+import WorkbenchTopbar from './components/WorkbenchTopbar'
 import { useLocale } from './LocaleContext'
 import {
   ApiError,
@@ -28,39 +20,32 @@ import {
   generateUseCaseSpec,
   renderSpec,
   renderUseCaseSpec,
-  reviewUseCaseSpec,
   type RenderFontOption,
 } from './api'
-import UseCaseReviewPanel, { type UseCaseReviewOutcome } from './components/UseCaseReviewPanel'
+import { type UseCaseReviewOutcome } from './components/UseCaseReviewPanel'
 import { fetchProviders, type ProviderPublic } from './providersApi'
 import { downloadDataUrl, downloadText, safeFileName } from './download'
-import { SAMPLE_JSON } from './sample'
-import { USECASE_SAMPLE_JSON } from './usecaseSample'
 import {
   WORKBENCH_DRAFT_VERSION,
-  clearWorkbenchDraft,
   emptyWorkbenchSnapshot,
   isEmptyErSpec,
   isEmptyUcSpec,
-  isEmptyWorkbenchSnapshot,
-  loadWorkbenchDraft,
-  saveWorkbenchDraft,
   type WorkbenchDraftSnapshot,
 } from './workbenchDraft'
+import { useWorkbenchDraft } from './hooks/useWorkbenchDraft'
 import {
-  LIMITS,
   newEntity,
   newRelation,
   parseSpec,
   positionsByName,
   signatureOf,
+  attributePoints,
   toJsonSpec,
   uniqueName,
   validateSpec,
 } from './spec'
 import {
   EMPTY_USECASE_SPEC,
-  USECASE_LIMITS,
   detectDiagramKind,
   newActor,
   newUseCase,
@@ -89,56 +74,15 @@ import type {
   UseCaseSpecDraft,
   WorkbenchCommand,
 } from './types'
-
-interface Notice {
-  title: string
-  items: string[]
-  /** 提示条上的快捷入口，例如生成成功后的「查看生成结果」 */
-  action?: { label: string; run: () => void }
-}
-
-interface DraftReview {
-  draft: UseCaseSpecDraft
-  text: string
-  outcome: UseCaseReviewOutcome | null
-}
-
-async function requestUseCaseReview(
-  text: string,
-  draft: UseCaseSpecDraft,
-  token: string,
-  unavailable: string,
-): Promise<UseCaseReviewOutcome> {
-  try {
-    return await reviewUseCaseSpec(text, toUseCaseJson(draft), token)
-  } catch (error) {
-    return { status: 'error', detail: error instanceof ApiError ? error.message : unavailable }
-  }
-}
-
-/** 工作台顶部失败条：按类型决定是否露出渠道/登录入口 */
-interface WorkbenchError {
-  title: string
-  detail: string
-  action?: 'channel' | 'login'
-  /** 右侧仍保留上一次成功预览 */
-  keptPreview?: boolean
-}
-
-const EMPTY_SPEC: SpecDraft = { title: '', entities: [], relations: [] }
-
-function readSample(): { spec: SpecDraft; notices: string[] } {
-  const parsed = parseSpec(SAMPLE_JSON)
-  if (parsed.ok) return { spec: parsed.spec, notices: parsed.notices }
-  return { spec: EMPTY_SPEC, notices: [] }
-}
-
-function readUseCaseSample(): { spec: UseCaseSpecDraft; notices: string[] } {
-  const parsed = parseUseCaseSpec(USECASE_SAMPLE_JSON)
-  if (parsed.ok) return { spec: parsed.spec, notices: parsed.notices }
-  return { spec: EMPTY_USECASE_SPEC, notices: [] }
-}
-
+import {
+  EMPTY_SPEC,
+  readSample,
+  readUseCaseSample,
+  requestUseCaseReview,
+  type DraftReview,
+  type Notice,
+  type WorkbenchError,
+} from './workbenchTypes'
 
 interface AppProps {
   /** 欢迎页传来的一次性指令：聚焦描述框，或载入选课样例 */
@@ -155,7 +99,7 @@ interface AppProps {
 }
 
 export default function App({ command, onHome, onUsage, onLogin, username, token, onOpenApiPlatform, onAssistantDraft, onReview }: AppProps) {
-  const { app: t, locale } = useLocale()
+  const { app: t } = useLocale()
   const [acceptances, setAcceptances] = useState<Partial<Record<DiagramKind, { acceptance: Acceptance; report: SkillReport }>>>({})
   const [layoutFeedback, setLayoutFeedback] = useState<Partial<Record<DiagramKind, LayoutQuality>>>({})
   useEffect(() => { setAcceptances({}); setLayoutFeedback({}) }, [username])
@@ -175,6 +119,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   const [ucReview, setUcReview] = useState<DraftReview | null>(null)
   const [positionsById, setPositionsById] = useState<DiagramPositions>()
   const [relationPositionsById, setRelationPositionsById] = useState<DiagramPositions>()
+  const [attributePositionsById, setAttributePositionsById] = useState<DiagramPositions>()
   const [ucPositionsById, setUcPositionsById] = useState<DiagramPositions>()
   const [ucLabelPositionsById, setUcLabelPositionsById] = useState<DiagramPositions>()
   const [format, setFormat] = useState<ImageFormat>('png')
@@ -187,7 +132,6 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   const [ucResult, setUcResult] = useState<RenderResult | null>(null)
   const [error, setError] = useState<WorkbenchError | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
-  const [draftHint, setDraftHint] = useState<string | null>(null)
   const [tab, setTab] = useState('overview')
   const [locatedId, setLocatedId] = useState<string>()
 
@@ -268,10 +212,6 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   const lastGeneratedSpec = useRef<SpecDraft | null>(null)
   const lastGeneratedUcSpec = useRef<UseCaseSpecDraft | null>(null)
   const descriptionVersion = useRef(0)
-  /** 当前账号已完成一次草稿恢复尝试后才允许自动保存，避免空状态盖住快照 */
-  const draftSaveEnabled = useRef(false)
-  const draftHydratedUser = useRef<string | null>(null)
-  const pendingDraftRelayout = useRef(false)
   useLayoutEffect(() => { currentSpec.current = spec }, [spec])
   useLayoutEffect(() => { currentUcSpec.current = ucSpec }, [ucSpec])
 
@@ -328,8 +268,8 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     [ucNodeIds, ucPositionsById],
   )
   const draftSignature = useMemo(
-    () => signatureOf(spec, savedPositions, savedRelationPositions),
-    [spec, savedPositions, savedRelationPositions],
+    () => signatureOf(spec, savedPositions, savedRelationPositions, attributePoints(spec, attributePositionsById)),
+    [spec, savedPositions, savedRelationPositions, attributePositionsById],
   )
   const savedUcLabelPositions = useMemo(
     () => ucSpec.dependencies.map(({ id, kind }) =>
@@ -395,11 +335,14 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
           }))
         : undefined
       setRelationPositionsById((current) => current === relationPositionsById ? nextRelationPositions : current)
+      setAttributePositionsById(positions && attributePositions ? Object.fromEntries(
+        snapshot.relations.flatMap((r, i) => r.attrs.map((a, j) => [a.id, attributePositions[i][j]])),
+      ) : undefined)
       const nextResult: RenderResult = {
         style: { ...renderStyle },
         format: targetFormat,
         ratio,
-        signature: `${signatureOf(snapshot, positions, relationPositions)}|${targetFormat}`,
+        signature: `${signatureOf(snapshot, positions, relationPositions, attributePositions)}|${targetFormat}`,
         renderedAt: Date.now(),
         overview: response.overview,
         entities: response.entities,
@@ -447,7 +390,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       const dx = old && next ? next[0] - old.x : 0
       const dy = old && next ? next[1] - old.y : 0
       return points.map(([x, y]): [number, number] => [x + dx, y + dy])
-    }) : undefined
+    }) : positions ? attributePoints(spec, attributePositionsById) : undefined
     if (!generatingRef.current) return renderDraft(spec, positions, undefined, positions ? relationPositions : undefined, attributes)
   }
 
@@ -458,6 +401,10 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   const applyRatio = async () => {
     const source = isUseCase ? originalUcResult.current : originalResult.current
     if (!source || !ratioPending || submitting.current || generatingRef.current) return
+    if (!isUseCase && !savedPositions) {
+      await renderDraft(spec)
+      return
+    }
     submitting.current = true
     setLoading(true)
     setError(null)
@@ -594,6 +541,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       sourceText: erSource,
       positionsById,
       relationPositionsById,
+      attributePositionsById,
     },
     usecase: {
       spec: ucSpec,
@@ -612,6 +560,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     describe,
     positionsById,
     relationPositionsById,
+    attributePositionsById,
     ucSpec,
     ucDescribe,
     ucPositionsById,
@@ -642,33 +591,17 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     const relationPositions = snapshot.er.spec.relations.map(
       ({ id }) => snapshot.er.relationPositionsById?.[id] ?? null,
     )
-    return renderDraft(snapshot.er.spec, positions, undefined, relationPositions)
+    return renderDraft(snapshot.er.spec, positions, undefined, relationPositions, attributePoints(snapshot.er.spec, snapshot.er.attributePositionsById))
   }, [renderDraft, renderUseCaseDraft, token])
 
-  useEffect(() => {
-    if (!username) {
-      draftHydratedUser.current = null
-      draftSaveEnabled.current = false
-      pendingDraftRelayout.current = false
-      setDraftHint(null)
-      return
-    }
-    if (draftHydratedUser.current === username) return
-    draftHydratedUser.current = username
-    draftSaveEnabled.current = false
-    pendingDraftRelayout.current = false
-    const snapshot = loadWorkbenchDraft(username)
-    if (!snapshot || isEmptyWorkbenchSnapshot(snapshot)) {
-      draftSaveEnabled.current = true
-      setDraftHint(null)
-      return
-    }
+  const applyHydratedSnapshot = useCallback((snapshot: WorkbenchDraftSnapshot) => {
     setDiagramKind(snapshot.diagramKind)
     setSpec(snapshot.er.spec)
     setErSource(snapshot.er.sourceText ?? '')
     setDescribe(snapshot.er.describe)
     setPositionsById(snapshot.er.positionsById)
     setRelationPositionsById(snapshot.er.relationPositionsById)
+    setAttributePositionsById(snapshot.er.attributePositionsById)
     setUcSpec(snapshot.usecase.spec)
     setUcSource(snapshot.usecase.sourceText ?? '')
     setUcDescribe(snapshot.usecase.describe)
@@ -686,85 +619,16 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     setUcManualOpen(!isEmptyUcSpec(snapshot.usecase.spec))
     lastGeneratedSpec.current = snapshot.er.spec
     lastGeneratedUcSpec.current = snapshot.usecase.spec
-    draftSaveEnabled.current = true
-    setDraftHint(copy.current.draftRestored)
-    void (async () => {
-      const rendered = await relayoutFromSnapshot(snapshot)
-      if (!rendered) pendingDraftRelayout.current = true
-      setNotice({
-        title: copy.current.draftRestored,
-        items: [rendered ? copy.current.draftRestoredHint : copy.current.draftRestoredRelayout],
-        action: rendered
-          ? {
-              label: copy.current.viewPreview,
-              run: () => document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-            }
-          : undefined,
-      })
-    })()
-  }, [username, relayoutFromSnapshot])
+  }, [])
 
-  useEffect(() => {
-    if (!username || !token || !pendingDraftRelayout.current || !draftSaveEnabled.current) return
-    pendingDraftRelayout.current = false
-    const snapshot = buildDraftSnapshot()
-    if (isEmptyWorkbenchSnapshot(snapshot)) return
-    void (async () => {
-      const rendered = await relayoutFromSnapshot(snapshot)
-      if (!rendered) return
-      setNotice({
-        title: copy.current.draftRestored,
-        items: [copy.current.draftRestoredHint],
-        action: {
-          label: copy.current.viewPreview,
-          run: () => document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-        },
-      })
-    })()
-  }, [username, token, buildDraftSnapshot, relayoutFromSnapshot])
-
-  const persistDraft = useCallback(() => {
-    if (!username || !draftSaveEnabled.current || draftHydratedUser.current !== username) return
-    const snapshot = buildDraftSnapshot()
-    if (!saveWorkbenchDraft(username, snapshot)) {
-      if (!isEmptyWorkbenchSnapshot(snapshot)) {
-        setNotice({
-          title: copy.current.draftSaveFailed,
-          items: [],
-        })
-      }
-      return
-    }
-    setDraftHint(isEmptyWorkbenchSnapshot(snapshot) ? null : copy.current.draftAutoSaved)
-  }, [username, buildDraftSnapshot])
-
-  const persistDraftRef = useRef(persistDraft)
-  persistDraftRef.current = persistDraft
-
-  useEffect(() => {
-    if (!username || !draftSaveEnabled.current) return
-    const timer = window.setTimeout(() => persistDraftRef.current(), 400)
-    return () => window.clearTimeout(timer)
-  }, [username, buildDraftSnapshot])
-
-  // 出图成功后立即再存一版（含最新布局坐标）
-  useEffect(() => {
-    if (!username || !draftSaveEnabled.current) return
-    if (!result?.renderedAt && !ucResult?.renderedAt) return
-    persistDraftRef.current()
-  }, [result?.renderedAt, ucResult?.renderedAt, username])
-
-  const handleClearLocalDraft = () => {
-    if (!username) return
-    if (!window.confirm(copy.current.clearLocalDraftConfirm)) return
-    draftSaveEnabled.current = false
-    clearWorkbenchDraft(username)
+  const resetBlankDraft = useCallback(() => {
     const blank = emptyWorkbenchSnapshot(diagramKind)
     setSpec(blank.er.spec)
     setErSource('')
     setDescribe('')
     setPositionsById(undefined)
     setRelationPositionsById(undefined)
+    setAttributePositionsById(undefined)
     setUcSpec(blank.usecase.spec)
     setUcSource('')
     setUcDescribe('')
@@ -780,11 +644,20 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     lastGeneratedUcSpec.current = null
     originalResult.current = null
     originalUcResult.current = null
-    pendingDraftRelayout.current = false
-    draftSaveEnabled.current = true
-    setDraftHint(null)
-    setNotice({ title: copy.current.draftCleared, items: [] })
-  }
+  }, [diagramKind])
+
+  const { draftHint, handleClearLocalDraft } = useWorkbenchDraft({
+    username,
+    token,
+    buildSnapshot: buildDraftSnapshot,
+    relayoutFromSnapshot,
+    applyHydratedSnapshot,
+    resetBlankDraft,
+    copy,
+    setNotice,
+    erRenderedAt: result?.renderedAt,
+    ucRenderedAt: ucResult?.renderedAt,
+  })
 
   const renderCurrent = () => {
     if (ratioOnly) void applyRatio()
@@ -1022,6 +895,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
         retainAcceptance('er', acceptance, parsed.spec, text)
         setPositionsById(undefined)
         setRelationPositionsById(undefined)
+    setAttributePositionsById(undefined)
         setTab('overview')
       }
       if (acceptance?.status === 'rejected_structure') {
@@ -1294,6 +1168,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     setErSource('')
     setPositionsById(undefined)
     setRelationPositionsById(undefined)
+    setAttributePositionsById(undefined)
     setResult(null)
     setError(null)
     setTab('overview')
@@ -1470,12 +1345,13 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     setErSource('')
     setPositionsById(parsed.positionsById)
     setRelationPositionsById(parsed.relationPositionsById)
+    setAttributePositionsById(parsed.attributePositionsById)
     setError(null)
     setTab('overview')
     lastGeneratedSpec.current = parsed.spec
     const namedPositions = positionsByName(parsed.spec.entities, parsed.positionsById)
     const relationPositions = parsed.spec.relations.map(({ id }) => parsed.relationPositionsById?.[id] ?? null)
-    const rendered = token ? await renderDraft(parsed.spec, namedPositions, undefined, relationPositions) : false
+    const rendered = token ? await renderDraft(parsed.spec, namedPositions, undefined, relationPositions, attributePoints(parsed.spec, parsed.attributePositionsById)) : false
     setNotice({
       title: copy.current.imported(
         file.name,
@@ -1516,7 +1392,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       })
       return
     }
-    const payload = toJsonSpec(spec, savedPositions, savedRelationPositions)
+    const payload = toJsonSpec(spec, savedPositions, savedRelationPositions, attributePoints(spec, attributePositionsById))
     const name = `${safeFileName(spec.title.trim() || 'er-spec')}.json`
     downloadText(name, `${JSON.stringify(payload, null, 2)}\n`)
     setNotice({
@@ -1545,7 +1421,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       const response = isUseCase
         ? await renderUseCaseSpec(toUseCaseJson(ucSpec, savedUcPositions, savedUcLabelPositions),
           exportFormat, ratio, token, renderStyle)
-        : await renderSpec(toJsonSpec(spec, savedPositions, savedRelationPositions), exportFormat, ratio, token, renderStyle)
+        : await renderSpec(toJsonSpec(spec, savedPositions, savedRelationPositions, attributePoints(spec, attributePositionsById)), exportFormat, ratio, token, renderStyle)
       const images = all ? [response.overview, ...response.entities]
         : [response.entities.find(image => image.entity === selectedTab) ?? response.overview]
       images.forEach((image, index) => {
@@ -1566,625 +1442,122 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
 
   return (
     <div className="app">
-      <header className="topbar">
-        <a
-          className="brand"
-          href="/"
-          onClick={(event) => {
-            event.preventDefault()
-            onHome()
-          }}
-          title={t.homeTitle}
-          data-testid="go-home"
-        >
-          <BrandMark />
-          <div className="brand-text">
-            <h1>{t.workbenchTitle}</h1>
-            <p>{isUseCase ? t.workbenchSubUc : t.workbenchSubEr}</p>
-          </div>
-        </a>
-
-        <DiagramKindSwitch
-          value={diagramKind}
-          onChange={changeDiagramKind}
-          disabled={generating || loading}
-        />
-
-        <div className="toolbar">
-          <input
-            ref={fileInput}
-            type="file"
-            accept=".json,application/json"
-            hidden
-            onChange={handleFileChange}
-            data-testid="file-input"
-          />
-
-          {(generating || loading) && (
-            <span className="wb-busy" data-testid="wb-busy" role="status">
-              <span className="spinner spinner-sm spinner-accent" aria-hidden="true" />
-              {loading ? t.busyLayout : t.busyGenerate}
-            </span>
-          )}
-
-          {!emptyDraft && (
-            <button
-              type="button"
-              className={loading || generating ? 'btn btn-primary is-busy' : blocked ? 'btn' : 'btn btn-primary'}
-              onClick={renderCurrent}
-              disabled={loading || generating || blocked}
-              title={blocked ? t.fixLeftFirst : t.submitLayout}
-              data-testid="render"
-              aria-busy={loading || generating}
-            >
-              {loading ? (
-                <>
-                  <span className="spinner spinner-sm" aria-hidden="true" />
-                  {t.busyLayoutEllipsis}
-                </>
-              ) : generating ? (
-                <>
-                  <span className="spinner spinner-sm" aria-hidden="true" />
-                  {t.busyGenerateEllipsis}
-                </>
-              ) : (
-                renderLabel
-              )}
-            </button>
-          )}
-
-          <button
-            type="button"
-            className={
-              'wb-channel' +
-              (activeChannel?.ready ? ' is-ready' : activeChannel ? ' is-warn' : ' is-idle')
-            }
-            onClick={onOpenApiPlatform}
-            title={
-              activeChannel
-                ? t.channelOpenNamed(activeChannel.name, activeChannel.model || t.channelNoModel)
-                : t.channelOpenTitle
-            }
-            data-testid="open-api-platform"
-            data-provider={activeChannel?.preset || undefined}
-          >
-            {activeChannel ? (
-              <ProviderIcon id={activeChannel.preset} size={15} className="wb-channel-logo" />
-            ) : null}
-            <span className="wb-channel-copy">
-              <em>
-                {activeChannel?.ready
-                  ? t.channelReady
-                  : activeChannel
-                    ? t.channelWarn
-                    : username
-                      ? t.channelIdle
-                      : t.apiPlatform}
-              </em>
-              <strong>
-                {activeChannel ? activeChannel.name : username ? t.channelConnect : t.channelModels}
-              </strong>
-            </span>
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={onUsage}>
-            {t.tokenUsage}
-          </button>
-          {!username && (
-            <button type="button" className="btn btn-primary" onClick={onLogin} data-testid="login-entry">
-              {t.login}
-            </button>
-          )}
-        </div>
-      </header>
+      <WorkbenchTopbar
+        diagramKind={diagramKind}
+        isUseCase={isUseCase}
+        generating={generating}
+        loading={loading}
+        emptyDraft={emptyDraft}
+        blocked={blocked}
+        renderLabel={renderLabel}
+        activeChannel={activeChannel}
+        username={username}
+        fileInput={fileInput}
+        onHome={onHome}
+        onDiagramKindChange={changeDiagramKind}
+        onFileChange={handleFileChange}
+        onRender={renderCurrent}
+        onOpenApiPlatform={onOpenApiPlatform}
+        onUsage={onUsage}
+        onLogin={onLogin}
+      />
 
       <main className="workspace">
-        {(error || errors.length > 0 || notice || warnings.length > 0 || activeAcceptance || hasLayoutConflicts(latestQuality)) && (
-          <div className="messages">
-            {activeAcceptance && <div className="banner" style={{ display: 'block' }} data-testid="acceptance-panel">
-              <strong>{locale === 'zh' ? '生成规格验收' : 'Generated specification check'} · {locale === 'zh'
-                ? (!acceptanceCurrent ? '草稿已变化，请重新检查' : activeAcceptance.acceptance.status === 'accepted' ? '本地检查通过' : activeAcceptance.acceptance.status === 'rejected_structure' ? '结构未通过' : '有待核对')
-                : (!acceptanceCurrent ? 'Draft changed — recheck needed' : activeAcceptance.acceptance.status === 'accepted' ? 'Local checks passed' : activeAcceptance.acceptance.status === 'rejected_structure' ? 'Invalid structure' : 'Needs confirmation')}</strong>
-              <p>{locale === 'zh' ? activeAcceptance.acceptance.scope : 'Checks structure and explicit object lists only; this does not prove business correctness.'}</p>
-              <SkillReviewCards report={activeAcceptance.report} token={token} busy={loading || generating}
-                workbench={{ diagramKind, spec, useCaseSpec: ucSpec, issues: isUseCase ? ucIssues : erIssues,
-                  sourceText: isUseCase ? ucSource : erSource, onLocate: locateSpec }}
-                onLocate={locateSpec} onRecheck={onReview} />
-            </div>}
-            {hasLayoutConflicts(latestQuality) && <div className="banner banner-error" style={{ display: 'block' }} role="alert" data-testid="layout-feedback">
-              <strong>{locale === 'zh' ? '排版仍有冲突' : 'Layout conflicts remain'}</strong>
-              <p>{locale === 'zh' ? '最近一次排版：' : 'Last layout attempt: '}
-                {locale === 'zh' ? '重叠 / 穿框 / 交叉 / 标签：' : 'overlaps / node hits / crossings / labels: '}
-                {[latestQuality?.overlaps, latestQuality?.hits, latestQuality?.crossings, latestQuality?.labelConflicts].map(n => n ?? '—').join(' / ')}</p>
-              <p>{locale === 'zh' ? (activeResult ? '请编辑规格或重新排版；保留的旧预览不代表本次排版成功。' : '本次未得到可用图片，规格仍可编辑。') : (activeResult ? 'Edit the specification or retry layout. A retained preview is from an earlier result.' : 'No image was produced. The specification remains editable.')}</p>
-            </div>}
-            {error && (
-              <div
-                className={`banner banner-error${error.action === 'channel' ? ' has-channel' : ''}`}
-                role="alert"
-                data-testid="error-banner"
-              >
-                <div className="banner-body">
-                  <strong>{error.title}</strong>
-                  <p className="banner-text">{error.detail}</p>
-                  {error.keptPreview && activeResult && (
-                    <p className="banner-sub">{t.keptPreview}</p>
-                  )}
-                  {error.action === 'channel' && (
-                    <button
-                      type="button"
-                      className="banner-channel"
-                      onClick={onOpenApiPlatform}
-                      data-testid="error-channel-hint"
-                    >
-                      {activeChannel ? (
-                        <ProviderIcon id={activeChannel.preset} size={14} className="banner-channel-logo" />
-                      ) : null}
-                      <span>{channelHintLabel}</span>
-                    </button>
-                  )}
-                  {error.action === 'login' && (
-                    <button
-                      type="button"
-                      className="btn btn-sm banner-action"
-                      onClick={onLogin}
-                      data-testid="error-login-hint"
-                    >
-                      {t.goLogin}
-                    </button>
-                  )}
-                </div>
-                <button type="button" className="icon-btn" onClick={dismissError} aria-label={t.closeError}>
-                  ×
-                </button>
-              </div>
-            )}
-
-            {!error && errors.length > 0 && (
-              <div className="banner banner-warn" data-testid="validation-banner">
-                <div className="banner-body">
-                  <strong>
-                    {isUseCase ? t.issuesLeft(errors.length) : t.issuesLeftEr(errors.length)}
-                  </strong>
-                  <ul className="banner-list">
-                    {errors.slice(0, 6).map((issue, index) => (
-                      <li key={index}>{issue.message}</li>
-                    ))}
-                  </ul>
-                  {errors.length > 6 && <p className="banner-sub">{t.issuesMore(errors.length - 6)}</p>}
-                </div>
-              </div>
-            )}
-
-            {errors.length === 0 && warnings.length > 0 && (
-              <div className="banner banner-muted">
-                <div className="banner-body">
-                  <strong>
-                    {isUseCase ? t.warnOkUc(warnings.length) : t.warnOkEr(warnings.length)}
-                  </strong>
-                  <ul className="banner-list">
-                    {warnings.slice(0, 4).map((issue, index) => (
-                      <li key={index}>{issue.message}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            )}
-
-            {notice && (
-              <div className="banner banner-info" data-testid="notice-banner">
-                <div className="banner-body">
-                  <strong>{notice.title}</strong>
-                  {notice.items.length > 0 && (
-                    <ul className="banner-list">
-                      {notice.items.map((item, index) => (
-                        <li key={index}>{item}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {notice.action && (
-                    <button
-                      type="button"
-                      className="btn btn-sm banner-action"
-                      onClick={notice.action.run}
-                      data-testid="notice-action"
-                    >
-                      {notice.action.label}
-                    </button>
-                  )}
-                </div>
-                <button type="button" className="icon-btn" onClick={() => setNotice(null)} aria-label={t.closeNotice}>
-                  ×
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+        <WorkbenchMessages
+          error={error}
+          notice={notice}
+          errors={errors}
+          warnings={warnings}
+          isUseCase={isUseCase}
+          activeAcceptance={activeAcceptance}
+          acceptanceCurrent={acceptanceCurrent}
+          latestQuality={latestQuality}
+          activeResult={activeResult}
+          loading={loading}
+          generating={generating}
+          token={token}
+          reviewWorkbench={{
+            diagramKind,
+            spec,
+            useCaseSpec: ucSpec,
+            issues: isUseCase ? ucIssues : erIssues,
+            sourceText: isUseCase ? ucSource : erSource,
+            onLocate: locateSpec,
+          }}
+          channelHintLabel={channelHintLabel}
+          activeChannel={activeChannel}
+          onLocate={locateSpec}
+          onReview={onReview}
+          onDismissError={dismissError}
+          onDismissNotice={() => setNotice(null)}
+          onOpenApiPlatform={onOpenApiPlatform}
+          onLogin={onLogin}
+        />
 
         <div className="columns">
-          <section className={`panel editor${emptyDraft && !activeManualOpen ? ' is-cold' : ''}`}>
-            <div className="panel-head">
-              <h2>{emptyDraft && !activeManualOpen ? t.panelStart : t.panelSpec}</h2>
-              {!(emptyDraft && !activeManualOpen) && (
-                <span className="muted">
-                  {isUseCase
-                    ? t.countUc(ucSpec.actors.length, ucSpec.useCases.length, ucSpec.links.length)
-                    : t.countEr(spec.entities.length, spec.relations.length)}
-                </span>
-              )}
-              <div className="panel-tools">
-                <button
-                  type="button"
-                  className="link-btn"
-                  onClick={() => fileInput.current?.click()}
-                  data-testid="import-json"
-                >
-                  {t.importJson}
-                </button>
-                {!(emptyDraft && !activeManualOpen) && (
-                  <>
-                    <span className="tool-sep" aria-hidden="true">
-                      |
-                    </span>
-                    <button
-                      type="button"
-                      className="link-btn"
-                      onClick={handleExport}
-                      disabled={emptyDraft}
-                      data-testid="export-json"
-                    >
-                      {t.exportJson}
-                    </button>
-                    {username ? (
-                      <>
-                        <span className="tool-sep" aria-hidden="true">
-                          |
-                        </span>
-                        <button
-                          type="button"
-                          className="link-btn"
-                          onClick={handleClearLocalDraft}
-                          data-testid="clear-local-draft"
-                        >
-                          {t.clearLocalDraft}
-                        </button>
-                        {draftHint ? (
-                          <span className="muted draft-hint" data-testid="draft-hint">
-                            {draftHint}
-                          </span>
-                        ) : null}
-                      </>
-                    ) : null}
-                    {!isUseCase && <SpecSearch spec={spec} onSelect={locateSpec} />}
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="panel-body">
-              <DescribeBox
-                text={isUseCase ? ucDescribe : describe}
-                onTextChange={changeDescribe}
-                onGenerate={() => void handleGenerate()}
-                generating={generating}
-                rendering={loading}
-                replacing={!emptyDraft}
-                ratio={ratio}
-                onRatioChange={setRatio}
-                error={isUseCase ? ucDescribeError : describeError}
-                channelLabel={
-                  isUseCase
-                    ? null
-                    : activeChannel?.ready
-                      ? t.channelGenReady(activeChannel.name)
-                      : activeChannel
-                        ? t.channelGenWarn(activeChannel.name)
-                        : null
-                }
-                onOpenChannel={onOpenApiPlatform}
-                onLoadSample={() => void handleLoadSample()}
-                sampleLabel={isUseCase ? t.sampleUc : t.sampleEr}
-                loggedIn={loggedIn}
-                onLogin={onLogin}
-                diagramKind={diagramKind}
-              />
-
-              {isUseCase && ucReview && (
-                <UseCaseReviewPanel
-                  outcome={ucReview.outcome}
-                  outdated={ucReview.draft !== ucSpec}
-                  canReview={!!token && !generating && errors.length === 0}
-                  onReview={() => {
-                    if (!token) return
-                    attachUseCaseReview(
-                      ucReview.text,
-                      ucSpec,
-                      requestUseCaseReview(ucReview.text, ucSpec, token, copy.current.reviewUnavailable),
-                    )
-                  }}
-                />
-              )}
-
-              {emptyDraft && !activeManualOpen ? (
-                <div className="cold-manual">
-                  <button
-                    type="button"
-                    className="link-btn"
-                    onClick={() => (isUseCase ? setUcManualOpen(true) : setManualOpen(true))}
-                    data-testid="open-manual-edit"
-                  >
-                    {isUseCase ? t.openManualUc : t.openManualEr}
-                  </button>
-                </div>
-              ) : isUseCase ? (
-                <div className="spec-band">
-                  <label className="field spec-title-field">
-                    <span className="field-label">{t.titleField}</span>
-                    <input
-                      className="input"
-                      value={ucSpec.title}
-                      placeholder={t.titlePhUc}
-                      onChange={(event) => setUcSpec((current) => ({ ...current, title: event.target.value }))}
-                      data-testid="uc-title-input"
-                    />
-                  </label>
-                  <label className="field">
-                    <span className="field-label">{t.systemField}</span>
-                    <input
-                      className="input"
-                      value={ucSpec.system}
-                      placeholder={t.systemPh}
-                      onChange={(event) => setUcSpec((current) => ({ ...current, system: event.target.value }))}
-                      data-testid="uc-system-input"
-                    />
-                  </label>
-
-                  <div className="section-head">
-                    <h3>
-                      {t.actors} <span className="count">{ucSpec.actors.length}</span>
-                    </h3>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={addActor}
-                      disabled={ucSpec.actors.length >= USECASE_LIMITS.actors}
-                      data-testid="add-actor"
-                    >
-                      {t.addActor}
-                    </button>
-                  </div>
-                  {ucSpec.actors.length === 0 ? (
-                    <p className="hint spec-empty">{t.emptyActors}</p>
-                  ) : (
-                    <div className="card-list">
-                      {ucSpec.actors.map((actor, index) => (
-                        <ActorCard
-                          key={actor.id}
-                          actor={actor}
-                          index={index}
-                          locatedId={locatedId}
-                          linkCount={ucSpec.links.filter((link) => link.actorId === actor.id).length}
-                          onChange={replaceActor}
-                          onRemove={() => removeActor(actor)}
-                        />
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="section-head">
-                    <h3>
-                      {t.useCases} <span className="count">{ucSpec.useCases.length}</span>
-                    </h3>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={addUseCaseItem}
-                      disabled={ucSpec.useCases.length >= USECASE_LIMITS.useCases}
-                      data-testid="add-usecase"
-                    >
-                      {t.addUseCase}
-                    </button>
-                  </div>
-                  {ucSpec.useCases.length === 0 ? (
-                    <p className="hint spec-empty">{t.emptyUseCases}</p>
-                  ) : (
-                    <div className="card-list">
-                      {ucSpec.useCases.map((item, index) => (
-                        <UseCaseCard
-                          key={item.id}
-                          useCase={item}
-                          index={index}
-                          locatedId={locatedId}
-                          linkCount={ucSpec.links.filter((link) => link.useCaseId === item.id).length}
-                          onChange={replaceUseCase}
-                          onRemove={() => removeUseCaseItem(item)}
-                        />
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="section-head">
-                    <h3>
-                      {t.links} <span className="count">{ucSpec.links.length}</span>
-                    </h3>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={addUseCaseLinkItem}
-                      disabled={
-                        !ucSpec.actors.length ||
-                        !ucSpec.useCases.length ||
-                        ucSpec.links.length >= USECASE_LIMITS.links
-                      }
-                      title={
-                        !ucSpec.actors.length || !ucSpec.useCases.length
-                          ? t.needActorsAndUseCases
-                          : undefined
-                      }
-                      data-testid="add-uclink"
-                    >
-                      {t.addLink}
-                    </button>
-                  </div>
-                  {ucSpec.links.length === 0 ? (
-                    <p className="hint spec-empty">{t.emptyLinks}</p>
-                  ) : (
-                    <div className="card-list">
-                      {ucSpec.links.map((link, index) => (
-                        <UseCaseLinkCard
-                          key={link.id}
-                          link={link}
-                          index={index}
-                          locatedId={locatedId}
-                          actors={ucSpec.actors}
-                          useCases={ucSpec.useCases}
-                          onChange={replaceUseCaseLink}
-                          onRemove={() => removeUseCaseLinkItem(link)}
-                        />
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="section-head">
-                    <h3>
-                      {t.deps} <span className="count">{ucSpec.dependencies.length}</span>
-                    </h3>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={addUseCaseDepItem}
-                      disabled={
-                        ucSpec.useCases.length < 2 ||
-                        ucSpec.dependencies.length >= USECASE_LIMITS.dependencies
-                      }
-                      title={ucSpec.useCases.length < 2 ? t.needTwoUseCases : undefined}
-                      data-testid="add-ucdep"
-                    >
-                      {t.addDep}
-                    </button>
-                  </div>
-                  {ucSpec.dependencies.length === 0 ? (
-                    <p className="hint spec-empty">{t.emptyDeps}</p>
-                  ) : (
-                    <div className="card-list">
-                      {ucSpec.dependencies.map((dep, index) => (
-                        <UseCaseDepCard
-                          key={dep.id}
-                          dep={dep}
-                          index={index}
-                          locatedId={locatedId}
-                          useCases={ucSpec.useCases}
-                          onChange={replaceUseCaseDep}
-                          onRemove={() => removeUseCaseDepItem(dep)}
-                        />
-                      ))}
-                    </div>
-                  )}
-
-                  <p className="foot-note">
-                    {t.ucLimits(
-                      USECASE_LIMITS.actors,
-                      USECASE_LIMITS.useCases,
-                      USECASE_LIMITS.links,
-                      USECASE_LIMITS.dependencies,
-                      USECASE_LIMITS.label,
-                    )}
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <div className="spec-band">
-                    <label className="field spec-title-field">
-                      <span className="field-label">{t.titleField}</span>
-                      <input
-                        className="input"
-                        value={spec.title}
-                        placeholder={t.titlePhEr}
-                        onChange={(event) => setSpec((current) => ({ ...current, title: event.target.value }))}
-                        data-testid="title-input"
-                      />
-                    </label>
-
-                    <div className="section-head">
-                      <h3>
-                        {t.entities} <span className="count">{spec.entities.length}</span>
-                      </h3>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={addEntity}
-                        disabled={spec.entities.length >= LIMITS.entities}
-                        data-testid="add-entity"
-                      >
-                        {t.addEntity}
-                      </button>
-                    </div>
-
-                    {spec.entities.length === 0 ? (
-                      <p className="hint spec-empty">{t.emptyEntities}</p>
-                    ) : (
-                      <div className="card-list">
-                        {spec.entities.map((entity, index) => (
-                          <EntityCard
-                            key={entity.id}
-                            entity={entity}
-                            index={index}
-                            locatedId={locatedId}
-                            relationCount={
-                              spec.relations.filter((relation) =>
-                                relation.ends.some((end) => end.entityId === entity.id),
-                              ).length
-                            }
-                            onChange={replaceEntity}
-                            onRemove={() => removeEntity(entity)}
-                          />
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="section-head">
-                      <h3>
-                        {t.relations} <span className="count">{spec.relations.length}</span>
-                      </h3>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={addRelation}
-                        disabled={spec.entities.length < 2 || spec.relations.length >= LIMITS.relations}
-                        title={spec.entities.length < 2 ? t.needTwoEntities : undefined}
-                        data-testid="add-relation"
-                      >
-                        {t.addRelation}
-                      </button>
-                    </div>
-
-                    {spec.relations.length === 0 ? (
-                      <p className="hint spec-empty">
-                        {spec.entities.length < 2 ? t.emptyRelationsNeedEntities : t.emptyRelations}
-                      </p>
-                    ) : (
-                      <div className="card-list">
-                        {spec.relations.map((relation, index) => (
-                          <RelationCard
-                            key={relation.id}
-                            relation={relation}
-                            index={index}
-                            locatedId={locatedId}
-                            entities={spec.entities}
-                            onChange={replaceRelation}
-                            onRemove={() => removeRelation(relation)}
-                          />
-                        ))}
-                      </div>
-                    )}
-
-                    <p className="foot-note">
-                      {t.erLimits(LIMITS.entities, LIMITS.relations, LIMITS.attrs, LIMITS.label)}
-                    </p>
-                  </div>
-                </>
-              )}
-            </div>
-          </section>
+          <WorkbenchEditorPanel
+            isUseCase={isUseCase}
+            diagramKind={diagramKind}
+            emptyDraft={emptyDraft}
+            activeManualOpen={activeManualOpen}
+            spec={spec}
+            ucSpec={ucSpec}
+            describe={describe}
+            ucDescribe={ucDescribe}
+            describeError={describeError}
+            ucDescribeError={ucDescribeError}
+            generating={generating}
+            loading={loading}
+            ratio={ratio}
+            loggedIn={loggedIn}
+            username={username}
+            draftHint={draftHint}
+            locatedId={locatedId}
+            token={token}
+            errorsCount={errors.length}
+            ucReview={ucReview}
+            activeChannel={activeChannel}
+            onImportClick={() => fileInput.current?.click()}
+            onExport={handleExport}
+            onClearLocalDraft={handleClearLocalDraft}
+            onLocate={locateSpec}
+            onDescribeChange={changeDescribe}
+            onGenerate={() => void handleGenerate()}
+            onRatioChange={setRatio}
+            onOpenChannel={onOpenApiPlatform}
+            onLoadSample={() => void handleLoadSample()}
+            onLogin={onLogin}
+            onOpenManual={() => (isUseCase ? setUcManualOpen(true) : setManualOpen(true))}
+            onUseCaseReview={() => {
+              if (!token || !ucReview) return
+              attachUseCaseReview(
+                ucReview.text,
+                ucSpec,
+                requestUseCaseReview(ucReview.text, ucSpec, token, copy.current.reviewUnavailable),
+              )
+            }}
+            onErTitleChange={(title) => setSpec((current) => ({ ...current, title }))}
+            onEntityChange={replaceEntity}
+            onEntityRemove={removeEntity}
+            onEntityAdd={addEntity}
+            onRelationChange={replaceRelation}
+            onRelationRemove={removeRelation}
+            onRelationAdd={addRelation}
+            onUcTitleChange={(title) => setUcSpec((current) => ({ ...current, title }))}
+            onUcSystemChange={(system) => setUcSpec((current) => ({ ...current, system }))}
+            onActorChange={replaceActor}
+            onActorRemove={removeActor}
+            onActorAdd={addActor}
+            onUseCaseChange={replaceUseCase}
+            onUseCaseRemove={removeUseCaseItem}
+            onUseCaseAdd={addUseCaseItem}
+            onLinkChange={replaceUseCaseLink}
+            onLinkRemove={removeUseCaseLinkItem}
+            onLinkAdd={addUseCaseLinkItem}
+            onDepChange={replaceUseCaseDep}
+            onDepRemove={removeUseCaseDepItem}
+            onDepAdd={addUseCaseDepItem}
+          />
 
           <PreviewPanel
             result={activeResult}

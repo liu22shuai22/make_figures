@@ -1,0 +1,142 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { MutableRefObject } from 'react'
+import type { AppCopy } from '../appLocale'
+import {
+  clearWorkbenchDraft,
+  isEmptyWorkbenchSnapshot,
+  loadWorkbenchDraft,
+  saveWorkbenchDraft,
+  type WorkbenchDraftSnapshot,
+} from '../workbenchDraft'
+import type { Notice } from '../workbenchTypes'
+
+interface UseWorkbenchDraftArgs {
+  username: string | null
+  token?: string
+  buildSnapshot: () => WorkbenchDraftSnapshot
+  relayoutFromSnapshot: (snapshot: WorkbenchDraftSnapshot) => Promise<boolean>
+  applyHydratedSnapshot: (snapshot: WorkbenchDraftSnapshot) => void
+  resetBlankDraft: () => void
+  copy: MutableRefObject<AppCopy>
+  setNotice: (notice: Notice | null) => void
+  erRenderedAt?: number
+  ucRenderedAt?: number
+}
+
+export function useWorkbenchDraft({
+  username,
+  token,
+  buildSnapshot,
+  relayoutFromSnapshot,
+  applyHydratedSnapshot,
+  resetBlankDraft,
+  copy,
+  setNotice,
+  erRenderedAt,
+  ucRenderedAt,
+}: UseWorkbenchDraftArgs) {
+  const [draftHint, setDraftHint] = useState<string | null>(null)
+  const draftSaveEnabled = useRef(false)
+  const draftHydratedUser = useRef<string | null>(null)
+  const pendingDraftRelayout = useRef(false)
+
+  useEffect(() => {
+    if (!username) {
+      draftHydratedUser.current = null
+      draftSaveEnabled.current = false
+      pendingDraftRelayout.current = false
+      setDraftHint(null)
+      return
+    }
+    if (draftHydratedUser.current === username) return
+    draftHydratedUser.current = username
+    draftSaveEnabled.current = false
+    pendingDraftRelayout.current = false
+    const snapshot = loadWorkbenchDraft(username)
+    if (!snapshot || isEmptyWorkbenchSnapshot(snapshot)) {
+      draftSaveEnabled.current = true
+      setDraftHint(null)
+      return
+    }
+    applyHydratedSnapshot(snapshot)
+    draftSaveEnabled.current = true
+    setDraftHint(copy.current.draftRestored)
+    void (async () => {
+      const rendered = await relayoutFromSnapshot(snapshot)
+      if (!rendered) pendingDraftRelayout.current = true
+      setNotice({
+        title: copy.current.draftRestored,
+        items: [rendered ? copy.current.draftRestoredHint : copy.current.draftRestoredRelayout],
+        action: rendered
+          ? {
+              label: copy.current.viewPreview,
+              run: () => document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+            }
+          : undefined,
+      })
+    })()
+  }, [username, relayoutFromSnapshot, applyHydratedSnapshot, copy, setNotice])
+
+  useEffect(() => {
+    if (!username || !token || !pendingDraftRelayout.current || !draftSaveEnabled.current) return
+    pendingDraftRelayout.current = false
+    const snapshot = buildSnapshot()
+    if (isEmptyWorkbenchSnapshot(snapshot)) return
+    void (async () => {
+      const rendered = await relayoutFromSnapshot(snapshot)
+      if (!rendered) return
+      setNotice({
+        title: copy.current.draftRestored,
+        items: [copy.current.draftRestoredHint],
+        action: {
+          label: copy.current.viewPreview,
+          run: () => document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+        },
+      })
+    })()
+  }, [username, token, buildSnapshot, relayoutFromSnapshot, copy, setNotice])
+
+  const persistDraft = useCallback(() => {
+    if (!username || !draftSaveEnabled.current || draftHydratedUser.current !== username) return
+    const snapshot = buildSnapshot()
+    if (!saveWorkbenchDraft(username, snapshot)) {
+      if (!isEmptyWorkbenchSnapshot(snapshot)) {
+        setNotice({
+          title: copy.current.draftSaveFailed,
+          items: [],
+        })
+      }
+      return
+    }
+    setDraftHint(isEmptyWorkbenchSnapshot(snapshot) ? null : copy.current.draftAutoSaved)
+  }, [username, buildSnapshot, copy, setNotice])
+
+  const persistDraftRef = useRef(persistDraft)
+  persistDraftRef.current = persistDraft
+
+  useEffect(() => {
+    if (!username || !draftSaveEnabled.current) return
+    const timer = window.setTimeout(() => persistDraftRef.current(), 400)
+    return () => window.clearTimeout(timer)
+  }, [username, buildSnapshot])
+
+  useEffect(() => {
+    if (!username || !draftSaveEnabled.current) return
+    if (!erRenderedAt && !ucRenderedAt) return
+    persistDraftRef.current()
+  }, [erRenderedAt, ucRenderedAt, username])
+
+  const handleClearLocalDraft = useCallback(() => {
+    if (!username) return
+    if (!window.confirm(copy.current.clearLocalDraftConfirm)) return
+    draftSaveEnabled.current = false
+    clearWorkbenchDraft(username)
+    resetBlankDraft()
+    pendingDraftRelayout.current = false
+    draftSaveEnabled.current = true
+    setDraftHint(null)
+    setNotice({ title: copy.current.draftCleared, items: [] })
+  }, [username, copy, resetBlankDraft, setNotice])
+
+  return { draftHint, handleClearLocalDraft }
+}

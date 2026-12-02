@@ -39,6 +39,8 @@ jobs:
         run: npm ci
       - name: Typecheck and build
         run: npm run build
+      - name: Unit tests
+        run: npm test
       - name: Assistant draft checks
         working-directory: .
         run: |

@@ -1,0 +1,46 @@
+﻿:root {
+  --bg: #f7f6f2;
+  --panel: #ffffff;
+  --panel-soft: #fbfaf6;
+  --border: #e6e2d8;
+  --border-strong: #d3cec2;
+  --text: #1c1d21;
+  --text-soft: #4d525b;
+  --muted: #646972;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #eff4ff;
+  --danger: #b42318;
+  --danger-soft: #fef3f2;
+  --danger-border: #fbd3cd;
+  --warn: #b54708;
+  --warn-soft: #fffaeb;
+  --warn-border: #f5d9a8;
+  --info: #175cd3;
+  --info-soft: #eff8ff;
+  --info-border: #c7dcf8;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+
+  /* 主题化用具名 token：深色模式只换值，不改结构 */
+  --accent-ink: #1d4ed8;
+  --hover: #f1f3f6;
+  --sunken: #f5f3ee;
+  --chip: #efebe2;
+  --checker: #f5f3ee;
+  --stage-bg: #fdfdfe;
+  --media-bg: #ffffff;
+  --overlay: rgba(255, 255, 255, 0.72);
+  --topbar-bg: rgba(255, 255, 255, 0.94);
+  /* 用量页图表：输入与输出两色分得开，网格与「未确认」各有色 */
+  --chart-in: #2563eb;
+  --chart-in-side: #1a4bb8;
+  --chart-in-top: #6b93f5;
+  --chart-out: #0f8f7e;
+  --chart-out-side: #0a6b5e;
+  --chart-out-top: #3bb5a3;
+  --chart-grid: #ece7dd;
+  --chart-axis: #d6d0c3;
+  --chart-missing: #b54708;
+  color-scheme: light;
+}
