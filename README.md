@@ -300,8 +300,18 @@ Web / E-R 分档预算、冲突重搜与用例冲突出图门禁见 [阶段2排�
 
 ---
 
+## Star History
+
 <div align="center">
 
 如果这个项目对你有帮助，欢迎 Star ⭐
+
+<a href="https://star-history.com/#liu22shuai22/make_figures&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=liu22shuai22/make_figures&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=liu22shuai22/make_figures&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=liu22shuai22/make_figures&type=Date" width="600" />
+  </picture>
+</a>
 
 </div>
