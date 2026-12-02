@@ -217,6 +217,7 @@ cp smtp.local.example.json smtp.local.json
 
 ```bash
 python -m unittest discover -s tests -v
+npm --prefix frontend test
 node frontend/scripts/check-assistant-rename.cjs
 node frontend/scripts/check-assistant-attribute.cjs
 node frontend/scripts/check-assistant-link.cjs
@@ -278,6 +279,7 @@ Web / E-R 分档预算、冲突重搜与用例冲突出图门禁见 [阶段2排�
 | `python start_backend.py` | 启动后端（可用 `--no-reload`；Windows 可用 `py -3`） |
 | `cd frontend && npm run dev` | 前端开发服 `127.0.0.1:5173` |
 | `cd frontend && npm run build` | 类型检查并构建 |
+| `cd frontend && npm test` | 前端 Vitest（草稿解析 / 验收反馈等） |
 | `python scripts/smoke_api.py` | 短暂拉起 API 并检查 `/api/fonts` |
 | `node frontend/scripts/check-assistant-*.cjs` | 助手草稿 / Skills / 本地草稿校验 |
 | `python -m unittest discover -s tests -v` | 后端回归（含 Skills） |
