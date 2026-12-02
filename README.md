@@ -180,6 +180,8 @@ cd frontend && npm run build
 | [执行面说明](docs/assistant-execution-plane.md) | 路由、工具、权限、运行预算与验收路径 |
 | [测试反馈指引](docs/testing-feedback.md) | Issue 分类与推荐测试范围 |
 | [Motif 排版说明](docs/er-motifs.md) | E-R 四族模板、兜底边界与阶段六测量 |
+| [E-R 自动排版后续](docs/er-auto-layout.md) | 比例候选、再插入、叶节点收紧与实验骨架 |
+| [工作台第二阶段验收](docs/workbench-phase2.md) | 导出、草稿恢复、停止生成与浏览器记录 |
 | [排版基准说明](docs/er-layout-benchmark.md) | E-R baseline 口径与 `layoutQuality` |
 | [规格验收说明](docs/spec-acceptance.md) | 生成后 acceptance 字段与能力边界 |
 | [字体说明](fonts/README.md) | 本机字体与线上拖拽一致性 |
@@ -235,7 +237,9 @@ python -X utf8 benchmark_er.py --baseline benchmarks/er_baseline.json --output e
 E-R 基线口径与 report-only 策略见 [排版基准说明](docs/er-layout-benchmark.md)。
 四类 E-R Motif 自动排版、通用兜底边界及阶段六对比见 [Motif 排版说明](docs/er-motifs.md)。
 独立变化场景回归：`python -X utf8 benchmark_er_generalization.py`（固定22例，无外部模型请求，输出 `benchmarks/er_generalization.json`，包含复现规格）。
+比例 / 再插入 / 引用叶节点 / 未见规格集：见 [E-R 自动排版后续](docs/er-auto-layout.md)（`benchmark_er_aspect.py`、`benchmark_er_reinsert.py`、`benchmark_er_reference_leaves.py`、`benchmark_er_unseen.py`）。均衡骨架实验保留但**未默认启用**。
 首次创建 E-R 基线才运行 `python -X utf8 benchmark_er.py`（默认写入 `benchmarks/er_baseline.json`）；日常回归使用上面的对比命令，保留原基线。
+E-R 布局 JSON 往返：`node frontend/scripts/check-er-layout-roundtrip.cjs`。
 
 Web / E-R 分档预算、冲突重搜与用例冲突出图门禁见 [阶段2排版说明](docs/layout-stage2.md)（`layout_budget.py` / `layout_quality.py`）。
 
@@ -245,7 +249,7 @@ Web / E-R 分档预算、冲突重搜与用例冲突出图门禁见 [阶段2排�
 
 规格验收本地回归：`python -X utf8 -m unittest tests.test_spec_acceptance -q`；页面数据检查：`node frontend/scripts/check-generation-feedback.cjs`。排版与规格问题的复现材料、验收含义见 [测试与反馈](docs/testing-feedback.md)。本地检查不调用外部模型，不等同于真实模型生成验收。
 
-排版、验收与 **ER Motif（阶段 1–6）** 均已落地；总览见 [chatgpt-execution-layout-and-motifs.md](docs/chatgpt-execution-layout-and-motifs.md)。四族专用排法与未实现族边界见 [Motif 排版说明](docs/er-motifs.md)。
+排版、验收与 **ER Motif（阶段 1–6）** 均已落地，其后还有自动排版候选与工作台第二阶段验收；总览见 [chatgpt-execution-layout-and-motifs.md](docs/chatgpt-execution-layout-and-motifs.md)。四族专用排法见 [Motif 排版说明](docs/er-motifs.md)，后续候选见 [E-R 自动排版后续](docs/er-auto-layout.md)，停止生成 / 草稿恢复见 [工作台第二阶段验收](docs/workbench-phase2.md)。
 
 ---
 
@@ -257,6 +261,8 @@ Web / E-R 分档预算、冲突重搜与用例冲突出图门禁见 [阶段2排�
 ├── api.py                 # FastAPI 入口
 ├── er_generator.py        # E-R 生成与排版
 ├── er_motifs.py           # E-R Motif 检测与候选排法
+├── er_aspect.py           # 比例候选与分支实验
+├── er_skeleton.py         # 均衡骨架实验（默认关闭）
 ├── usecase_generator.py   # 用例图生成与排版
 ├── layout_budget.py       # Web/E-R 排版分档预算
 ├── layout_quality.py      # layoutQuality 字段规范化

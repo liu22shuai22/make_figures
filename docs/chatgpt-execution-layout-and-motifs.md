@@ -14,10 +14,14 @@
 | 5 单测与文档 | **已完成** | [testing-feedback.md](testing-feedback.md)、README 自检 |
 | 6 ER Motif 专用排法 | **已完成** | [er-motifs.md](er-motifs.md) |
 
-**当前状态：阶段 1–6 均已落地。**  
-代码锚点：`er_motifs.py`、`benchmark_er.py`、`benchmarks/er_fixtures.py`、`benchmarks/er_baseline.json`、`layout_budget.py`、`layout_quality.py`、`spec_acceptance.py`、前端 `generationFeedback.ts`。Motif 细节与边界见 [er-motifs.md](er-motifs.md)。
+**当前状态：阶段 1–6 均已落地；其后还有自动排版候选与工作台第二阶段验收。**  
+代码锚点：`er_motifs.py`、`er_aspect.py`、`er_skeleton.py`（实验）、`benchmark_er.py`、`benchmarks/er_fixtures.py`、`benchmarks/er_baseline.json`、`layout_budget.py`、`layout_quality.py`、`spec_acceptance.py`、前端 `generationFeedback.ts` / 停止生成。  
 
-可选后续（仅用户明确要求时再做）：`star-entity` / `chain` / `attr-heavy-rel` 专用族；密集多自联系进一步紧凑；把 E-R baseline 从 report-only 升为 CI 硬门禁。
+- Motif：[er-motifs.md](er-motifs.md)  
+- 比例 / 再插入 / 叶节点 / 骨架实验：[er-auto-layout.md](er-auto-layout.md)  
+- 工作台导出、恢复、停止生成：[workbench-phase2.md](workbench-phase2.md)  
+
+可选后续（仅用户明确要求时再做）：`star-entity` / `chain` / `attr-heavy-rel` 专用族；密集多自联系 / 长链进一步紧凑；用例图停止生成与断流/超时浏览器补测；把 E-R baseline 从 report-only 升为 CI 硬门禁；将均衡骨架默认启用（当前证据不足，默认勿开）。
 
 ---
 

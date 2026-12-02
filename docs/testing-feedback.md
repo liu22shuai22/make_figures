@@ -61,8 +61,10 @@ node frontend/scripts/check-generation-feedback.cjs
 node frontend/scripts/check-assistant-review.cjs
 ```
 
-这些检查不等同于真实模型或浏览器验收；真实网页观察记录见 [阶段四验收](layout-stage4.md)。排版分档与冲突门禁口径见 [阶段二说明](layout-stage2.md)；E-R 基准见 [排版基准说明](er-layout-benchmark.md)；Motif 与拖拽边界见 [Motif 排版说明](er-motifs.md)。
+这些检查不等同于真实模型或浏览器验收；真实网页观察记录见 [阶段四验收](layout-stage4.md) 与 [工作台第二阶段验收](workbench-phase2.md)。排版分档与冲突门禁口径见 [阶段二说明](layout-stage2.md)；E-R 基准见 [排版基准说明](er-layout-benchmark.md)；Motif 与拖拽边界见 [Motif 排版说明](er-motifs.md)；自动排版候选见 [E-R 自动排版后续](er-auto-layout.md)。
 
 字体选项以服务端 `GET /api/fonts` 为准；接口失败时前端只保留安全默认（宋体），不会再广告未确认的楷体等选项。线上缺字体时仍须按 [字体说明](../fonts/README.md) 部署补齐。
+
+生成中可点「停止生成」取消浏览器等待；这不保证服务端或上游模型立即中止。反馈取消类问题时请写清：图种、是否已出结果、停止后草稿/旧预览是否保留。
 
 [打开全部反馈模板](https://github.com/liu22shuai22/make_figures/issues/new/choose)

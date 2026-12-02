@@ -39,3 +39,5 @@ python -X utf8 -m unittest discover -s tests -p test_er_benchmark.py -v
 - 工作台冲突计数与验收卡：[layout-stage4.md](layout-stage4.md)
 - Motif 专用排法（四族已实现，其余 fixture 仍通用搜索）：[er-motifs.md](er-motifs.md)
 - 独立变化集：`python -X utf8 benchmark_er_generalization.py`
+- 比例 / 再插入 / 叶节点收紧 / 未见规格 / 骨架实验：[er-auto-layout.md](er-auto-layout.md)
+- 工作台浏览器与停止生成：[workbench-phase2.md](workbench-phase2.md)
