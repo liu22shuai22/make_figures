@@ -124,6 +124,7 @@ export interface JsonSpec {
   relations: { name: string; entities: string[]; card: Cardinality[]; attrs: string[] }[]
   positions?: DiagramPositions
   relationPositions?: RelationPositions
+  attributePositions?: [number, number][][]
 }
 
 export interface RenderedImage {
@@ -157,6 +158,7 @@ export interface ImageFrame extends DiagramFrame {
 }
 
 export interface DiagramLayout extends ImageFrame {
+  attributePositions?: [number, number][][]
   entities: EntityBox[]
   relations?: (Omit<EntityBox, 'entity'> & { index: number; name: string })[]
   dependencyLabels?: DiagramLayout['relations']

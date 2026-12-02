@@ -12,10 +12,10 @@
 | 3 规格验收 | **已完成** | [spec-acceptance.md](spec-acceptance.md) |
 | 4 工作台接线 | **已完成** | [layout-stage4.md](layout-stage4.md) |
 | 5 单测与文档 | **已完成** | [testing-feedback.md](testing-feedback.md)、README 自检 |
-| 6 ER Motif 专用排法 | **未做** | 本文第 3 节「阶段 6」是当前唯一待执行切片 |
+| 6 ER Motif 专用排法 | **已完成** | [er-motifs.md](er-motifs.md) |
 
-**当前执行入口：只做阶段 6。不要重做阶段 1–5。**  
-已有代码锚点：`benchmark_er.py`、`benchmarks/er_fixtures.py`、`benchmarks/er_baseline.json`、`layout_budget.py`、`layout_quality.py`、`spec_acceptance.py`、前端 `generationFeedback.ts`。尚无 `er_motifs.py`（或等价模块）。
+**当前状态：阶段 1–6 均已落地。** 不要重做脚手架；后续只修具体回归或按用户要求增强未实现族（星型 / 链状 / 属性密集专用）。  
+已有代码锚点：`er_motifs.py`、`benchmark_er.py`、`benchmarks/er_fixtures.py`、`benchmarks/er_baseline.json`、`layout_budget.py`、`layout_quality.py`、`spec_acceptance.py`、前端 `generationFeedback.ts`。细节与边界见 [er-motifs.md](er-motifs.md)。
 
 ---
 

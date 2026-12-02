@@ -31,7 +31,15 @@ def measure(group, name, raw):
             quality['pen'] = float(scene['pen'])
         overlaps, hits, crossings, _ = er.overview_quality(scene, scene['paths'])
         quality.update(overlaps=int(overlaps), hits=int(hits), crossings=int(crossings))
-        row.update(quality=quality, bends=sum(map(er._path_bends, scene['paths'])))
+        row.update(quality=quality, bends=sum(map(er._path_bends, scene['paths'])), motif=scene.get('motif'))
+        x0, x1, y0, y1 = er._diagram_extents(scene['boxes'], scene['paths'], scene.get('labels', []))
+        area = (x1 - x0) * (y1 - y0)
+        # Bounding-box occupancy is a repeatable whitespace proxy, not aesthetic truth.
+        row['geometry'] = {'width': round(x1-x0, 4), 'height': round(y1-y0, 4),
+                           'area': round(area, 4),
+                           'longestPath': round(max((sum(math.dist(a,b) for a,b in zip(p,p[1:]))
+                                                     for p in scene['paths']), default=0), 4),
+                           'boxOccupancy': round(sum(b[2]*b[3] for b in scene['boxes']) / area, 4) if area else None}
     except er.SpecError as error:
         row.update(error=str(error), errorType='SpecError', quality=layout_quality(getattr(error, 'layout_quality', None)))
     except (ValueError, RuntimeError) as error:

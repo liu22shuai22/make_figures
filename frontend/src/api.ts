@@ -373,7 +373,8 @@ export type RenderFontOption = {
   file?: string
 }
 
-const FONT_FALLBACK: RenderFontOption[] = [
+/** Known logical font ids the UI may accept; not the same as “installed on this host”. */
+const KNOWN_RENDER_FONTS: RenderFontOption[] = [
   { id: 'simsun', label: '宋体' },
   { id: 'simhei', label: '黑体' },
   { id: 'msyh', label: '微软雅黑' },
@@ -381,20 +382,25 @@ const FONT_FALLBACK: RenderFontOption[] = [
   { id: 'simfang', label: '仿宋' },
 ]
 
+/** When /api/fonts is unavailable, only offer the safest default — never advertise 楷体等未确认字体. */
+export const SAFE_FONT_FALLBACK: RenderFontOption[] = [
+  { id: 'simsun', label: '宋体' },
+]
+
 /** GET /api/fonts — only fonts the current host can open. */
 export async function fetchRenderFonts(signal?: AbortSignal): Promise<RenderFontOption[]> {
   try {
     const response = await fetch('/api/fonts', { signal, cache: 'no-store' })
-    if (!response.ok) return FONT_FALLBACK
+    if (!response.ok) return SAFE_FONT_FALLBACK
     const data = await response.json() as { fonts?: Array<{ id?: string; label?: string; file?: string }> }
-    const allowed = new Set(FONT_FALLBACK.map((item) => item.id))
+    const allowed = new Set(KNOWN_RENDER_FONTS.map((item) => item.id))
     const fonts = (data.fonts || [])
       .filter((item): item is { id: RenderStyle['font']; label: string; file?: string } =>
         typeof item?.id === 'string' && allowed.has(item.id as RenderStyle['font']) && typeof item.label === 'string')
       .map((item) => ({ id: item.id, label: item.label, file: item.file }))
-    return fonts.length ? fonts : FONT_FALLBACK
+    return fonts.length ? fonts : SAFE_FONT_FALLBACK
   } catch {
-    return FONT_FALLBACK
+    return SAFE_FONT_FALLBACK
   }
 }
 

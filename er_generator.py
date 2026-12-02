@@ -1458,7 +1458,7 @@ def _attr_candidates(d, widths):
     return out
 
 
-def compose(model, P, relation_positions=None):
+def compose(model, P, relation_positions=None, attribute_positions=None):
     """给定实体中心坐标，生成完整场景：自联系菱形、联系属性椭圆、所有连线"""
     ents, dias = base_geometry(model, P)
     pinned = relation_positions or {}
@@ -1506,7 +1506,9 @@ def compose(model, P, relation_positions=None):
         d = dias[k]
         widths = model["attr_w"][k]
         best = None
-        for bias, cand in enumerate(_attr_candidates(d, widths)):
+        candidates = (_attr_candidates(d, widths) if attribute_positions is None else
+                      [[(x, y, w) for (x, y), w in zip(attribute_positions[k], widths)]])
+        for bias, cand in enumerate(candidates):
             nb = boxes + [(x, y, w, AH, "a", k) for x, y, w in cand]
             ns = segs + [(d[0], d[1], x, y, k, -1) for x, y, w in cand]
             penalty = collisions(nb, ns, unchanged=(len(boxes), len(segs)),
@@ -3896,6 +3898,10 @@ def draw_er(model, scene, out, margin=0.08, page_width=None, image_format=None, 
         "x": x0, "y": y0, "width": Wd, "height": Hd,
         "contentFrame": content_frame,
         "quality": scene.get("quality"),
+        "attributePositions": [
+            [[boxes[bi][0], boxes[bi][1]] for bi, rel, _ in scene['attrs'] if rel == k]
+            for k in range(len(model['rels']))
+        ],
         **({"referenceCount": len(ENT) - len(model["ents"])} if display is not model else {}),
         "entities": [
             {"entity": entity["name"], "x": x, "y": y, "width": w, "height": h}
@@ -3939,7 +3945,8 @@ def _aligned_binary_overview(model, connections, page_width):
 
 
 def layout_overview(model, *, page_width=None, effort=1.5, seed=0, time_limit=45.0,
-                    parallel=True, positions=None, render_deadline=math.inf, relation_positions=None):
+                    parallel=True, positions=None, render_deadline=math.inf, relation_positions=None,
+                    attribute_positions=None):
     model = dict(model, ent_w=[max(tw(e["name"]) + 0.34, 0.62) for e in model["ents"]],
                  attr_w=[[tw(a) + 0.26 for a in r["attrs"]] for r in model["rels"]])
     topology = overview_topology(model)
@@ -3947,6 +3954,10 @@ def layout_overview(model, *, page_width=None, effort=1.5, seed=0, time_limit=45
         aligned = _aligned_binary_overview(model, topology[1], page_width)
         if aligned is not None:
             return model, aligned
+        from er_motifs import choose_motif_scene
+        motif = choose_motif_scene(model, topology[1], page_width)
+        if motif is not None and motif.get('motif') != 'self-loop':
+            return model, motif
         scene = {}
         if topology[0] is not None:
             print("正在自动布局整体 E-R 图……")
@@ -3956,11 +3967,22 @@ def layout_overview(model, *, page_width=None, effort=1.5, seed=0, time_limit=45
             scene = layout_er(model, page_width=page_width, effort=effort, seed=seed,
                               time_limit=time_limit, parallel=parallel)
     else:
-        scene = compose(model, positions, relation_positions)
+        scene = None
+        if len(model['ents']) == 1 and all(r['self'] for r in model['rels']):
+            from er_motifs import choose_motif_scene, manual_self_scene
+            base = choose_motif_scene(model, topology[1], page_width)
+            if base is not None:
+                scene = manual_self_scene(model, base, positions, relation_positions or {})
+        if scene is None:
+            scene = compose(model, positions, relation_positions, attribute_positions)
         if any(boxes_overlap(entity, other) for i, entity in enumerate(scene["ents"])
                for other in scene["ents"][:i]):
             raise SpecError("实体矩形重叠，请把实体放到空白处")
     landscape = positions is None and page_width is None
+    if scene.get('manual_preserved'):
+        return model, scene
+    if positions is not None and attribute_positions is not None and topology[0] is None:
+        raise SpecError('当前手动布局不能保持全部图元位置，请恢复自动排版')
     finishing_time = (0.65 if landscape else 0) + (0.60 if positions is None else 0)
     scene = _verify_overview(model, scene, page_width, try_planar=positions is None,
                              render_deadline=render_deadline - finishing_time, topology=topology,
@@ -3976,13 +3998,24 @@ def layout_overview(model, *, page_width=None, effort=1.5, seed=0, time_limit=45
                                        min(render_deadline, time.monotonic() + 0.25))
     if not _clear_planar_geometry(scene) or _cardinality_conflicts(scene["boxes"], scene["paths"], scene["labels"]):
         raise SpecError("最终布局仍有连线或标注冲突，请重新排版")
+    if positions is None and motif is not None and motif.get('motif') == 'self-loop':
+        def compact_metrics(candidate):
+            x0, x1, y0, y1 = _diagram_extents(candidate['boxes'], candidate['paths'], candidate['labels'])
+            return (x1-x0)*(y1-y0), sum(map(_path_bends, candidate['paths']))
+        old_area, old_bends = compact_metrics(scene)
+        new_area, new_bends = compact_metrics(motif)
+        if new_area <= old_area and new_bends <= old_bends:
+            scene = motif
+    if positions is None and len(model['ents']) == 1 and all(r['self'] for r in model['rels']):
+        from er_motifs import compact_self_clusters
+        scene = compact_self_clusters(model, scene, min(render_deadline, time.monotonic()+.3), page_width)
     return model, scene
 
 
 def render_spec(model, output_dir=None, *, image_format="png", font=None, dpi=300,
                 chapter="1", only=None, page_width=None, effort=1.5, seed=0,
                 time_limit=45.0, parallel=True, positions=None, layout_budget=20.0, canvas_ratio=None,
-                relation_positions=None):
+                relation_positions=None, attribute_positions=None):
     """绘制已规范化的规格。未指定目录时，在返回值中提供图片字节。"""
     global DPI, _fig0, _renderer
     render_deadline = math.inf if parallel else time.monotonic() + layout_budget
@@ -4011,7 +4044,8 @@ def render_spec(model, output_dir=None, *, image_format="png", font=None, dpi=30
         if only != "entities":
             model, scene = layout_overview(model, page_width=page_width, effort=effort, seed=seed,
                                            time_limit=time_limit, parallel=parallel, positions=positions,
-                                           render_deadline=render_deadline, relation_positions=relation_positions)
+                                           render_deadline=render_deadline, relation_positions=relation_positions,
+                                           attribute_positions=attribute_positions)
             filename = f"图{chapter}-{len(model['ents']) + 1}_整体ER图.{image_format}"
             draw(filename, None, draw_er, model, scene, page_width=page_width, manual=positions is not None,
                  canvas_ratio=canvas_ratio)

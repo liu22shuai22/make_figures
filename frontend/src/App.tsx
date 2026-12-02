@@ -23,6 +23,7 @@ import { useLocale } from './LocaleContext'
 import {
   ApiError,
   fetchRenderFonts,
+  SAFE_FONT_FALLBACK,
   generateSpec,
   generateUseCaseSpec,
   renderSpec,
@@ -178,13 +179,8 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   const [ucLabelPositionsById, setUcLabelPositionsById] = useState<DiagramPositions>()
   const [format, setFormat] = useState<ImageFormat>('png')
   const [renderStyle, setRenderStyle] = useState<RenderStyle>(DEFAULT_RENDER_STYLE)
-  const [fontOptions, setFontOptions] = useState<RenderFontOption[]>([
-    { id: 'simsun', label: '宋体' },
-    { id: 'simhei', label: '黑体' },
-    { id: 'msyh', label: '微软雅黑' },
-    { id: 'simkai', label: '楷体' },
-    { id: 'simfang', label: '仿宋' },
-  ])
+  // Until /api/fonts returns, only show the safe default — full catalog would advertise missing host fonts (F-02).
+  const [fontOptions, setFontOptions] = useState<RenderFontOption[]>(SAFE_FONT_FALLBACK)
   const [ratio, setRatio] = useState<CanvasRatio>('auto')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<RenderResult | null>(null)
@@ -368,6 +364,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
 
   const renderDraft = useCallback(async (
     snapshot: SpecDraft, positions?: DiagramPositions, commit?: () => boolean, relationPositions?: RelationPositions,
+    attributePositions?: [number, number][][],
   ) => {
     if (submitting.current) return false
     if (!token) {
@@ -382,7 +379,9 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     setError(null)
     setLayoutFeedback(current => ({ ...current, 'er': undefined }))
     try {
-      const response = await renderSpec(toJsonSpec(snapshot, positions, relationPositions), targetFormat, ratio, token, renderStyle)
+      const payload = toJsonSpec(snapshot, positions, relationPositions)
+      if (positions && attributePositions) payload.attributePositions = attributePositions
+      const response = await renderSpec(payload, targetFormat, ratio, token, renderStyle)
       if (commit && !commit()) return false
       setLayoutFeedback(current => ({ ...current, 'er': response.layoutQuality }))
       const nextPositions = positions && Object.fromEntries(
@@ -442,7 +441,14 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
 
 
   const handleRender = (positions?: DiagramPositions, relationPositions = savedRelationPositions) => {
-    if (!generatingRef.current) return renderDraft(spec, positions, undefined, positions ? relationPositions : undefined)
+    const attributes = positions && !stale ? result?.layout?.attributePositions?.map((points, index) => {
+      const old = result.layout?.relations?.find(r => r.index === index)
+      const next = relationPositions[index]
+      const dx = old && next ? next[0] - old.x : 0
+      const dy = old && next ? next[1] - old.y : 0
+      return points.map(([x, y]): [number, number] => [x + dx, y + dy])
+    }) : undefined
+    if (!generatingRef.current) return renderDraft(spec, positions, undefined, positions ? relationPositions : undefined, attributes)
   }
 
   const layoutPositions = (): DiagramPositions => Object.fromEntries(
@@ -808,7 +814,11 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     if (stale || !result?.layout) return
     const positions = layoutPositions()
     positions[entity] = [x, y]
-    void handleRender(positions)
+    const pins = [...savedRelationPositions]
+    for (const relation of result.layout.relations ?? []) {
+      if (spec.relations[relation.index]) pins[relation.index] = [relation.x, relation.y]
+    }
+    void handleRender(positions, pins)
   }
 
   const moveRelation = (index: number, x: number, y: number) => {

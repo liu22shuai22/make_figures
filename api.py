@@ -824,6 +824,23 @@ def validate_generated_connectivity(model):
             raise SpecConnectivityError("以下实体未连接其他实体：「" + "」、「".join(isolated) + "」")
 
 
+def read_attribute_positions(spec, model, positions):
+    from er_generator import SpecError
+    values = spec.get('attributePositions')
+    if 'attributePositions' not in spec:
+        return None
+    if positions is None or not isinstance(values, list) or len(values) != len(model['rels']):
+        raise SpecError('属性坐标须与联系顺序一一对应，并同时提供实体坐标')
+    for relation, points in zip(model['rels'], values):
+        if not isinstance(points, list) or len(points) != len(relation['attrs']):
+            raise SpecError('属性坐标数量与当前联系属性不一致')
+        for point in points:
+            if (not isinstance(point, list) or len(point) != 2
+                    or any(type(v) not in (int, float) or not -48 <= v <= 48 for v in point)):
+                raise SpecError('属性布局坐标无效')
+    return values
+
+
 def read_positions(spec, model):
     from er_generator import SpecError
 
@@ -988,13 +1005,14 @@ def render_in_worker(request):
                     raise SpecError(f"第 {index + 1} 条联系的布局坐标无效")
                 relation_positions[index] = tuple(point)
         aspect = request.get("aspect", "auto")
+        attribute_positions = read_attribute_positions(spec, model, positions)
         canvas_ratio = None if aspect == "auto" else tuple(map(int, aspect.split(":")))
         from layout_budget import er_layout_budget
         budget = er_layout_budget(model)
         with matplotlib.rc_context({"text.parse_math": False, "text.usetex": False, "svg.fonttype": "path", "pdf.fonttype": 42}):
             diagrams = render_spec(model, image_format=image_format, font=font, **budget, positions=positions,
                                    canvas_ratio=canvas_ratio,
-                                   relation_positions=relation_positions)
+                                   relation_positions=relation_positions, attribute_positions=attribute_positions)
     except SpecError as error:
         return {"error": str(error), "layoutQuality": layout_quality(getattr(error, 'layout_quality', None))}
     entities = []

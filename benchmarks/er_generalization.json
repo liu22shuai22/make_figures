@@ -1,0 +1,3626 @@
+{
+  "fixtureDigest": "c5fe2fba15982b7110ccaacd8dc9de01d9a61cffc451735d9f1fd6382d432303",
+  "reportOnly": true,
+  "summary": {
+    "all": {
+      "runs": 22,
+      "completed": 22,
+      "zeroConflicts": 22,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 0.8833,
+      "p95Seconds": 17.1611
+    },
+    "binary": {
+      "runs": 4,
+      "completed": 4,
+      "zeroConflicts": 4,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 0.0118,
+      "p95Seconds": 0.0121
+    },
+    "parallel": {
+      "runs": 4,
+      "completed": 4,
+      "zeroConflicts": 4,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 4.7417,
+      "p95Seconds": 11.7982
+    },
+    "ternary": {
+      "runs": 4,
+      "completed": 4,
+      "zeroConflicts": 4,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 0.078,
+      "p95Seconds": 2.2292
+    },
+    "self": {
+      "runs": 4,
+      "completed": 4,
+      "zeroConflicts": 4,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 0.4264,
+      "p95Seconds": 8.2475
+    },
+    "mixed": {
+      "runs": 6,
+      "completed": 6,
+      "zeroConflicts": 6,
+      "zeroConflictRate": 1.0,
+      "specErrors": 0,
+      "specErrorRate": 0.0,
+      "medianSeconds": 13.7827,
+      "p95Seconds": 17.6404
+    }
+  },
+  "cases": [
+    {
+      "group": "binary",
+      "id": "binary-v0",
+      "counts": {
+        "entities": 2,
+        "relations": 1
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": null,
+      "geometry": {
+        "width": 1.02,
+        "height": 2.28,
+        "area": 2.3256,
+        "boxOccupancy": 0.4745
+      },
+      "seconds": 0.0121
+    },
+    {
+      "group": "binary",
+      "id": "binary-v1",
+      "counts": {
+        "entities": 2,
+        "relations": 1
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": null,
+      "geometry": {
+        "width": 3.9627,
+        "height": 2.28,
+        "area": 9.0349,
+        "boxOccupancy": 0.3743
+      },
+      "seconds": 0.012
+    },
+    {
+      "group": "binary",
+      "id": "binary-v2",
+      "counts": {
+        "entities": 2,
+        "relations": 1
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": "binary-1",
+      "geometry": {
+        "width": 4.0733,
+        "height": 1.73,
+        "area": 7.0469,
+        "boxOccupancy": 0.2846
+      },
+      "seconds": 0.0062
+    },
+    {
+      "group": "binary",
+      "id": "binary-v3",
+      "counts": {
+        "entities": 2,
+        "relations": 1
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": "binary-1",
+      "geometry": {
+        "width": 13.4733,
+        "height": 1.73,
+        "area": 23.3089,
+        "boxOccupancy": 0.308
+      },
+      "seconds": 0.0115
+    },
+    {
+      "group": "parallel",
+      "id": "parallel-v0",
+      "counts": {
+        "entities": 2,
+        "relations": 4
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": "binary-parallel",
+      "geometry": {
+        "width": 4.7933,
+        "height": 4.35,
+        "area": 20.851,
+        "boxOccupancy": 0.1222
+      },
+      "seconds": 0.0049
+    },
+    {
+      "group": "parallel",
+      "id": "parallel-v1",
+      "counts": {
+        "entities": 2,
+        "relations": 4
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 80.0,
+        "labelConflicts": 0
+      },
+      "bends": 4,
+      "motif": null,
+      "geometry": {
+        "width": 5.701,
+        "height": 2.8069,
+        "area": 16.0022,
+        "boxOccupancy": 0.3674
+      },
+      "seconds": 2.4622
+    },
+    {
+      "group": "parallel",
+      "id": "parallel-v2",
+      "counts": {
+        "entities": 2,
+        "relations": 4
+      },
+      "budget": {
+        "effort": 0.5,
+        "timeLimit": 4.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": null,
+      "geometry": {
+        "width": 6.0703,
+        "height": 5.576,
+        "area": 33.8479,
+        "boxOccupancy": 0.1819
+      },
+      "seconds": 7.0212
+    },
+    {
+      "group": "parallel",
+      "id": "parallel-v3",
+      "counts": {
+        "entities": 2,
+        "relations": 4
+      },
+      "budget": {
+        "effort": 0.5,
+        "timeLimit": 4.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": null,
+      "geometry": {
+        "width": 32.0577,
+        "height": 2.6386,
+        "area": 84.5874,
+        "boxOccupancy": 0.317
+      },
+      "seconds": 11.7982
+    },
+    {
+      "group": "ternary",
+      "id": "ternary-v0",
+      "counts": {
+        "entities": 3,
+        "relations": 1
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": "n-ary",
+      "geometry": {
+        "width": 3.7823,
+        "height": 3.125,
+        "area": 11.8196,
+        "boxOccupancy": 0.1197
+      },
+      "seconds": 0.0043
+    },
+    {
+      "group": "ternary",
+      "id": "ternary-v1",
+      "counts": {
+        "entities": 3,
+        "relations": 1
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": "n-ary",
+      "geometry": {
+        "width": 7.1334,
+        "height": 4.884,
+        "area": 34.8395,
+        "boxOccupancy": 0.1227
+      },
+      "seconds": 0.0056
+    },
+    {
+      "group": "ternary",
+      "id": "ternary-v2",
+      "counts": {
+        "entities": 3,
+        "relations": 1
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 0.0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": null,
+      "geometry": {
+        "width": 4.8015,
+        "height": 1.7855,
+        "area": 8.5732,
+        "boxOccupancy": 0.2702
+      },
+      "seconds": 0.1505
+    },
+    {
+      "group": "ternary",
+      "id": "ternary-v3",
+      "counts": {
+        "entities": 3,
+        "relations": 1
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": null,
+      "geometry": {
+        "width": 10.1267,
+        "height": 2.3658,
+        "area": 23.958,
+        "boxOccupancy": 0.3368
+      },
+      "seconds": 2.2292
+    },
+    {
+      "group": "self",
+      "id": "self-v0",
+      "counts": {
+        "entities": 1,
+        "relations": 3
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 0.0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": null,
+      "geometry": {
+        "width": 2.0728,
+        "height": 1.9296,
+        "area": 3.9998,
+        "boxOccupancy": 0.439
+      },
+      "seconds": 0.059
+    },
+    {
+      "group": "self",
+      "id": "self-v1",
+      "counts": {
+        "entities": 1,
+        "relations": 3
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 0.0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": null,
+      "geometry": {
+        "width": 5.3717,
+        "height": 1.9659,
+        "area": 10.5603,
+        "boxOccupancy": 0.3753
+      },
+      "seconds": 0.2784
+    },
+    {
+      "group": "self",
+      "id": "self-v2",
+      "counts": {
+        "entities": 1,
+        "relations": 3
+      },
+      "budget": {
+        "effort": 0.35,
+        "timeLimit": 3.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 0.0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": null,
+      "geometry": {
+        "width": 3.6165,
+        "height": 3.8128,
+        "area": 13.7889,
+        "boxOccupancy": 0.3237
+      },
+      "seconds": 0.5744
+    },
+    {
+      "group": "self",
+      "id": "self-v3",
+      "counts": {
+        "entities": 1,
+        "relations": 3
+      },
+      "budget": {
+        "effort": 0.5,
+        "timeLimit": 4.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 3,
+      "motif": null,
+      "geometry": {
+        "width": 11.7313,
+        "height": 7.0902,
+        "area": 83.1779,
+        "boxOccupancy": 0.2053
+      },
+      "seconds": 8.2475
+    },
+    {
+      "group": "mixed",
+      "id": "mixed-6-17",
+      "counts": {
+        "entities": 6,
+        "relations": 8
+      },
+      "budget": {
+        "effort": 0.5,
+        "timeLimit": 4.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 0.0,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": null,
+      "geometry": {
+        "width": 4.6448,
+        "height": 3.5367,
+        "area": 16.4273,
+        "boxOccupancy": 0.3852
+      },
+      "seconds": 1.1923
+    },
+    {
+      "group": "mixed",
+      "id": "mixed-6-43",
+      "counts": {
+        "entities": 6,
+        "relations": 8
+      },
+      "budget": {
+        "effort": 0.5,
+        "timeLimit": 4.0,
+        "layoutBudget": 20.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": null,
+      "geometry": {
+        "width": 4.6909,
+        "height": 3.8629,
+        "area": 18.1203,
+        "boxOccupancy": 0.3492
+      },
+      "seconds": 7.0237
+    },
+    {
+      "group": "mixed",
+      "id": "mixed-12-17",
+      "counts": {
+        "entities": 12,
+        "relations": 17
+      },
+      "budget": {
+        "effort": 0.8,
+        "timeLimit": 7.0,
+        "layoutBudget": 32.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": null,
+      "geometry": {
+        "width": 8.158,
+        "height": 5.0624,
+        "area": 41.2989,
+        "boxOccupancy": 0.3057
+      },
+      "seconds": 17.6404
+    },
+    {
+      "group": "mixed",
+      "id": "mixed-12-43",
+      "counts": {
+        "entities": 12,
+        "relations": 17
+      },
+      "budget": {
+        "effort": 0.8,
+        "timeLimit": 7.0,
+        "layoutBudget": 32.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": 240.0,
+        "labelConflicts": 0
+      },
+      "bends": 2,
+      "motif": null,
+      "geometry": {
+        "width": 8.572,
+        "height": 3.557,
+        "area": 30.4906,
+        "boxOccupancy": 0.4141
+      },
+      "seconds": 13.318
+    },
+    {
+      "group": "mixed",
+      "id": "mixed-20-17",
+      "counts": {
+        "entities": 20,
+        "relations": 29
+      },
+      "budget": {
+        "effort": 0.8,
+        "timeLimit": 7.0,
+        "layoutBudget": 32.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": null,
+      "geometry": {
+        "width": 13.6113,
+        "height": 10.1639,
+        "area": 138.3443,
+        "boxOccupancy": 0.1611
+      },
+      "seconds": 17.1611
+    },
+    {
+      "group": "mixed",
+      "id": "mixed-20-43",
+      "counts": {
+        "entities": 20,
+        "relations": 29
+      },
+      "budget": {
+        "effort": 0.8,
+        "timeLimit": 7.0,
+        "layoutBudget": 32.0,
+        "parallel": false
+      },
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "bends": 0,
+      "motif": null,
+      "geometry": {
+        "width": 10.2776,
+        "height": 8.4085,
+        "area": 86.4193,
+        "boxOccupancy": 0.2579
+      },
+      "seconds": 14.2473
+    }
+  ],
+  "inputs": [
+    {
+      "group": "binary",
+      "id": "binary-v0",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "对象1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "对象2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关系1",
+            "entities": [
+              "对象1",
+              "对象2"
+            ],
+            "card": [
+              "1",
+              "n"
+            ],
+            "attrs": []
+          }
+        ]
+      }
+    },
+    {
+      "group": "binary",
+      "id": "binary-v1",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "跨区域档案归档责任主体1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "跨区域档案归档责任主体2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关联业务处理记录1",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体2"
+            ],
+            "card": [
+              "n",
+              "m"
+            ],
+            "attrs": [
+              "业务状态确认时间1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "group": "binary",
+      "id": "binary-v2",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "对象1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "对象2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关系1",
+            "entities": [
+              "对象1",
+              "对象2"
+            ],
+            "card": [
+              "m",
+              "1"
+            ],
+            "attrs": [
+              "字段1",
+              "字段2",
+              "字段3",
+              "字段4"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "group": "binary",
+      "id": "binary-v3",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "跨区域档案归档责任主体1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "跨区域档案归档责任主体2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关联业务处理记录1",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体2"
+            ],
+            "card": [
+              "1",
+              "n"
+            ],
+            "attrs": [
+              "业务状态确认时间1",
+              "业务状态确认时间2",
+              "业务状态确认时间3",
+              "业务状态确认时间4",
+              "业务状态确认时间5",
+              "业务状态确认时间6",
+              "业务状态确认时间7",
+              "业务状态确认时间8"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "group": "parallel",
+      "id": "parallel-v0",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "对象1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "对象2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关系1",
+            "entities": [
+              "对象1",
+              "对象2"
+            ],
+            "card": [
+              "1",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "关系2",
+            "entities": [
+              "对象1",
+              "对象2"
+            ],
+            "card": [
+              "n",
+              "m"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "关系3",
+            "entities": [
+              "对象1",
+              "对象2"
+            ],
+            "card": [
+              "m",
+              "1"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "关系4",
+            "entities": [
+              "对象1",
+              "对象2"
+            ],
+            "card": [
+              "1",
+              "n"
+            ],
+            "attrs": []
+          }
+        ]
+      }
+    },
+    {
+      "group": "parallel",
+      "id": "parallel-v1",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "跨区域档案归档责任主体1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "跨区域档案归档责任主体2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关联业务处理记录1",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体2"
+            ],
+            "card": [
+              "n",
+              "m"
+            ],
+            "attrs": [
+              "业务状态确认时间1"
+            ]
+          },
+          {
+            "name": "关联业务处理记录2",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体2"
+            ],
+            "card": [
+              "m",
+              "1"
+            ],
+            "attrs": [
+              "业务状态确认时间1"
+            ]
+          },
+          {
+            "name": "关联业务处理记录3",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体2"
+            ],
+            "card": [
+              "1",
+              "n"
+            ],
+            "attrs": [
+              "业务状态确认时间1"
+            ]
+          },
+          {
+            "name": "关联业务处理记录4",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体2"
+            ],
+            "card": [
+              "n",
+              "m"
+            ],
+            "attrs": [
+              "业务状态确认时间1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "group": "parallel",
+      "id": "parallel-v2",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "对象1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "对象2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关系1",
+            "entities": [
+              "对象1",
+              "对象2"
+            ],
+            "card": [
+              "m",
+              "1"
+            ],
+            "attrs": [
+              "字段1",
+              "字段2",
+              "字段3",
+              "字段4"
+            ]
+          },
+          {
+            "name": "关系2",
+            "entities": [
+              "对象1",
+              "对象2"
+            ],
+            "card": [
+              "1",
+              "n"
+            ],
+            "attrs": [
+              "字段1",
+              "字段2",
+              "字段3",
+              "字段4"
+            ]
+          },
+          {
+            "name": "关系3",
+            "entities": [
+              "对象1",
+              "对象2"
+            ],
+            "card": [
+              "n",
+              "m"
+            ],
+            "attrs": [
+              "字段1",
+              "字段2",
+              "字段3",
+              "字段4"
+            ]
+          },
+          {
+            "name": "关系4",
+            "entities": [
+              "对象1",
+              "对象2"
+            ],
+            "card": [
+              "m",
+              "1"
+            ],
+            "attrs": [
+              "字段1",
+              "字段2",
+              "字段3",
+              "字段4"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "group": "parallel",
+      "id": "parallel-v3",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "跨区域档案归档责任主体1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "跨区域档案归档责任主体2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关联业务处理记录1",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体2"
+            ],
+            "card": [
+              "1",
+              "n"
+            ],
+            "attrs": [
+              "业务状态确认时间1",
+              "业务状态确认时间2",
+              "业务状态确认时间3",
+              "业务状态确认时间4",
+              "业务状态确认时间5",
+              "业务状态确认时间6",
+              "业务状态确认时间7",
+              "业务状态确认时间8"
+            ]
+          },
+          {
+            "name": "关联业务处理记录2",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体2"
+            ],
+            "card": [
+              "n",
+              "m"
+            ],
+            "attrs": [
+              "业务状态确认时间1",
+              "业务状态确认时间2",
+              "业务状态确认时间3",
+              "业务状态确认时间4",
+              "业务状态确认时间5",
+              "业务状态确认时间6",
+              "业务状态确认时间7",
+              "业务状态确认时间8"
+            ]
+          },
+          {
+            "name": "关联业务处理记录3",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体2"
+            ],
+            "card": [
+              "m",
+              "1"
+            ],
+            "attrs": [
+              "业务状态确认时间1",
+              "业务状态确认时间2",
+              "业务状态确认时间3",
+              "业务状态确认时间4",
+              "业务状态确认时间5",
+              "业务状态确认时间6",
+              "业务状态确认时间7",
+              "业务状态确认时间8"
+            ]
+          },
+          {
+            "name": "关联业务处理记录4",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体2"
+            ],
+            "card": [
+              "1",
+              "n"
+            ],
+            "attrs": [
+              "业务状态确认时间1",
+              "业务状态确认时间2",
+              "业务状态确认时间3",
+              "业务状态确认时间4",
+              "业务状态确认时间5",
+              "业务状态确认时间6",
+              "业务状态确认时间7",
+              "业务状态确认时间8"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "group": "ternary",
+      "id": "ternary-v0",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "对象1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "对象2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "对象3",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关系1",
+            "entities": [
+              "对象1",
+              "对象2",
+              "对象3"
+            ],
+            "card": [
+              "1",
+              "n",
+              "m"
+            ],
+            "attrs": []
+          }
+        ]
+      }
+    },
+    {
+      "group": "ternary",
+      "id": "ternary-v1",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "跨区域档案归档责任主体1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "跨区域档案归档责任主体2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "跨区域档案归档责任主体3",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关联业务处理记录1",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体2",
+              "跨区域档案归档责任主体3"
+            ],
+            "card": [
+              "n",
+              "m",
+              "1"
+            ],
+            "attrs": [
+              "业务状态确认时间1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "group": "ternary",
+      "id": "ternary-v2",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "对象1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "对象2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "对象3",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关系1",
+            "entities": [
+              "对象1",
+              "对象2",
+              "对象3"
+            ],
+            "card": [
+              "m",
+              "1",
+              "n"
+            ],
+            "attrs": [
+              "字段1",
+              "字段2",
+              "字段3",
+              "字段4"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "group": "ternary",
+      "id": "ternary-v3",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "跨区域档案归档责任主体1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "跨区域档案归档责任主体2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "跨区域档案归档责任主体3",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关联业务处理记录1",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体2",
+              "跨区域档案归档责任主体3"
+            ],
+            "card": [
+              "1",
+              "n",
+              "m"
+            ],
+            "attrs": [
+              "业务状态确认时间1",
+              "业务状态确认时间2",
+              "业务状态确认时间3",
+              "业务状态确认时间4",
+              "业务状态确认时间5",
+              "业务状态确认时间6",
+              "业务状态确认时间7",
+              "业务状态确认时间8"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "group": "self",
+      "id": "self-v0",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "对象1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关系1",
+            "entities": [
+              "对象1",
+              "对象1"
+            ],
+            "card": [
+              "1",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "关系2",
+            "entities": [
+              "对象1",
+              "对象1"
+            ],
+            "card": [
+              "n",
+              "m"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "关系3",
+            "entities": [
+              "对象1",
+              "对象1"
+            ],
+            "card": [
+              "m",
+              "1"
+            ],
+            "attrs": []
+          }
+        ]
+      }
+    },
+    {
+      "group": "self",
+      "id": "self-v1",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "跨区域档案归档责任主体1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关联业务处理记录1",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体1"
+            ],
+            "card": [
+              "n",
+              "m"
+            ],
+            "attrs": [
+              "业务状态确认时间1"
+            ]
+          },
+          {
+            "name": "关联业务处理记录2",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体1"
+            ],
+            "card": [
+              "m",
+              "1"
+            ],
+            "attrs": [
+              "业务状态确认时间1"
+            ]
+          },
+          {
+            "name": "关联业务处理记录3",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体1"
+            ],
+            "card": [
+              "1",
+              "n"
+            ],
+            "attrs": [
+              "业务状态确认时间1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "group": "self",
+      "id": "self-v2",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "对象1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关系1",
+            "entities": [
+              "对象1",
+              "对象1"
+            ],
+            "card": [
+              "m",
+              "1"
+            ],
+            "attrs": [
+              "字段1",
+              "字段2",
+              "字段3",
+              "字段4"
+            ]
+          },
+          {
+            "name": "关系2",
+            "entities": [
+              "对象1",
+              "对象1"
+            ],
+            "card": [
+              "1",
+              "n"
+            ],
+            "attrs": [
+              "字段1",
+              "字段2",
+              "字段3",
+              "字段4"
+            ]
+          },
+          {
+            "name": "关系3",
+            "entities": [
+              "对象1",
+              "对象1"
+            ],
+            "card": [
+              "n",
+              "m"
+            ],
+            "attrs": [
+              "字段1",
+              "字段2",
+              "字段3",
+              "字段4"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "group": "self",
+      "id": "self-v3",
+      "spec": {
+        "title": "独立泛化验证",
+        "entities": [
+          {
+            "name": "跨区域档案归档责任主体1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "关联业务处理记录1",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体1"
+            ],
+            "card": [
+              "1",
+              "n"
+            ],
+            "attrs": [
+              "业务状态确认时间1",
+              "业务状态确认时间2",
+              "业务状态确认时间3",
+              "业务状态确认时间4",
+              "业务状态确认时间5",
+              "业务状态确认时间6",
+              "业务状态确认时间7",
+              "业务状态确认时间8"
+            ]
+          },
+          {
+            "name": "关联业务处理记录2",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体1"
+            ],
+            "card": [
+              "n",
+              "m"
+            ],
+            "attrs": [
+              "业务状态确认时间1",
+              "业务状态确认时间2",
+              "业务状态确认时间3",
+              "业务状态确认时间4",
+              "业务状态确认时间5",
+              "业务状态确认时间6",
+              "业务状态确认时间7",
+              "业务状态确认时间8"
+            ]
+          },
+          {
+            "name": "关联业务处理记录3",
+            "entities": [
+              "跨区域档案归档责任主体1",
+              "跨区域档案归档责任主体1"
+            ],
+            "card": [
+              "m",
+              "1"
+            ],
+            "attrs": [
+              "业务状态确认时间1",
+              "业务状态确认时间2",
+              "业务状态确认时间3",
+              "业务状态确认时间4",
+              "业务状态确认时间5",
+              "业务状态确认时间6",
+              "业务状态确认时间7",
+              "业务状态确认时间8"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "group": "mixed",
+      "id": "mixed-6-17",
+      "spec": {
+        "title": "混合拓扑验证",
+        "entities": [
+          {
+            "name": "实体1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体3",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体4",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体5",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体6",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "联系1",
+            "entities": [
+              "实体1",
+              "实体2"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": [
+              "确认日期",
+              "业务状态"
+            ]
+          },
+          {
+            "name": "联系2",
+            "entities": [
+              "实体2",
+              "实体3"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系3",
+            "entities": [
+              "实体3",
+              "实体4"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系4",
+            "entities": [
+              "实体4",
+              "实体5"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系5",
+            "entities": [
+              "实体5",
+              "实体6"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系6",
+            "entities": [
+              "实体3",
+              "实体5"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系7",
+            "entities": [
+              "实体1",
+              "实体6"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系8",
+            "entities": [
+              "实体1",
+              "实体3"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          }
+        ]
+      }
+    },
+    {
+      "group": "mixed",
+      "id": "mixed-6-43",
+      "spec": {
+        "title": "混合拓扑验证",
+        "entities": [
+          {
+            "name": "实体1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体3",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体4",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体5",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体6",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "联系1",
+            "entities": [
+              "实体1",
+              "实体2"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": [
+              "确认日期",
+              "业务状态"
+            ]
+          },
+          {
+            "name": "联系2",
+            "entities": [
+              "实体2",
+              "实体3"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系3",
+            "entities": [
+              "实体3",
+              "实体4"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系4",
+            "entities": [
+              "实体4",
+              "实体5"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系5",
+            "entities": [
+              "实体5",
+              "实体6"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系6",
+            "entities": [
+              "实体3",
+              "实体6"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系7",
+            "entities": [
+              "实体1",
+              "实体4"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系8",
+            "entities": [
+              "实体2",
+              "实体5"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          }
+        ]
+      }
+    },
+    {
+      "group": "mixed",
+      "id": "mixed-12-17",
+      "spec": {
+        "title": "混合拓扑验证",
+        "entities": [
+          {
+            "name": "实体1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体3",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体4",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体5",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体6",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体7",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体8",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体9",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体10",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体11",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体12",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "联系1",
+            "entities": [
+              "实体1",
+              "实体2"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": [
+              "确认日期",
+              "业务状态"
+            ]
+          },
+          {
+            "name": "联系2",
+            "entities": [
+              "实体2",
+              "实体3"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系3",
+            "entities": [
+              "实体3",
+              "实体4"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系4",
+            "entities": [
+              "实体4",
+              "实体5"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系5",
+            "entities": [
+              "实体5",
+              "实体6"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系6",
+            "entities": [
+              "实体6",
+              "实体7"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系7",
+            "entities": [
+              "实体7",
+              "实体8"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系8",
+            "entities": [
+              "实体8",
+              "实体9"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系9",
+            "entities": [
+              "实体9",
+              "实体10"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系10",
+            "entities": [
+              "实体10",
+              "实体11"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系11",
+            "entities": [
+              "实体11",
+              "实体12"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系12",
+            "entities": [
+              "实体2",
+              "实体6"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系13",
+            "entities": [
+              "实体2",
+              "实体8"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系14",
+            "entities": [
+              "实体4",
+              "实体9"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系15",
+            "entities": [
+              "实体6",
+              "实体8"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系16",
+            "entities": [
+              "实体7",
+              "实体12"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系17",
+            "entities": [
+              "实体8",
+              "实体10"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          }
+        ]
+      }
+    },
+    {
+      "group": "mixed",
+      "id": "mixed-12-43",
+      "spec": {
+        "title": "混合拓扑验证",
+        "entities": [
+          {
+            "name": "实体1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体3",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体4",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体5",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体6",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体7",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体8",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体9",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体10",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体11",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体12",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "联系1",
+            "entities": [
+              "实体1",
+              "实体2"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": [
+              "确认日期",
+              "业务状态"
+            ]
+          },
+          {
+            "name": "联系2",
+            "entities": [
+              "实体2",
+              "实体3"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系3",
+            "entities": [
+              "实体3",
+              "实体4"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系4",
+            "entities": [
+              "实体4",
+              "实体5"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系5",
+            "entities": [
+              "实体5",
+              "实体6"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系6",
+            "entities": [
+              "实体6",
+              "实体7"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系7",
+            "entities": [
+              "实体7",
+              "实体8"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系8",
+            "entities": [
+              "实体8",
+              "实体9"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系9",
+            "entities": [
+              "实体9",
+              "实体10"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系10",
+            "entities": [
+              "实体10",
+              "实体11"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系11",
+            "entities": [
+              "实体11",
+              "实体12"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系12",
+            "entities": [
+              "实体2",
+              "实体8"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系13",
+            "entities": [
+              "实体3",
+              "实体10"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系14",
+            "entities": [
+              "实体7",
+              "实体9"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系15",
+            "entities": [
+              "实体9",
+              "实体12"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系16",
+            "entities": [
+              "实体1",
+              "实体10"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系17",
+            "entities": [
+              "实体3",
+              "实体7"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          }
+        ]
+      }
+    },
+    {
+      "group": "mixed",
+      "id": "mixed-20-17",
+      "spec": {
+        "title": "混合拓扑验证",
+        "entities": [
+          {
+            "name": "实体1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体3",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体4",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体5",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体6",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体7",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体8",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体9",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体10",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体11",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体12",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体13",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体14",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体15",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体16",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体17",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体18",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体19",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体20",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "联系1",
+            "entities": [
+              "实体1",
+              "实体2"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": [
+              "确认日期",
+              "业务状态"
+            ]
+          },
+          {
+            "name": "联系2",
+            "entities": [
+              "实体2",
+              "实体3"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系3",
+            "entities": [
+              "实体3",
+              "实体4"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系4",
+            "entities": [
+              "实体4",
+              "实体5"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系5",
+            "entities": [
+              "实体5",
+              "实体6"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系6",
+            "entities": [
+              "实体6",
+              "实体7"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系7",
+            "entities": [
+              "实体7",
+              "实体8"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系8",
+            "entities": [
+              "实体8",
+              "实体9"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系9",
+            "entities": [
+              "实体9",
+              "实体10"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系10",
+            "entities": [
+              "实体10",
+              "实体11"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系11",
+            "entities": [
+              "实体11",
+              "实体12"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系12",
+            "entities": [
+              "实体12",
+              "实体13"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系13",
+            "entities": [
+              "实体13",
+              "实体14"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系14",
+            "entities": [
+              "实体14",
+              "实体15"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系15",
+            "entities": [
+              "实体15",
+              "实体16"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系16",
+            "entities": [
+              "实体16",
+              "实体17"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系17",
+            "entities": [
+              "实体17",
+              "实体18"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系18",
+            "entities": [
+              "实体18",
+              "实体19"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系19",
+            "entities": [
+              "实体19",
+              "实体20"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系20",
+            "entities": [
+              "实体7",
+              "实体17"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系21",
+            "entities": [
+              "实体2",
+              "实体8"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系22",
+            "entities": [
+              "实体1",
+              "实体14"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系23",
+            "entities": [
+              "实体3",
+              "实体11"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系24",
+            "entities": [
+              "实体7",
+              "实体10"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系25",
+            "entities": [
+              "实体3",
+              "实体18"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系26",
+            "entities": [
+              "实体14",
+              "实体17"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系27",
+            "entities": [
+              "实体4",
+              "实体7"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系28",
+            "entities": [
+              "实体8",
+              "实体13"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系29",
+            "entities": [
+              "实体9",
+              "实体15"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          }
+        ]
+      }
+    },
+    {
+      "group": "mixed",
+      "id": "mixed-20-43",
+      "spec": {
+        "title": "混合拓扑验证",
+        "entities": [
+          {
+            "name": "实体1",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体2",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体3",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体4",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体5",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体6",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体7",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体8",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体9",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体10",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体11",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体12",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体13",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体14",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体15",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体16",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体17",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体18",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体19",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          },
+          {
+            "name": "实体20",
+            "attrs": [
+              "*编号",
+              "名称"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "name": "联系1",
+            "entities": [
+              "实体1",
+              "实体2"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": [
+              "确认日期",
+              "业务状态"
+            ]
+          },
+          {
+            "name": "联系2",
+            "entities": [
+              "实体2",
+              "实体3"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系3",
+            "entities": [
+              "实体3",
+              "实体4"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系4",
+            "entities": [
+              "实体4",
+              "实体5"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系5",
+            "entities": [
+              "实体5",
+              "实体6"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系6",
+            "entities": [
+              "实体6",
+              "实体7"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系7",
+            "entities": [
+              "实体7",
+              "实体8"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系8",
+            "entities": [
+              "实体8",
+              "实体9"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系9",
+            "entities": [
+              "实体9",
+              "实体10"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系10",
+            "entities": [
+              "实体10",
+              "实体11"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系11",
+            "entities": [
+              "实体11",
+              "实体12"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系12",
+            "entities": [
+              "实体12",
+              "实体13"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系13",
+            "entities": [
+              "实体13",
+              "实体14"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系14",
+            "entities": [
+              "实体14",
+              "实体15"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系15",
+            "entities": [
+              "实体15",
+              "实体16"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系16",
+            "entities": [
+              "实体16",
+              "实体17"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系17",
+            "entities": [
+              "实体17",
+              "实体18"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系18",
+            "entities": [
+              "实体18",
+              "实体19"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系19",
+            "entities": [
+              "实体19",
+              "实体20"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系20",
+            "entities": [
+              "实体4",
+              "实体17"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系21",
+            "entities": [
+              "实体6",
+              "实体9"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系22",
+            "entities": [
+              "实体3",
+              "实体13"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系23",
+            "entities": [
+              "实体5",
+              "实体12"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系24",
+            "entities": [
+              "实体2",
+              "实体14"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系25",
+            "entities": [
+              "实体9",
+              "实体18"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系26",
+            "entities": [
+              "实体7",
+              "实体14"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系27",
+            "entities": [
+              "实体8",
+              "实体20"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系28",
+            "entities": [
+              "实体1",
+              "实体11"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          },
+          {
+            "name": "联系29",
+            "entities": [
+              "实体15",
+              "实体20"
+            ],
+            "card": [
+              "n",
+              "n"
+            ],
+            "attrs": []
+          }
+        ]
+      }
+    }
+  ]
+}

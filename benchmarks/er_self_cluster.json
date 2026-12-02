@@ -1,0 +1,122 @@
+[
+  {
+    "group": "self",
+    "id": "self-v0",
+    "counts": {
+      "entities": 1,
+      "relations": 3
+    },
+    "budget": {
+      "effort": 0.35,
+      "timeLimit": 3.0,
+      "layoutBudget": 20.0,
+      "parallel": false
+    },
+    "quality": {
+      "overlaps": 0,
+      "hits": 0,
+      "crossings": 0,
+      "pen": 0.0,
+      "labelConflicts": 0
+    },
+    "bends": 0,
+    "motif": null,
+    "geometry": {
+      "width": 2.0728,
+      "height": 1.9296,
+      "area": 3.9998,
+      "boxOccupancy": 0.439
+    },
+    "seconds": 0.0522
+  },
+  {
+    "group": "self",
+    "id": "self-v1",
+    "counts": {
+      "entities": 1,
+      "relations": 3
+    },
+    "budget": {
+      "effort": 0.35,
+      "timeLimit": 3.0,
+      "layoutBudget": 20.0,
+      "parallel": false
+    },
+    "quality": {
+      "overlaps": 0,
+      "hits": 0,
+      "crossings": 0,
+      "pen": 0.0,
+      "labelConflicts": 0
+    },
+    "bends": 0,
+    "motif": null,
+    "geometry": {
+      "width": 5.3717,
+      "height": 1.9659,
+      "area": 10.5603,
+      "boxOccupancy": 0.3753
+    },
+    "seconds": 0.2502
+  },
+  {
+    "group": "self",
+    "id": "self-v2",
+    "counts": {
+      "entities": 1,
+      "relations": 3
+    },
+    "budget": {
+      "effort": 0.35,
+      "timeLimit": 3.0,
+      "layoutBudget": 20.0,
+      "parallel": false
+    },
+    "quality": {
+      "overlaps": 0,
+      "hits": 0,
+      "crossings": 0,
+      "pen": 0.0,
+      "labelConflicts": 0
+    },
+    "bends": 0,
+    "motif": null,
+    "geometry": {
+      "width": 3.6165,
+      "height": 3.8128,
+      "area": 13.7889,
+      "boxOccupancy": 0.3237
+    },
+    "seconds": 0.4512
+  },
+  {
+    "group": "self",
+    "id": "self-v3",
+    "counts": {
+      "entities": 1,
+      "relations": 3
+    },
+    "budget": {
+      "effort": 0.5,
+      "timeLimit": 4.0,
+      "layoutBudget": 20.0,
+      "parallel": false
+    },
+    "quality": {
+      "overlaps": 0,
+      "hits": 0,
+      "crossings": 0,
+      "pen": null,
+      "labelConflicts": 0
+    },
+    "bends": 3,
+    "motif": null,
+    "geometry": {
+      "width": 11.7313,
+      "height": 7.0902,
+      "area": 83.1779,
+      "boxOccupancy": 0.2053
+    },
+    "seconds": 8.4353
+  }
+]

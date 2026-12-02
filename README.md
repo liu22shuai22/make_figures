@@ -229,6 +229,8 @@ python -X utf8 benchmark_er.py --baseline benchmarks/er_baseline.json --output e
 ```
 
 E-R 基线口径与 report-only 策略见 [排版基准说明](docs/er-layout-benchmark.md)。
+四类 E-R Motif 自动排版、通用兜底边界及阶段六对比见 [Motif 排版说明](docs/er-motifs.md)。
+独立变化场景回归：`python -X utf8 benchmark_er_generalization.py`（固定22例，无外部模型请求，输出 `benchmarks/er_generalization.json`，包含复现规格）。
 首次创建 E-R 基线才运行 `python -X utf8 benchmark_er.py`（默认写入 `benchmarks/er_baseline.json`）；日常回归使用上面的对比命令，保留原基线。
 
 Web / E-R 分档预算、冲突重搜与用例冲突出图门禁见 [阶段2排版说明](docs/layout-stage2.md)（`layout_budget.py` / `layout_quality.py`）。
