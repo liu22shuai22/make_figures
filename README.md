@@ -302,22 +302,6 @@ Third-party provider icons remain under their original licenses; see `frontend/s
 
 ---
 
-<div align="center">
-
-### Thank you for using Semantic Sand
-
-If this project is helpful to you, welcome to give us a ⭐ Star!
-
-[Docs](docs/testing-feedback.md) · [Issues](https://github.com/liu22shuai22/make_figures/issues/new/choose) · [Latest Release](https://github.com/liu22shuai22/make_figures/releases)
-
-<br />
-
-Built with ❤️ by [liu22shuai22](https://github.com/liu22shuai22)
-
-</div>
-
----
-
 ## Star History
 
 <div align="center">
@@ -329,5 +313,21 @@ Built with ❤️ by [liu22shuai22](https://github.com/liu22shuai22)
     <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=liu22shuai22/make_figures&type=Date" width="600" />
   </picture>
 </a>
+
+</div>
+
+---
+
+<div align="center">
+
+### Thank you for using Semantic Sand
+
+If this project is helpful to you, welcome to give us a ⭐ Star!
+
+[Docs](docs/testing-feedback.md) · [Issues](https://github.com/liu22shuai22/make_figures/issues/new/choose) · [Latest Release](https://github.com/liu22shuai22/make_figures/releases)
+
+<br />
+
+Built with ❤️ by [liu22shuai22](https://github.com/liu22shuai22)
 
 </div>
