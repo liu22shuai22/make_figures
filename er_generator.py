@@ -3508,7 +3508,7 @@ def _radial_forest_positions(trees, roots, widths, spacing, aspect, layer, phase
     return positions
 
 
-def _connected_overview_fallback(model, page_width, deadline):
+def _connected_overview_fallback(model, page_width, deadline, *, tree_mode='input'):
     """保留每个连通分量的生成树，仅将成环的端点改接同名叶节点。"""
     import networkx as nx
 
@@ -3522,6 +3522,9 @@ def _connected_overview_fallback(model, page_width, deadline):
                 cuts.append((k, i))
             else:
                 components.union(diamond, node)
+    if tree_mode == 'balanced':
+        from er_skeleton import balanced_cuts
+        cuts = balanced_cuts(model)
     visual = _reference_model(model, cuts)
     visual["rels"] = [dict(relation, self=False) for relation in visual["rels"]]
     visual["rel_w"] = [max(DW, 1.4 * tw(relation["name"]) + 0.14) for relation in visual["rels"]]
@@ -3546,6 +3549,8 @@ def _connected_overview_fallback(model, page_width, deadline):
                 best, best_score = candidate, rank
 
     radial = itertools.product((3.5, 4.2, 4.9, 5.6), (1.35, 1.6), (0.9, 1.0), (0, math.pi / 6, math.pi / 3))
+    if tree_mode == 'balanced':
+        radial = ()
     for spacing, aspect, layer, phase in radial:
         if time.monotonic() >= deadline - 0.9:
             break
@@ -3555,6 +3560,8 @@ def _connected_overview_fallback(model, page_width, deadline):
             consider(candidate)
 
     layered = itertools.product((0.30, 0.65), (1.20, 1.75, 2.45), ("balanced", "down", "right"))
+    if tree_mode == 'balanced':
+        layered = itertools.product((0.65, 0.30), (2.45, 1.75, 1.20), ("balanced", "down", "right"))
     for gap, layer, direction in layered:
         if time.monotonic() >= deadline - (1.15 if best is not None else 0):
             break
@@ -3972,7 +3979,7 @@ def layout_overview(model, *, page_width=None, effort=1.5, seed=0, time_limit=45
             from er_motifs import choose_motif_scene, manual_self_scene
             base = choose_motif_scene(model, topology[1], page_width)
             if base is not None:
-                scene = manual_self_scene(model, base, positions, relation_positions or {})
+                scene = manual_self_scene(model, base, positions, relation_positions or {}, attribute_positions)
         if scene is None:
             scene = compose(model, positions, relation_positions, attribute_positions)
         if any(boxes_overlap(entity, other) for i, entity in enumerate(scene["ents"])
@@ -4046,6 +4053,17 @@ def render_spec(model, output_dir=None, *, image_format="png", font=None, dpi=30
                                            time_limit=time_limit, parallel=parallel, positions=positions,
                                            render_deadline=render_deadline, relation_positions=relation_positions,
                                            attribute_positions=attribute_positions)
+            if positions is None and page_width is None:
+                from er_aspect import fit_overview_ratio, reinsert_nodes, compact_reference_leaves
+                ratio = canvas_ratio[0]/canvas_ratio[1] if canvas_ratio else None
+                display = scene.get('display_model', model)
+                if ratio:
+                    scene = fit_overview_ratio(display, scene, ratio,
+                                               min(render_deadline, time.monotonic()+.35))
+                scene = reinsert_nodes(display, scene, ratio,
+                                       min(render_deadline, time.monotonic()+1.0))
+                scene = compact_reference_leaves(display, scene,
+                    min(render_deadline, time.monotonic()+1.0), ratio)
             filename = f"图{chapter}-{len(model['ents']) + 1}_整体ER图.{image_format}"
             draw(filename, None, draw_er, model, scene, page_width=page_width, manual=positions is not None,
                  canvas_ratio=canvas_ratio)

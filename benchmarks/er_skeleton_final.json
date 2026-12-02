@@ -1,0 +1,852 @@
+{
+  "planned": 31,
+  "cases": [
+    {
+      "id": "new-20-911",
+      "eligible": true,
+      "adopted": false,
+      "referencesBefore": 12,
+      "referencesAfter": 12,
+      "semanticsPreserved": true,
+      "before": [
+        1428.2311305029905,
+        329.3218634814676,
+        51.66301498844304
+      ],
+      "after": [
+        1428.2311305029905,
+        329.3218634814676,
+        51.66301498844304
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "binary-v0",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        3.4596000000000005,
+        1.8972000000000002,
+        0.26000000000000023
+      ],
+      "after": [
+        3.4596000000000005,
+        1.8972000000000002,
+        0.26000000000000023
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "binary-v1",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        14.99754711111111,
+        7.2031600000000005,
+        0.51
+      ],
+      "after": [
+        14.99754711111111,
+        7.2031600000000005,
+        0.51
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "binary-v2",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        8.827088585069445,
+        5.139902083333334,
+        2.9229352688588097
+      ],
+      "after": [
+        8.827088585069445,
+        5.139902083333334,
+        2.9229352688588097
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "binary-v3",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        181.5307111111111,
+        23.308866666666667,
+        22.99038994685789
+      ],
+      "after": [
+        181.5307111111111,
+        23.308866666666667,
+        22.99038994685789
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "parallel-v0",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        15.180764062500002,
+        14.851206250000002,
+        10.214027868587381
+      ],
+      "after": [
+        15.180764062500002,
+        14.851206250000002,
+        10.214027868587381
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "parallel-v1",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        32.5018537598158,
+        16.00223548424364,
+        11.412585556399717
+      ],
+      "after": [
+        32.5018537598158,
+        16.00223548424364,
+        11.412585556399717
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 4,
+      "bendsAfter": 4,
+      "countsPreserved": true
+    },
+    {
+      "id": "parallel-v2",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        36.84902283873722,
+        32.52110536613167,
+        23.15290438169375
+      ],
+      "after": [
+        36.84902283873722,
+        32.52110536613167,
+        23.15290438169375
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "parallel-v3",
+      "eligible": true,
+      "adopted": false,
+      "referencesBefore": 3,
+      "referencesAfter": 3,
+      "semanticsPreserved": true,
+      "before": [
+        820.4625354294539,
+        103.30945891011561,
+        94.80800890656404
+      ],
+      "after": [
+        820.4625354294539,
+        103.30945891011561,
+        94.80800890656404
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "ternary-v0",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        9.323134378341004,
+        7.614368397985797,
+        1.945157995309783
+      ],
+      "after": [
+        9.323134378341004,
+        7.614368397985797,
+        1.945157995309783
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "ternary-v1",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        34.77130082015793,
+        22.4841914400752,
+        4.556467620392713
+      ],
+      "after": [
+        34.77130082015793,
+        22.4841914400752,
+        4.556467620392713
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "ternary-v2",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        11.89491535999815,
+        6.1031860529533155,
+        2.732344351740213
+      ],
+      "after": [
+        11.89491535999815,
+        6.1031860529533155,
+        2.732344351740213
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "ternary-v3",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        102.54930962258642,
+        23.957980489171327,
+        12.509505071774365
+      ],
+      "after": [
+        102.54930962258642,
+        23.957980489171327,
+        12.509505071774365
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "self-v0",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        3.7602987452980625,
+        3.6714140986781314,
+        1.4807087704269921
+      ],
+      "after": [
+        3.7602987452980625,
+        3.6714140986781314,
+        1.4807087704269921
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "self-v1",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        13.94759571073011,
+        9.277920135789795,
+        5.060735926534124
+      ],
+      "after": [
+        13.94759571073011,
+        9.277920135789795,
+        5.060735926534124
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "self-v2",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        12.390453292015728,
+        11.154980655429576,
+        6.174188399707274
+      ],
+      "after": [
+        12.390453292015728,
+        11.154980655429576,
+        6.174188399707274
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "self-v3",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        134.39353252737868,
+        52.2510244694367,
+        36.73572296117341
+      ],
+      "after": [
+        134.39353252737868,
+        52.2510244694367,
+        36.73572296117341
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "mixed-6-17",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        21.573842652363002,
+        16.286281375055705,
+        5.506988214597801
+      ],
+      "after": [
+        21.573842652363002,
+        16.286281375055705,
+        5.506988214597801
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "mixed-6-43",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        38.16353614302685,
+        21.159047725994512,
+        12.153267572442031
+      ],
+      "after": [
+        38.16353614302685,
+        21.159047725994512,
+        12.153267572442031
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "mixed-12-17",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        46.23981638066219,
+        45.66436482655449,
+        22.805699726537934
+      ],
+      "after": [
+        46.23981638066219,
+        45.66436482655449,
+        22.805699726537934
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "mixed-12-43",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        75.20207850560189,
+        31.72645521159064,
+        19.76109983195761
+      ],
+      "after": [
+        75.20207850560189,
+        31.72645521159064,
+        19.76109983195761
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 3,
+      "bendsAfter": 3,
+      "countsPreserved": true
+    },
+    {
+      "id": "mixed-20-17",
+      "eligible": true,
+      "adopted": false,
+      "referencesBefore": 2,
+      "referencesAfter": 2,
+      "semanticsPreserved": true,
+      "before": [
+        106.20789361780074,
+        81.15020126797614,
+        39.01494561926306
+      ],
+      "after": [
+        106.20789361780074,
+        81.15020126797614,
+        39.01494561926306
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "mixed-20-43",
+      "eligible": true,
+      "adopted": false,
+      "referencesBefore": 2,
+      "referencesAfter": 2,
+      "semanticsPreserved": true,
+      "before": [
+        107.1807842827329,
+        99.57588438681057,
+        33.96679572281504
+      ],
+      "after": [
+        107.1807842827329,
+        99.57588438681057,
+        33.96679572281504
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "new-12-101",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        85.03471194462068,
+        66.9960368617811,
+        33.15368820017173
+      ],
+      "after": [
+        85.03471194462068,
+        66.9960368617811,
+        33.15368820017173
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "new-12-307",
+      "eligible": true,
+      "adopted": false,
+      "referencesBefore": 1,
+      "referencesAfter": 1,
+      "semanticsPreserved": true,
+      "before": [
+        174.8192652304634,
+        76.72595878234144,
+        42.90130595020255
+      ],
+      "after": [
+        174.8192652304634,
+        76.72595878234144,
+        42.90130595020255
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 1,
+      "bendsAfter": 1,
+      "countsPreserved": true
+    },
+    {
+      "id": "new-12-911",
+      "eligible": true,
+      "adopted": false,
+      "referencesBefore": 1,
+      "referencesAfter": 1,
+      "semanticsPreserved": true,
+      "before": [
+        127.08475025372229,
+        89.37639092948808,
+        39.50864906067469
+      ],
+      "after": [
+        127.08475025372229,
+        89.37639092948808,
+        39.50864906067469
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "new-16-101",
+      "eligible": true,
+      "adopted": false,
+      "referencesBefore": 2,
+      "referencesAfter": 2,
+      "semanticsPreserved": true,
+      "before": [
+        196.51131219514096,
+        89.18051078383533,
+        54.54459473044682
+      ],
+      "after": [
+        196.51131219514096,
+        89.18051078383533,
+        54.54459473044682
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "new-16-307",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        72.73540534937064,
+        55.99955630247888,
+        33.37588670877142
+      ],
+      "after": [
+        72.73540534937064,
+        55.99955630247888,
+        33.37588670877142
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 1,
+      "bendsAfter": 1,
+      "countsPreserved": true
+    },
+    {
+      "id": "new-16-911",
+      "eligible": true,
+      "adopted": false,
+      "referencesBefore": 1,
+      "referencesAfter": 1,
+      "semanticsPreserved": true,
+      "before": [
+        130.27964304471388,
+        97.95049422226397,
+        39.71840218800551
+      ],
+      "after": [
+        130.27964304471388,
+        97.95049422226397,
+        39.71840218800551
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "new-20-101",
+      "eligible": true,
+      "adopted": false,
+      "referencesBefore": 1,
+      "referencesAfter": 1,
+      "semanticsPreserved": true,
+      "before": [
+        165.48840075981343,
+        132.4277781385985,
+        58.30419052731849
+      ],
+      "after": [
+        165.48840075981343,
+        132.4277781385985,
+        58.30419052731849
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 0,
+      "bendsAfter": 0,
+      "countsPreserved": true
+    },
+    {
+      "id": "new-20-307",
+      "eligible": false,
+      "adopted": false,
+      "referencesBefore": 0,
+      "referencesAfter": 0,
+      "semanticsPreserved": true,
+      "before": [
+        141.47901619348508,
+        115.57996587465412,
+        57.16578347090454
+      ],
+      "after": [
+        141.47901619348508,
+        115.57996587465412,
+        57.16578347090454
+      ],
+      "conflicts": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bendsBefore": 1,
+      "bendsAfter": 1,
+      "countsPreserved": true
+    }
+  ],
+  "summary": {
+    "completed": 31,
+    "failed": 0,
+    "eligible": 9,
+    "adopted": 0,
+    "zeroConflicts": 31,
+    "semanticsPreserved": 31,
+    "referenceIncreases": 0
+  },
+  "decision": "Keep experimental; do not enable by default."
+}

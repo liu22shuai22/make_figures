@@ -238,7 +238,7 @@ def compact_self_clusters(model, scene, deadline, page_width=None):
     return best
 
 
-def manual_self_scene(model, base, positions, relation_positions):
+def manual_self_scene(model, base, positions, relation_positions, attribute_positions=None):
     """Rebase checked motif geometry, retaining its fans and distinct ports."""
     import er_generator as er
     if len(model['ents']) != 1 or not all(r['self'] for r in model['rels']):
@@ -257,8 +257,15 @@ def manual_self_scene(model, base, positions, relation_positions):
     for b in base['boxes']:
         dx, dy = entity_delta if b[4] == 'e' else shifts[b[5]]
         scene['boxes'].append((b[0]+dx,b[1]+dy,*b[2:]))
+    if attribute_positions is not None:
+        counts = {}
+        for bi, k, _ in scene['attrs']:
+            index = counts.get(k, 0)
+            counts[k] = index+1
+            scene['boxes'][bi] = (*attribute_positions[k][index], *scene['boxes'][bi][2:])
     scene['paths'], scene['segs'] = [], []
     diamonds = {b[5]: b for b in scene['boxes'] if b[4] == 'd'}
+    attr_indices = {}
     for seg, path in zip(base['segs'], base['paths']):
         dx, dy = shifts[seg[4]]
         entity = seg[5] >= 0
@@ -269,6 +276,16 @@ def manual_self_scene(model, base, positions, relation_positions):
         # Preserve the original distinct entity port; reclip only the diamond start.
         moved[0] = er._edge_port(diamonds[seg[4]][:2], moved[1], diamonds[seg[4]])
         scene['paths'].append(tuple(moved))
+        if not entity and attribute_positions is not None:
+            k = seg[4]
+            index = attr_indices.get(k, 0)
+            attr_indices[k] = index+1
+            point = attribute_positions[k][index]
+            box_index = [bi for bi, rel, _ in scene['attrs'] if rel == k][index]
+            target = scene['boxes'][box_index]
+            source = diamonds[k]
+            scene['segs'][-1] = (*source[:2], *point, k, -1)
+            scene['paths'][-1] = er._visible_path((source[:2], tuple(point)), source, target)
     scene.pop('positions', None)
     scene['P'] = positions
     scene['labels'] = er.layout_cardinality_labels(model, scene, scene['paths'])

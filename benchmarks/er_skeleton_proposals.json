@@ -1,0 +1,498 @@
+[
+  {
+    "id": "binary-v0",
+    "proposalFound": true,
+    "metrics": [
+      3.489192738585544,
+      1.9052968601308302,
+      0.2679380981674805
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "binary-v1",
+    "proposalFound": true,
+    "metrics": [
+      14.087511111111114,
+      6.96107474162895,
+      0.9453116915968747
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "binary-v2",
+    "proposalFound": true,
+    "metrics": [
+      5.017576990273474,
+      3.8527690471550256,
+      1.5505772864312006
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": true
+  },
+  {
+    "id": "binary-v3",
+    "proposalFound": true,
+    "metrics": [
+      71.4585344742323,
+      13.600316517919014,
+      9.271655807391236
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": true
+  },
+  {
+    "id": "parallel-v0",
+    "proposalFound": true,
+    "metrics": [
+      10.179004333834259,
+      8.23135604416783,
+      2.5924060424741358
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": true
+  },
+  {
+    "id": "parallel-v1",
+    "proposalFound": true,
+    "metrics": [
+      46.31274684861113,
+      24.48333727213179,
+      7.366005238930794
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "parallel-v2",
+    "proposalFound": true,
+    "metrics": [
+      52.38045896042775,
+      19.685581497409384,
+      11.78498122214517
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": true
+  },
+  {
+    "id": "parallel-v3",
+    "proposalFound": true,
+    "metrics": [
+      532.0324751919226,
+      144.02303732290258,
+      57.9174282290095
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "ternary-v0",
+    "proposalFound": true,
+    "metrics": [
+      3.384447270767378,
+      2.9434575619552064,
+      0.7290023956078913
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": true
+  },
+  {
+    "id": "ternary-v1",
+    "proposalFound": true,
+    "metrics": [
+      18.261377777777785,
+      7.441286724383747,
+      1.3716892637650127
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": true
+  },
+  {
+    "id": "ternary-v2",
+    "proposalFound": true,
+    "metrics": [
+      8.513950646774198,
+      5.084123904948628,
+      1.9278745398485502
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": true
+  },
+  {
+    "id": "ternary-v3",
+    "proposalFound": true,
+    "metrics": [
+      111.09094192658212,
+      16.442378641923447,
+      12.704524508268802
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "self-v0",
+    "proposalFound": true,
+    "metrics": [
+      10.90428305328528,
+      6.472213352601,
+      1.5515726274601218
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "self-v1",
+    "proposalFound": true,
+    "metrics": [
+      61.511155889241905,
+      17.46333501674688,
+      3.514529997191423
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "self-v2",
+    "proposalFound": true,
+    "metrics": [
+      40.668316518894756,
+      17.205600666392623,
+      6.7787420334924
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "self-v3",
+    "proposalFound": true,
+    "metrics": [
+      461.97437454979513,
+      80.04260588889768,
+      53.91143209630493
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "mixed-6-17",
+    "proposalFound": true,
+    "metrics": [
+      23.2962520583271,
+      16.892992769305128,
+      3.9108814266492535
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "mixed-6-43",
+    "proposalFound": true,
+    "metrics": [
+      25.895977350115597,
+      18.421198369683733,
+      4.537956523922161
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": true
+  },
+  {
+    "id": "mixed-12-17",
+    "proposalFound": true,
+    "metrics": [
+      61.78260744527623,
+      44.64588646997107,
+      18.06015353394024
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "mixed-12-43",
+    "proposalFound": true,
+    "metrics": [
+      62.84207527394408,
+      45.02540233482362,
+      16.40828854652172
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "mixed-20-17",
+    "proposalFound": true,
+    "metrics": [
+      200.9821293968316,
+      190.28050808614984,
+      55.256322877115565
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "mixed-20-43",
+    "proposalFound": true,
+    "metrics": [
+      190.07806013439995,
+      91.08486012430744,
+      25.97398831113395
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": true
+  },
+  {
+    "id": "new-12-101",
+    "proposalFound": true,
+    "metrics": [
+      369.87543882804823,
+      206.07307690176145,
+      61.23339578313737
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "new-12-307",
+    "proposalFound": true,
+    "metrics": [
+      264.9693167887679,
+      103.94260730267898,
+      40.562247752748725
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "new-12-911",
+    "proposalFound": true,
+    "metrics": [
+      227.8826842300106,
+      213.43928513150357,
+      51.30306374938394
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "new-16-101",
+    "proposalFound": true,
+    "metrics": [
+      523.7895185643373,
+      147.1429269871418,
+      57.41268222267478
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "new-16-307",
+    "proposalFound": true,
+    "metrics": [
+      311.59310400000004,
+      229.1192717980732,
+      69.30815508978503
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "new-16-911",
+    "proposalFound": true,
+    "metrics": [
+      311.59310400000004,
+      268.66153537598285,
+      77.64518058398056
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "new-20-101",
+    "proposalFound": true,
+    "metrics": [
+      175.40201500103203,
+      127.9512855400389,
+      38.30316034969922
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": true
+  },
+  {
+    "id": "new-20-307",
+    "proposalFound": true,
+    "metrics": [
+      477.15815160249997,
+      305.9903170425713,
+      79.89679388695009
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  },
+  {
+    "id": "new-20-911",
+    "proposalFound": true,
+    "metrics": [
+      2026.0270299763383,
+      850.2590318525824,
+      134.82798174918156
+    ],
+    "conflicts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "meetsGate": false
+  }
+]

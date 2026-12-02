@@ -22,6 +22,7 @@ interface WorkbenchTopbarProps {
   onDiagramKindChange: (kind: DiagramKind) => void
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
   onRender: () => void
+  onStopGeneration: () => void
   onOpenApiPlatform: () => void
   onUsage: () => void
   onLogin: () => void
@@ -42,6 +43,7 @@ export default function WorkbenchTopbar({
   onDiagramKindChange,
   onFileChange,
   onRender,
+  onStopGeneration,
   onOpenApiPlatform,
   onUsage,
   onLogin,
@@ -90,6 +92,7 @@ export default function WorkbenchTopbar({
           </span>
         )}
 
+        {generating && <button type="button" className="btn" onClick={onStopGeneration} data-testid="stop-generation">{t.stopGeneration}</button>}
         {!emptyDraft && (
           <button
             type="button"

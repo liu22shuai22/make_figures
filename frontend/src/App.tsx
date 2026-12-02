@@ -205,6 +205,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   // 状态更新是异步的，用 ref 同步拦住连点导致的重复提交
   const submitting = useRef(false)
   const generatingRef = useRef(false)
+  const generationController = useRef<AbortController | null>(null)
   const originalResult = useRef<RenderResult | null>(null)
   const originalUcResult = useRef<RenderResult | null>(null)
   const currentSpec = useRef(spec)
@@ -305,6 +306,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   const renderDraft = useCallback(async (
     snapshot: SpecDraft, positions?: DiagramPositions, commit?: () => boolean, relationPositions?: RelationPositions,
     attributePositions?: [number, number][][],
+    options?: Pick<WorkbenchDraftSnapshot, 'format' | 'ratio' | 'renderStyle'> & { signal?: AbortSignal },
   ) => {
     if (submitting.current) return false
     if (!token) {
@@ -313,7 +315,9 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     }
     // 校验错误已由上方校验条展示，不再叠一条同义错误
     if (validateSpec(snapshot).some((issue) => issue.level === 'error')) return false
-    const targetFormat = format
+    const targetFormat = options?.format ?? format
+    const targetRatio = options?.ratio ?? ratio
+    const targetStyle = options?.renderStyle ?? renderStyle
     submitting.current = true
     setLoading(true)
     setError(null)
@@ -321,7 +325,8 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     try {
       const payload = toJsonSpec(snapshot, positions, relationPositions)
       if (positions && attributePositions) payload.attributePositions = attributePositions
-      const response = await renderSpec(payload, targetFormat, ratio, token, renderStyle)
+      const response = await renderSpec(payload, targetFormat, targetRatio, token, targetStyle, options?.signal)
+      options?.signal?.throwIfAborted()
       if (commit && !commit()) return false
       setLayoutFeedback(current => ({ ...current, 'er': response.layoutQuality }))
       const nextPositions = positions && Object.fromEntries(
@@ -339,9 +344,9 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
         snapshot.relations.flatMap((r, i) => r.attrs.map((a, j) => [a.id, attributePositions[i][j]])),
       ) : undefined)
       const nextResult: RenderResult = {
-        style: { ...renderStyle },
+        style: { ...targetStyle },
         format: targetFormat,
-        ratio,
+        ratio: targetRatio,
         signature: `${signatureOf(snapshot, positions, relationPositions, attributePositions)}|${targetFormat}`,
         renderedAt: Date.now(),
         overview: response.overview,
@@ -355,6 +360,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       )
       return true
     } catch (caught) {
+      if (options?.signal?.aborted) return false
       setLayoutFeedback(current => ({ ...current, 'er': caught instanceof ApiError ? caught.layoutQuality : undefined }))
       // 失败时不动 result，上一次成功的预览继续留在右侧
       const detail = caught instanceof ApiError ? caught.message : ((caught as Error)?.message ?? copy.current.unknownError)
@@ -429,6 +435,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     positions?: DiagramPositions,
     commit?: () => boolean,
     labelPositions?: RelationPositions,
+    options?: Pick<WorkbenchDraftSnapshot, 'format' | 'ratio' | 'renderStyle'> & { signal?: AbortSignal },
   ) => {
     if (submitting.current) return false
     if (!token) {
@@ -436,13 +443,16 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       return false
     }
     if (validateUseCaseSpec(snapshot).some((issue) => issue.level === 'error')) return false
-    const targetFormat = format
+    const targetFormat = options?.format ?? format
+    const targetRatio = options?.ratio ?? ratio
+    const targetStyle = options?.renderStyle ?? renderStyle
     submitting.current = true
     setLoading(true)
     setError(null)
     setLayoutFeedback(current => ({ ...current, 'usecase': undefined }))
     try {
-      const response = await renderUseCaseSpec(toUseCaseJson(snapshot, positions, labelPositions), targetFormat, ratio, token, renderStyle)
+      const response = await renderUseCaseSpec(toUseCaseJson(snapshot, positions, labelPositions), targetFormat, targetRatio, token, targetStyle, options?.signal)
+      options?.signal?.throwIfAborted()
       if (commit && !commit()) return false
       setLayoutFeedback(current => ({ ...current, 'usecase': response.layoutQuality }))
       const nodes = [
@@ -461,9 +471,9 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
         : undefined
       setUcLabelPositionsById((current) => current === ucLabelPositionsById ? nextLabels : current)
       const nextResult: RenderResult = {
-        style: { ...renderStyle },
+        style: { ...targetStyle },
         format: targetFormat,
-        ratio,
+        ratio: targetRatio,
         signature: `${signatureOfUseCase(snapshot, positions, labelPositions)}|${targetFormat}`,
         renderedAt: Date.now(),
         overview: response.overview,
@@ -475,6 +485,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       setTab('overview')
       return true
     } catch (caught) {
+      if (options?.signal?.aborted) return false
       setLayoutFeedback(current => ({ ...current, 'usecase': caught instanceof ApiError ? caught.layoutQuality : undefined }))
       const detail = caught instanceof ApiError ? caught.message : ((caught as Error)?.message ?? copy.current.unknownError)
       const needLogin = caught instanceof ApiError && caught.status === 401
@@ -583,7 +594,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       const labels = snapshot.usecase.spec.dependencies.map(
         ({ id }) => snapshot.usecase.labelPositionsById?.[id] ?? null,
       )
-      return renderUseCaseDraft(snapshot.usecase.spec, positions, undefined, labels)
+      return renderUseCaseDraft(snapshot.usecase.spec, positions, undefined, labels, snapshot)
     }
     if (isEmptyErSpec(snapshot.er.spec)) return false
     if (validateSpec(snapshot.er.spec).some((issue) => issue.level === 'error')) return false
@@ -591,7 +602,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     const relationPositions = snapshot.er.spec.relations.map(
       ({ id }) => snapshot.er.relationPositionsById?.[id] ?? null,
     )
-    return renderDraft(snapshot.er.spec, positions, undefined, relationPositions, attributePoints(snapshot.er.spec, snapshot.er.attributePositionsById))
+    return renderDraft(snapshot.er.spec, positions, undefined, relationPositions, attributePoints(snapshot.er.spec, snapshot.er.attributePositionsById), snapshot)
   }, [renderDraft, renderUseCaseDraft, token])
 
   const applyHydratedSnapshot = useCallback((snapshot: WorkbenchDraftSnapshot) => {
@@ -752,13 +763,16 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
         }
       }
 
+      const controller = new AbortController()
+      generationController.current = controller
       generatingRef.current = true
       setGenerating(true)
       setUcDescribeError(null)
       setError(null)
       setNotice(null)
       try {
-        const { spec: rawSpec, reviewNotes, acceptance } = await generateUseCaseSpec(text, token)
+        const { spec: rawSpec, reviewNotes, acceptance } = await generateUseCaseSpec(text, token, controller.signal)
+        controller.signal.throwIfAborted()
         const parsed = parseUseCaseSpec(rawSpec)
         if (!parsed.ok) {
           setError({
@@ -786,6 +800,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
           setError({ title: copy.current.modelSpecBad, detail: acceptance.findings.map(f => f.message).join('；'), keptPreview: true })
         }
         const rendered = acceptance?.status === 'rejected_structure' ? false : await renderUseCaseDraft(parsed.spec, undefined, () => {
+          controller.signal.throwIfAborted()
           if (
             currentUcSpec.current !== ucSpec &&
             !window.confirm(copy.current.confirmReplaceWhileWaiting)
@@ -795,7 +810,8 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
           }
           adoptSpec()
           return true
-        })
+        }, undefined, { format, ratio, renderStyle, signal: controller.signal })
+        controller.signal.throwIfAborted()
         if (cancelled) {
           setNotice({ title: copy.current.cancelledKeepDraft, items: [] })
           return
@@ -830,6 +846,10 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
               } : undefined,
         })
       } catch (caught) {
+        if (controller.signal.aborted) {
+          setNotice({ title: copy.current.generationStopped, items: [copy.current.generationStopHint] })
+          return
+        }
         const detail = caught instanceof ApiError ? caught.message : ((caught as Error)?.message ?? copy.current.unknownError)
         const needLogin = caught instanceof ApiError && caught.status === 401
         setError({
@@ -839,6 +859,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
           keptPreview: true,
         })
       } finally {
+        generationController.current = null
         generatingRef.current = false
         setGenerating(false)
       }
@@ -871,13 +892,16 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       }
     }
 
+    const controller = new AbortController()
+    generationController.current = controller
     generatingRef.current = true
     setGenerating(true)
     setDescribeError(null)
     setError(null)
     setNotice(null)
     try {
-      const { spec: rawSpec, acceptance } = await generateSpec(text, token)
+      const { spec: rawSpec, acceptance } = await generateSpec(text, token, controller.signal)
+      controller.signal.throwIfAborted()
       const parsed = parseSpec(rawSpec)
       if (!parsed.ok) {
         setError({
@@ -902,6 +926,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
         setError({ title: copy.current.modelSpecBad, detail: acceptance.findings.map(f => f.message).join('；'), keptPreview: true })
       }
       const rendered = acceptance?.status === 'rejected_structure' ? false : await renderDraft(parsed.spec, undefined, () => {
+        controller.signal.throwIfAborted()
         if (currentSpec.current !== spec && !window.confirm(copy.current.confirmReplaceWhileWaiting)) {
           cancelled = true
           return false
@@ -909,7 +934,8 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
         adoptSpec()
         lastGeneratedSpec.current = parsed.spec
         return true
-      })
+      }, undefined, undefined, { format, ratio, renderStyle, signal: controller.signal })
+      controller.signal.throwIfAborted()
       if (cancelled) {
         setNotice({ title: copy.current.cancelledKeepDraft, items: [] })
         return
@@ -935,6 +961,10 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
             } : undefined,
       })
     } catch (caught) {
+      if (controller.signal.aborted) {
+        setNotice({ title: copy.current.generationStopped, items: [copy.current.generationStopHint] })
+        return
+      }
       const detail = caught instanceof ApiError ? caught.message : ((caught as Error)?.message ?? copy.current.unknownError)
       const needLogin = caught instanceof ApiError && caught.status === 401
       setError({
@@ -944,6 +974,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
         keptPreview: true,
       })
     } finally {
+      generationController.current = null
       generatingRef.current = false
       setGenerating(false)
     }
@@ -958,7 +989,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     savedPositions,
     renderDraft,
     renderUseCaseDraft,
-    token,
+    token, format, ratio, renderStyle,
   ])
 
   // 失败提示在编辑区顶部，用户可能正看着下方的预览，自动滚回顶部让整条提示可见
@@ -1446,6 +1477,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
         diagramKind={diagramKind}
         isUseCase={isUseCase}
         generating={generating}
+        onStopGeneration={() => generationController.current?.abort()}
         loading={loading}
         emptyDraft={emptyDraft}
         blocked={blocked}

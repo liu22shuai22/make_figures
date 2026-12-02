@@ -1,0 +1,219 @@
+{
+  "cases": [
+    {
+      "id": "new-12-101",
+      "entities": 12,
+      "relations": 20,
+      "ratio": null,
+      "pixels": [
+        2417,
+        1990
+      ],
+      "ratioCorrect": true,
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "referenceCount": 0,
+      "countsPreserved": true,
+      "seconds": 23.257
+    },
+    {
+      "id": "new-12-307",
+      "entities": 12,
+      "relations": 20,
+      "ratio": [
+        16,
+        9
+      ],
+      "pixels": [
+        3456,
+        1944
+      ],
+      "ratioCorrect": true,
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "referenceCount": 1,
+      "countsPreserved": true,
+      "seconds": 19.163
+    },
+    {
+      "id": "new-12-911",
+      "entities": 12,
+      "relations": 20,
+      "ratio": [
+        4,
+        3
+      ],
+      "pixels": [
+        4008,
+        3006
+      ],
+      "ratioCorrect": true,
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "referenceCount": 1,
+      "countsPreserved": true,
+      "seconds": 16.5
+    },
+    {
+      "id": "new-16-101",
+      "entities": 16,
+      "relations": 25,
+      "ratio": null,
+      "pixels": [
+        3674,
+        2739
+      ],
+      "ratioCorrect": true,
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "referenceCount": 2,
+      "countsPreserved": true,
+      "seconds": 19.333
+    },
+    {
+      "id": "new-16-307",
+      "entities": 16,
+      "relations": 25,
+      "ratio": [
+        16,
+        9
+      ],
+      "pixels": [
+        3984,
+        2241
+      ],
+      "ratioCorrect": true,
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "referenceCount": 0,
+      "countsPreserved": true,
+      "seconds": 25.062
+    },
+    {
+      "id": "new-16-911",
+      "entities": 16,
+      "relations": 25,
+      "ratio": [
+        4,
+        3
+      ],
+      "pixels": [
+        4164,
+        3123
+      ],
+      "ratioCorrect": true,
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "referenceCount": 1,
+      "countsPreserved": true,
+      "seconds": 19.79
+    },
+    {
+      "id": "new-20-101",
+      "entities": 20,
+      "relations": 30,
+      "ratio": null,
+      "pixels": [
+        6201,
+        2757
+      ],
+      "ratioCorrect": true,
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "referenceCount": 1,
+      "countsPreserved": true,
+      "seconds": 20.213
+    },
+    {
+      "id": "new-20-307",
+      "entities": 20,
+      "relations": 30,
+      "ratio": [
+        16,
+        9
+      ],
+      "pixels": [
+        4976,
+        2799
+      ],
+      "ratioCorrect": true,
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "referenceCount": 0,
+      "countsPreserved": true,
+      "seconds": 27.833
+    },
+    {
+      "id": "new-20-911",
+      "entities": 20,
+      "relations": 30,
+      "ratio": [
+        4,
+        3
+      ],
+      "pixels": [
+        5628,
+        4221
+      ],
+      "ratioCorrect": true,
+      "quality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "referenceCount": 12,
+      "countsPreserved": true,
+      "seconds": 8.642
+    }
+  ],
+  "planned": 9,
+  "summary": {
+    "completed": 9,
+    "failed": 0,
+    "zeroConflicts": 9,
+    "withReferences": 6,
+    "maxReferences": 12
+  }
+}

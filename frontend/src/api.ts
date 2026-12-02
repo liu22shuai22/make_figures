@@ -415,9 +415,10 @@ interface RenderResponse {
  * POST /api/render，查询参数指定图片格式和整体图画布比例。
  * 请求体直接是规格对象；响应里 overview/entities 的 url 都是 data URL。
  */
-export async function renderSpec(payload: JsonSpec, format: ImageFormat | 'pdf', ratio: CanvasRatio, token: string, style?: RenderStyle): Promise<RenderResponse> {
+export async function renderSpec(payload: JsonSpec, format: ImageFormat | 'pdf', ratio: CanvasRatio, token: string, style?: RenderStyle, signal?: AbortSignal): Promise<RenderResponse> {
   const query = new URLSearchParams({ format, aspect: ratio })
   const result = await postJson(`/api/render?${query}`, { ...payload, renderStyle: style }, {
+    signal,
     token,
     timeoutMs: RENDER_TIMEOUT_MS,
     timeoutMessage: '请求超时（90 秒），后端可能正忙，请稍后重试。',
@@ -498,11 +499,12 @@ function messageForGenerateFailure(status: number, detail: unknown, rawBody: str
  * POST /api/generate  { "text": "..." }
  * 成功返回 { "spec": {...} }，这里只取出 spec，交给 parseSpec 解析。
  */
-export async function generateSpec(text: string, token: string): Promise<{ spec: unknown; acceptance?: Acceptance }> {
+export async function generateSpec(text: string, token: string, signal?: AbortSignal): Promise<{ spec: unknown; acceptance?: Acceptance }> {
   const result = await postJson(
     '/api/generate',
     { text },
     {
+      signal,
       token,
       timeoutMs: GENERATE_TIMEOUT_MS,
       timeoutMessage: '等待模型响应超过 135 秒，请稍后重试。',
@@ -525,11 +527,12 @@ export async function generateSpec(text: string, token: string): Promise<{ spec:
 }
 
 /** POST /api/generate-usecase → { spec } */
-export async function generateUseCaseSpec(text: string, token: string): Promise<{ spec: unknown; acceptance?: Acceptance; reviewNotes: string[] }> {
+export async function generateUseCaseSpec(text: string, token: string, signal?: AbortSignal): Promise<{ spec: unknown; acceptance?: Acceptance; reviewNotes: string[] }> {
   const result = await postJson(
     '/api/generate-usecase',
     { text },
     {
+      signal,
       token,
       timeoutMs: GENERATE_TIMEOUT_MS,
       timeoutMessage: '等待模型响应超过 135 秒，请稍后重试。',
@@ -563,9 +566,11 @@ export async function renderUseCaseSpec(
   ratio: CanvasRatio,
   token: string,
   style?: RenderStyle,
+  signal?: AbortSignal,
 ): Promise<RenderResponse> {
   const query = new URLSearchParams({ format, aspect: ratio })
   const result = await postJson(`/api/render-usecase?${query}`, { ...payload, renderStyle: style }, {
+    signal,
     token,
     timeoutMs: RENDER_TIMEOUT_MS,
     timeoutMessage: '请求超时（90 秒），后端可能正忙，请稍后重试。',
