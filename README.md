@@ -179,6 +179,9 @@ cd frontend && npm run build
 | [助手 Skills](docs/assistant-skills.md) | 审查包安装、JSON 格式、原文绑定与问题定位 |
 | [执行面说明](docs/assistant-execution-plane.md) | 路由、工具、权限、运行预算与验收路径 |
 | [测试反馈指引](docs/testing-feedback.md) | Issue 分类与推荐测试范围 |
+| [Motif 排版说明](docs/er-motifs.md) | E-R 四族模板、兜底边界与阶段六测量 |
+| [排版基准说明](docs/er-layout-benchmark.md) | E-R baseline 口径与 `layoutQuality` |
+| [规格验收说明](docs/spec-acceptance.md) | 生成后 acceptance 字段与能力边界 |
 | [字体说明](fonts/README.md) | 本机字体与线上拖拽一致性 |
 
 问题反馈请用 [9 类 Issue 模板](https://github.com/liu22shuai22/make_figures/issues/new/choose)。安全漏洞请走 [私密 Security Advisory](SECURITY.md)，不要公开发 Issue。
@@ -241,7 +244,7 @@ Web / E-R 分档预算、冲突重搜与用例冲突出图门禁见 [阶段2排�
 
 规格验收本地回归：`python -X utf8 -m unittest tests.test_spec_acceptance -q`；页面数据检查：`node frontend/scripts/check-generation-feedback.cjs`。排版与规格问题的复现材料、验收含义见 [测试与反馈](docs/testing-feedback.md)。本地检查不调用外部模型，不等同于真实模型生成验收。
 
-排版与验收阶段 1–5 已落地；剩余 **ER Motif 专用排法（阶段 6）** 的执行说明见 [chatgpt-execution-layout-and-motifs.md](docs/chatgpt-execution-layout-and-motifs.md)。Motif fixtures（`motif-*`）已在基准集中，专用几何策略尚未接入。
+排版、验收与 **ER Motif（阶段 1–6）** 均已落地；总览见 [chatgpt-execution-layout-and-motifs.md](docs/chatgpt-execution-layout-and-motifs.md)。四族专用排法与未实现族边界见 [Motif 排版说明](docs/er-motifs.md)。
 
 ---
 
@@ -252,6 +255,7 @@ Web / E-R 分档预算、冲突重搜与用例冲突出图门禁见 [阶段2排�
 ├── LICENSE / NOTICE       # Apache-2.0 与版权说明
 ├── api.py                 # FastAPI 入口
 ├── er_generator.py        # E-R 生成与排版
+├── er_motifs.py           # E-R Motif 检测与候选排法
 ├── usecase_generator.py   # 用例图生成与排版
 ├── layout_budget.py       # Web/E-R 排版分档预算
 ├── layout_quality.py      # layoutQuality 字段规范化

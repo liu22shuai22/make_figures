@@ -61,6 +61,8 @@ node frontend/scripts/check-generation-feedback.cjs
 node frontend/scripts/check-assistant-review.cjs
 ```
 
-这些检查不等同于真实模型或浏览器验收；真实网页观察记录见 [阶段四验收](layout-stage4.md)。排版分档与冲突门禁口径见 [阶段二说明](layout-stage2.md)；E-R 基准见 [排版基准说明](er-layout-benchmark.md)。
+这些检查不等同于真实模型或浏览器验收；真实网页观察记录见 [阶段四验收](layout-stage4.md)。排版分档与冲突门禁口径见 [阶段二说明](layout-stage2.md)；E-R 基准见 [排版基准说明](er-layout-benchmark.md)；Motif 与拖拽边界见 [Motif 排版说明](er-motifs.md)。
+
+字体选项以服务端 `GET /api/fonts` 为准；接口失败时前端只保留安全默认（宋体），不会再广告未确认的楷体等选项。线上缺字体时仍须按 [字体说明](../fonts/README.md) 部署补齐。
 
 [打开全部反馈模板](https://github.com/liu22shuai22/make_figures/issues/new/choose)
