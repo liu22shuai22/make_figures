@@ -304,8 +304,6 @@ Web / E-R 分档预算、冲突重搜与用例冲突出图门禁见 [阶段2排�
 
 <div align="center">
 
-如果这个项目对你有帮助，欢迎 Star ⭐
-
 <a href="https://star-history.com/#liu22shuai22/make_figures&Date">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=liu22shuai22/make_figures&type=Date&theme=dark" />
@@ -313,5 +311,9 @@ Web / E-R 分档预算、冲突重搜与用例冲突出图门禁见 [阶段2排�
     <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=liu22shuai22/make_figures&type=Date" width="600" />
   </picture>
 </a>
+
+<br />
+
+如果这个项目对你有帮助，欢迎 Star ⭐
 
 </div>
