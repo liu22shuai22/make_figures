@@ -2,7 +2,7 @@ import base64
 import anyio
 import binascii
 import os
-from contextlib import redirect_stdout
+from contextlib import redirect_stdout, asynccontextmanager
 import json
 import logging
 from pathlib import Path
@@ -47,7 +47,14 @@ from auth import (
 )
 
 
-app = FastAPI(title="Semantic Sand")
+@asynccontextmanager
+async def lifespan(app):
+    # Validate the actual font file before accepting rendering requests.
+    await run_in_threadpool(check_render_fonts)
+    yield
+
+
+app = FastAPI(title="Semantic Sand", lifespan=lifespan)
 logger = logging.getLogger(__name__)
 render_slot = BoundedSemaphore(RENDER_CAPACITY)
 usecase_review_slot = BoundedSemaphore(1)
@@ -952,8 +959,38 @@ def list_render_fonts() -> list[dict]:
         path = resolve_render_font(font_id)
         if path is None:
             continue
-        fonts.append({"id": font_id, "label": label, "file": path.name})
+        try:
+            actual = render_font_name(path)
+        except (OSError, RuntimeError, ValueError):
+            continue
+        display = label if path.name.lower() == RENDER_FONT_FILES[font_id] else f"{actual}（替代{label}）"
+        fonts.append({"id": font_id, "label": display, "file": path.name})
     return fonts
+
+
+def render_font_name(path: Path) -> str:
+    from matplotlib import font_manager
+    font = font_manager.get_font(str(path))
+    if not all(ord(char) in font.get_charmap() for char in '中文学生课程图'):
+        raise ValueError('字体不含必需中文字符')
+    family = font.family_name
+    aliases = {'Noto Serif CJK JP': '思源宋体 CJK', 'Noto Serif CJK SC': '思源宋体 SC',
+               'Noto Sans CJK JP': '思源黑体 CJK', 'Noto Sans CJK SC': '思源黑体 SC',
+               'AR PL UKai CN': '文鼎楷体', 'AR PL UMing CN': '文鼎明体'}
+    return aliases.get(family, family)
+
+
+def check_render_fonts():
+    path = resolve_render_font('simsun')
+    if path is None:
+        raise RuntimeError('未找到默认中文字体。请运行 deploy/install-fonts.sh 或配置 FONT_PATH，参见 fonts/README.md。')
+    try:
+        actual = render_font_name(path)
+    except (OSError, RuntimeError, ValueError) as error:
+        raise RuntimeError('默认字体无法读取或缺少中文字形，请检查 FONT_PATH 与 fonts/README.md。') from error
+    logging.getLogger('uvicorn.error').info('Default chart font: %s (%s)', actual, path.name)
+    if path.name.lower() != 'simsun.ttc':
+        logging.getLogger('uvicorn.error').info('Using a substitute for SimSun; layout metrics may differ from Windows.')
 
 
 def read_render_style(spec):

@@ -58,6 +58,8 @@ def main() -> int:
         fonts = get_json("/api/fonts")
         if "fonts" not in fonts or not isinstance(fonts["fonts"], list):
             raise RuntimeError("/api/fonts missing fonts list")
+        if not any(font.get('id') == 'simsun' for font in fonts['fonts']):
+            raise RuntimeError('default Chinese chart font is unavailable')
         print(f"smoke ok: /api/fonts -> {len(fonts['fonts'])} font(s)")
         return 0
     except Exception as error:
