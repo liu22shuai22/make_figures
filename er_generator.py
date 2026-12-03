@@ -688,7 +688,9 @@ def llm_chat(messages, provider, model, api_key, base_url, *, timeout=180, syste
     # 导致 DeepSeek 断连时日志写「改用流式」实际仍一次读完 JSON，IncompleteRead 无法抢救半包。
     body["stream"] = bool(stream)
     headers["Accept"] = "text/event-stream" if stream else "application/json"
-    if siliconflow and model == "deepseek-ai/DeepSeek-V4.1-Flash" and on_delta is None:
+    # A streaming observer must not silently change the model's reasoning mode.
+    # Keep this model's existing fast-mode policy for both observed and unobserved calls.
+    if siliconflow and model == "deepseek-ai/DeepSeek-V4.1-Flash":
         body["enable_thinking"] = False
     data = _http_json(url, headers, body, timeout=timeout, stream=bool(stream), on_usage=notify, on_delta=on_delta)
     if on_delta and not stream:

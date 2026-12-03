@@ -1,6 +1,7 @@
 """Request-scoped progress; never publish router prompts or credentials."""
 from contextvars import ContextVar
 import json
+from time import monotonic
 
 sink = ContextVar('assistant_stream_sink', default=None)
 
@@ -14,6 +15,8 @@ def stream_response(body, authorization, runner, scope):
     from request_scope import current_scope
     from request_limits import BusyError
     events = Queue(maxsize=512)
+    started = monotonic()
+    observed = {'answer_events': 0, 'reasoning_events': 0, 'first_answer_ms': None}
     def publish(event):
         if scope and scope.cancelled.is_set():
             return
@@ -48,10 +51,19 @@ def stream_response(body, authorization, runner, scope):
                         event = events.get_nowait()
                     except Empty:
                         if terminal:
+                            data = terminal[0].get('data')
+                            if isinstance(data, dict):
+                                data['stream_observation'] = {**observed, 'result_ms': round((monotonic() - started) * 1000)}
                             yield 'data: ' + json.dumps(terminal[0], ensure_ascii=False) + '\n\n'
                             break
                         await anyio.sleep(.05)
                         continue
+                    if event.get('type') == 'answer':
+                        observed['answer_events'] += 1
+                        if observed['first_answer_ms'] is None:
+                            observed['first_answer_ms'] = round((monotonic() - started) * 1000)
+                    elif event.get('type') == 'reasoning':
+                        observed['reasoning_events'] += 1
                     yield 'data: ' + json.dumps(event, ensure_ascii=False) + '\n\n'
         finally:
             if scope:

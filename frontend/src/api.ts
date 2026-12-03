@@ -122,7 +122,7 @@ export async function assistantTurn(input: {
       token: input.token,
       onEvent: input.onEvent,
       signal: input.signal,
-      timeoutMs: 32_000,
+      timeoutMs: 96_000,
       timeoutMessage: '助手响应超时，请稍后重试。',
     },
   )
@@ -134,6 +134,14 @@ export async function assistantTurn(input: {
     throw new ApiError(detail, 'http', result.status)
   }
   const body = result.data as AssistantTurnResult | null
+  if (import.meta.env.DEV) {
+    const observation = (result.data as { stream_observation?: Record<string, unknown> } | null)?.stream_observation
+    if (observation) {
+      const metrics = Object.fromEntries(['answer_events', 'reasoning_events', 'first_answer_ms', 'result_ms']
+        .map(key => [key, typeof observation[key] === 'number' && Number.isFinite(observation[key]) ? observation[key] : null]))
+      console.info('Assistant stream observation', JSON.stringify(metrics))
+    }
+  }
   if (
     !body ||
     !['local_faq', 'product_tool', 'refuse', 'open_review', 'web_search'].includes(body.band) ||

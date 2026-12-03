@@ -16,6 +16,16 @@ from request_limits import model_admitted
 
 
 class AgentRuntimeTests(unittest.TestCase):
+    def test_review_budget_is_bounded_and_nested_calls_do_not_extend_it(self):
+        with turn_budget(seconds=90) as review:
+            self.assertGreater(review.remaining(), 80)
+            self.assertLessEqual(review.model_timeout(85), 85)
+            with turn_budget(seconds=180) as nested:
+                self.assertIs(nested, review)
+                self.assertLessEqual(nested.remaining(), 90)
+        with turn_budget() as ordinary:
+            self.assertLessEqual(ordinary.remaining(), 26)
+
     def test_catalog_is_shared_by_access_router_and_loop(self):
         self.assertEqual(set(CATALOG), set(TOOLS))
         self.assertEqual(set(CATALOG), set(_ACCESS))

@@ -1,5 +1,7 @@
 """Account-scoped declarative skills. Packages contain data, never Python or shell."""
 import json
+import logging
+from time import monotonic
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -7,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 DB_PATH = Path(__file__).resolve().parents[1] / 'assistant-skills.sqlite3'
+logger = logging.getLogger(__name__)
 
 
 class SkillPackage(BaseModel):
@@ -79,7 +82,7 @@ def execute_skill(ctx):
     from .types import TurnMessage, TurnResult
     from .runtime import check_budget
     from request_scope import current_scope
-    from er_generator import llm_settings, llm_chat, LLMError
+    from er_generator import llm_settings, llm_chat, LLMError, LLMTimeoutError, LLMConnectionClosedError
     from token_usage import record_usage
     from .skill_review import REVIEW_PROMPT, parse_review, format_review
     from .streaming import review_delta, sink
@@ -94,17 +97,27 @@ def execute_skill(ctx):
     if not package:
         return result('Skill 已停用，请重新选择。', 'no_match')
     check_budget()
+    started = monotonic()
     try:
         provider, model, key, url = llm_settings()
         reply = llm_chat([{'role': 'user', 'content': json.dumps({'skill_instructions': package['instructions'], 'request': ctx.message, 'draft': ctx.spec, 'description': ctx.source_text}, ensure_ascii=False)}],
-                        provider, model, key, url, timeout=22, stream=bool(sink.get()), on_usage=record_usage,
+                        provider, model, key, url, timeout=85, stream=bool(sink.get()), on_usage=record_usage,
                         on_delta=review_delta() if sink.get() else None,
                         system_prompt=REVIEW_PROMPT)
-    except LLMError:
-        return result('Skill 未完成审查，请检查当前模型渠道后重试。草稿未修改。', 'llm')
+    except LLMError as error:
+        reason = 'timeout' if isinstance(error, LLMTimeoutError) else 'connection_closed' if isinstance(error, LLMConnectionClosedError) else 'model_error'
+        # Never log exception messages, prompts, model output, URLs or credentials.
+        logger.warning('Skill review failed: reason=%s elapsed=%.1fs', reason, monotonic() - started)
+        message = {'timeout': 'Skill 审查等待超时，请稍后重试。草稿未修改。',
+                   'connection_closed': 'Skill 模型连接提前断开，请稍后重试。草稿未修改。',
+                   'model_error': 'Skill 未完成审查，请检查当前模型渠道后重试。草稿未修改。'}[reason]
+        outcome = result(message, 'llm')
+        outcome.trace['failure_reason'] = reason
+        return outcome
     try:
         findings = parse_review(reply, ctx.spec, ctx.diagram_kind, ctx.source_text)
     except (ValueError, TypeError):
+        logger.warning('Skill review failed: reason=invalid_format elapsed=%.1fs', monotonic() - started)
         return result('模型审查结果格式不合要求，未采纳结论。请重试；草稿未修改。', 'shape')
     source_note = '已参考生成时的业务原文；原文引用已校验，遗漏判断仍需人工核对。' if ctx.source_text else '业务原文未提供，模型判断均按待确认处理。'
     outcome = result(f"{skill['name']} · {skill['version']}\n{format_review(findings)}\n以上为审查建议，请核对；{source_note}草稿未修改。", 'complete')
