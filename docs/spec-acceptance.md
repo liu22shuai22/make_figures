@@ -14,7 +14,7 @@ L1 复用现有规范化、`structural_findings` 和 `validate_usecase_workflow`
 
 `POST /api/assistant/review` 向后兼容原 `{spec}`，可增加 `text`（最多4000字符）和 `semantic`（默认false）。响应保留 `structural`、`status: local`，增加 `acceptance`、`semantic_status: skipped|complete|unavailable`。显式开启且有原文才尝试语义审查：使用请求用户的当前渠道，记入现有用量/准入；引用必须逐字来自原文，任何无效引用使本次语义建议作废。语义建议统一为 confirm，不能删除、替换或降级本地结论。无渠道、模型错误或繁忙时保留本地结果。
 
-阶段 3 交付时尚未接前端；工作台验收卡与冲突提示已在阶段 4 落地，见 [layout-stage4.md](layout-stage4.md)。
+阶段 3 交付时尚未接前端；工作台验收卡与冲突提示已在阶段 4 落地，见 [layout-stage4.md](archive/layout-stage4.md)。
 
 ## 复现
 

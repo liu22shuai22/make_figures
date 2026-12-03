@@ -143,4 +143,4 @@ E-R JSON导入/导出新增可选 `attributePositions`，按联系及属性顺�
 ## 后续文档
 
 - 比例候选、再插入、引用叶节点收紧与骨架实验：[E-R 自动排版后续](er-auto-layout.md)
-- 工作台浏览器主流程、停止生成与导出验收：[工作台第二阶段验收](workbench-phase2.md)
+- 工作台浏览器主流程、停止生成与导出验收：[工作台第二阶段验收](archive/workbench-phase2.md)

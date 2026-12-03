@@ -2,7 +2,7 @@
 
 Motif 落地后的自动整体图候选与实验记录。生产默认路径：**比例候选 → 局部再插入 → 引用/属性叶节点收紧**；分支平移与均衡骨架**未默认启用**。
 
-相关 Motif 说明见 [er-motifs.md](er-motifs.md)；工作台浏览器验收见 [workbench-phase2.md](workbench-phase2.md)。
+相关 Motif 说明见 [er-motifs.md](er-motifs.md)；工作台浏览器验收见 [workbench-phase2.md](archive/workbench-phase2.md)。
 
 ## 状态一览
 

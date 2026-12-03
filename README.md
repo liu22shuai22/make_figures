@@ -8,7 +8,7 @@
 
 A self-hostable workbench for E-R diagrams and UML use-case diagrams: describe a system → generate a draft → refine the layout → export images.
 
-[Testing feedback](docs/testing-feedback.md) · [Assistant guide](docs/assistant-user-guide.md) · [Skills](docs/assistant-skills.md) · [Execution plane](docs/assistant-execution-plane.md)
+[Testing feedback](docs/testing-feedback.md) · [Assistant guide](docs/assistant-user-guide.md) · [Docs index](docs/README.md)
 
 [Screenshots](#screenshots) · [Features](#features) · [Capabilities](#capabilities) · [Quick start](#quick-start) · [Deploy](#deploy) · [Docs](#docs) · [License](#license)
 
@@ -176,16 +176,13 @@ Notes:
 
 | Doc | Contents |
 | --- | --- |
+| [Docs index](docs/README.md) | Full map: user guides, layout notes, and archived stage write-ups |
 | [Assistant user guide](docs/assistant-user-guide.md) | Rename / attributes / use-case edit examples and acceptance checklist |
 | [Assistant Skills](docs/assistant-skills.md) | Review-pack install, JSON format, source binding, and object jump |
-| [Execution plane](docs/assistant-execution-plane.md) | Routing, tools, permissions, run budgets, and acceptance paths |
 | [Testing feedback](docs/testing-feedback.md) | Issue categories and recommended test scope |
-| [Motif layout](docs/er-motifs.md) | Four E-R motif templates, fallback bounds, and stage-6 measurements |
-| [E-R auto-layout follow-ups](docs/er-auto-layout.md) | Aspect candidates, reinsert, leaf compaction, experimental skeleton |
-| [Workbench phase-2 acceptance](docs/workbench-phase2.md) | Export, draft restore, stop-generation, and browser notes |
-| [Layout benchmarks](docs/er-layout-benchmark.md) | E-R baseline metrics and `layoutQuality` |
-| [Spec acceptance](docs/spec-acceptance.md) | Post-generate `acceptance` fields and capability bounds |
 | [Fonts](fonts/README.md) | Local fonts vs online drag consistency |
+
+Layout benchmarks, Motif notes, and landed stage records live under [`docs/`](docs/README.md).
 
 Please use the [9 Issue templates](https://github.com/liu22shuai22/make_figures/issues/new/choose) for feedback. Report security issues via a [private Security Advisory](SECURITY.md)—do not open a public Issue.
 
@@ -244,15 +241,15 @@ Aspect / reinsert / reference leaves / unseen set: [E-R auto-layout follow-ups](
 Only create the E-R baseline with `python -X utf8 benchmark_er.py` (writes `benchmarks/er_baseline.json`); everyday regression uses the compare commands above and keeps the original baseline.  
 E-R layout JSON round-trip: `node frontend/scripts/check-er-layout-roundtrip.cjs`.
 
-Web / E-R tiered budgets, conflict re-search, and use-case conflict render gates: [Stage-2 layout notes](docs/layout-stage2.md) (`layout_budget.py` / `layout_quality.py`).
+Web / E-R tiered budgets, conflict re-search, and use-case conflict render gates: [Stage-2 layout notes](docs/archive/layout-stage2.md) (`layout_budget.py` / `layout_quality.py`).
 
 Generate APIs add read-only `acceptance` (structure, explicit omissions, confirmations) without an extra model call; fields, optional semantic review, and bounds: [Spec acceptance](docs/spec-acceptance.md) (`spec_acceptance.py`).
 
-Workbench acceptance cards, re-review entry, layout conflict counts, and failed-preview retention: [Stage-4 UI wiring](docs/layout-stage4.md).
+Workbench acceptance cards, re-review entry, layout conflict counts, and failed-preview retention: [Stage-4 UI wiring](docs/archive/layout-stage4.md).
 
 Local acceptance checks: `python -X utf8 -m unittest tests.test_spec_acceptance -q`; UI data checks: `node frontend/scripts/check-generation-feedback.cjs`. How to report layout vs spec issues: [Testing feedback](docs/testing-feedback.md). Local checks do not call external models and are not a substitute for real model or browser acceptance.
 
-Layout, acceptance, and **ER Motifs (stages 1–6)** are landed, with later auto-layout candidates and workbench phase-2 acceptance. Overview: [chatgpt-execution-layout-and-motifs.md](docs/chatgpt-execution-layout-and-motifs.md). Motifs: [Motif layout](docs/er-motifs.md). Follow-up candidates: [E-R auto-layout follow-ups](docs/er-auto-layout.md). Stop-generation / draft restore: [Workbench phase-2 acceptance](docs/workbench-phase2.md).
+Layout, acceptance, and **ER Motifs (stages 1–6)** are landed, with later auto-layout candidates and workbench phase-2 acceptance. Overview: [stages handbook](docs/archive/chatgpt-execution-layout-and-motifs.md). Motifs: [Motif layout](docs/er-motifs.md). Follow-up candidates: [E-R auto-layout follow-ups](docs/er-auto-layout.md). Stop-generation / draft restore: [Workbench phase-2 acceptance](docs/archive/workbench-phase2.md).
 
 ---
 
@@ -274,7 +271,7 @@ Layout, acceptance, and **ER Motifs (stages 1–6)** are landed, with later auto
 ├── llm_providers.py       # Model channels
 ├── assistant/             # Semantic Sand execution plane
 ├── deploy/                # HTTPS reverse-proxy examples
-├── docs/                  # Guides and UI screenshots
+├── docs/                  # Guides, screenshots; archive/ = landed stage notes
 ├── examples/              # Sample specs
 ├── benchmarks/            # E-R / use-case baselines and reports
 ├── tests/                 # Regression
@@ -335,7 +332,7 @@ CI unit-test counts over recent `main` pushes ([Actions](https://github.com/liu2
 
 If this project is helpful to you, welcome to give us a ⭐ Star!
 
-[Docs](docs/testing-feedback.md) · [Issues](https://github.com/liu22shuai22/make_figures/issues/new/choose) · [Latest Release](https://github.com/liu22shuai22/make_figures/releases)
+[Docs](docs/README.md) · [Issues](https://github.com/liu22shuai22/make_figures/issues/new/choose) · [Latest Release](https://github.com/liu22shuai22/make_figures/releases)
 
 <br />
 

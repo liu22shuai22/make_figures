@@ -2,7 +2,7 @@
 
 运行 `python -X utf8 benchmark_er.py`，默认输出 `benchmarks/er_baseline.json`。fixtures API 与用例基准一致，固定返回 `(group, id, raw_spec)`，包括已有 E-R 示例、中型与 20 实体 / 30 联系压力图，以及七类 Motif。当前规格仅支持二元与三元联系；三元联系用两个属性配置覆盖，不把不支持的四元联系当成算法失败。
 
-阶段1基线建立时未改变算法，使用 effort=0.5 / time_limit=10 / parallel=False，小图 layout_budget=20，大图32。阶段2起 benchmark 与 Web 共用 [分档预算](layout-stage2.md)，每个案例的实际参数记录在报告的 budget 字段中；原阶段1基线不覆盖。阶段6起 `layout_overview` 可命中 Motif 模板（见 [er-motifs.md](er-motifs.md)），报告可含 `motif` 字段；日常对比仍以不覆盖原基线的 `--output` 报告为准。度量调用完整 `layout_overview`（包括已有验证、压缩与兜底），字体预加载；不包含属性图绘制、编码、进程启动和 HTTP。它不是整个 Web 请求耗时，也不承诺每次都能在预算内硬截止。
+阶段1基线建立时未改变算法，使用 effort=0.5 / time_limit=10 / parallel=False，小图 layout_budget=20，大图32。阶段2起 benchmark 与 Web 共用 [分档预算](archive/layout-stage2.md)，每个案例的实际参数记录在报告的 budget 字段中；原阶段1基线不覆盖。阶段6起 `layout_overview` 可命中 Motif 模板（见 [er-motifs.md](er-motifs.md)），报告可含 `motif` 字段；日常对比仍以不覆盖原基线的 `--output` 报告为准。度量调用完整 `layout_overview`（包括已有验证、压缩与兜底），字体预加载；不包含属性图绘制、编码、进程启动和 HTTP。它不是整个 Web 请求耗时，也不承诺每次都能在预算内硬截止。
 
 ## 运行与比较
 
@@ -35,9 +35,9 @@ python -X utf8 -m unittest discover -s tests -p test_er_benchmark.py -v
 
 后续已落地（勿当作「仍未做」）：
 
-- 分档预算与冲突重搜 / 用例冲突出图门禁：[layout-stage2.md](layout-stage2.md)
-- 工作台冲突计数与验收卡：[layout-stage4.md](layout-stage4.md)
+- 分档预算与冲突重搜 / 用例冲突出图门禁：[layout-stage2.md](archive/layout-stage2.md)
+- 工作台冲突计数与验收卡：[layout-stage4.md](archive/layout-stage4.md)
 - Motif 专用排法（四族已实现，其余 fixture 仍通用搜索）：[er-motifs.md](er-motifs.md)
 - 独立变化集：`python -X utf8 benchmark_er_generalization.py`
 - 比例 / 再插入 / 叶节点收紧 / 未见规格 / 骨架实验：[er-auto-layout.md](er-auto-layout.md)
-- 工作台浏览器与停止生成：[workbench-phase2.md](workbench-phase2.md)
+- 工作台浏览器与停止生成：[workbench-phase2.md](archive/workbench-phase2.md)

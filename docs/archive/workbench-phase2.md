@@ -1,6 +1,6 @@
 # 工作台第二阶段验收
 
-阶段六排版候选收尾后的浏览器主流程、导出、草稿恢复与停止生成记录。排版候选细节见 [er-auto-layout.md](er-auto-layout.md)；Motif 见 [er-motifs.md](er-motifs.md)。
+阶段六排版候选收尾后的浏览器主流程、导出、草稿恢复与停止生成记录。排版候选细节见 [er-auto-layout.md](../er-auto-layout.md)；Motif 见 [er-motifs.md](../er-motifs.md)。
 
 ## 状态一览
 
