@@ -61,7 +61,7 @@ describe('parseWorkbenchDraft', () => {
       parseWorkbenchDraft(
         JSON.stringify({
           version: WORKBENCH_DRAFT_VERSION,
-          diagramKind: 'flowchart',
+          diagramKind: 'unknown',
           er: { spec: { title: '', entities: [], relations: [] }, describe: '' },
           usecase: {
             spec: { title: '', system: '', actors: [], useCases: [], links: [], dependencies: [] },
