@@ -287,10 +287,18 @@
     height: 30px;
   }
 
-  .top-tools .lang-toggle-btn {
+  .top-tools .lang-toggle-trigger {
     height: 30px;
     padding: 0 8px;
-    font-size: 11px;
+    font-size: 12px;
+    gap: 5px;
+  }
+
+  .top-tools .lang-toggle-label {
+    max-width: 4.5em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .hero {
