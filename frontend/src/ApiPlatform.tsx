@@ -17,6 +17,11 @@ import {
   type ProviderPublic,
   type ProvidersPayload,
 } from './providersApi'
+import {
+  getKeyRetentionForToken,
+  setKeyRetention,
+  type KeyRetention,
+} from './channelSession'
 
 interface Props {
   onBack: () => void
@@ -302,6 +307,7 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
   const [notice, setNotice] = useState<string | null>(null)
   const [guideOpen, setGuideOpen] = useState(false)
   const [showKey, setShowKey] = useState(false)
+  const [keyRetention, setKeyRetentionState] = useState<KeyRetention>('days7')
   const [wireFlash, setWireFlash] = useState(false)
   const [probing, setProbing] = useState(false)
   const [railQuery, setRailQuery] = useState('')
@@ -626,6 +632,28 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
   }, [token])
 
   useEffect(() => {
+    if (!token) {
+      setKeyRetentionState('days7')
+      return
+    }
+    try {
+      setKeyRetentionState(getKeyRetentionForToken(token))
+    } catch {
+      setKeyRetentionState('days7')
+    }
+  }, [token])
+
+  const onKeyRetentionChange = (next: KeyRetention) => {
+    if (!token || next === keyRetention) return
+    try {
+      setKeyRetentionState(setKeyRetention(token, next))
+      void load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : a.saveFail)
+    }
+  }
+
+  useEffect(() => {
     if (!payload?.presets?.length) return
     setForm((current) => {
       // Keep an in-progress new wire or an open edit; only seed an empty form.
@@ -947,7 +975,36 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
 
       <main className="api-platform" aria-busy={loading || busy} data-provider={tone}>
         <div className="api-bar">
-          <p className="api-scope">{a.lead}</p>
+          <div className="api-scope-block">
+            <p className="api-scope">{a.lead}</p>
+            {token ? (
+              <div className="api-key-retention" role="group" aria-label={a.keyRetentionLabel}>
+                <span className="api-key-retention-label">{a.keyRetentionLabel}</span>
+                <div className="api-key-retention-tabs">
+                  {(
+                    [
+                      ['days7', a.keyRetentionDays7],
+                      ['session', a.keyRetentionSession],
+                      ['none', a.keyRetentionNone],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={'api-key-retention-tab' + (keyRetention === value ? ' is-active' : '')}
+                      aria-pressed={keyRetention === value}
+                      disabled={busy || loading}
+                      onClick={() => onKeyRetentionChange(value)}
+                      data-testid={`key-retention-${value}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="api-key-retention-hint">{a.keyRetentionHint}</p>
+              </div>
+            ) : null}
+          </div>
           <div className="api-bar-actions">
             <button
               type="button"

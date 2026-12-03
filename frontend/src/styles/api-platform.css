@@ -248,12 +248,83 @@
   margin-bottom: 12px;
 }
 
+.api-scope-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 42em;
+  min-width: 0;
+}
+
 .api-scope {
   margin: 0;
-  max-width: 42em;
   color: var(--text-soft);
   font-size: 13.5px;
   line-height: 1.55;
+}
+
+.api-key-retention {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.api-key-retention-label {
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.api-key-retention-tabs {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--sunken, var(--panel));
+  gap: 2px;
+}
+
+.api-key-retention-tab {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.api-key-retention-tab:hover:not(:disabled):not(.is-active) {
+  color: var(--text);
+}
+
+.api-key-retention-tab.is-active {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.api-key-retention-tab:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.api-key-retention-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.api-key-retention-hint {
+  margin: 0;
+  flex: 1 1 100%;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.45;
+  opacity: 0.9;
 }
 
 .api-bar-actions {

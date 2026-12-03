@@ -29,10 +29,17 @@ export function loadSession(): AuthSession | null {
   return null
 }
 
+function wipeChannelCaches(username?: string) {
+  void import('./channelSession').then((mod) => {
+    if (username) mod.clearChannelsForUser(username)
+    else mod.clearAllChannelCaches()
+  })
+}
+
 function saveSession(session: AuthSession): void {
   const previous = loadSession()
   if (previous && previous.token !== session.token) {
-    window.sessionStorage.removeItem('erflow-channels:' + previous.username)
+    wipeChannelCaches(previous.username)
   }
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
   window.dispatchEvent(new Event('erflow-auth-change'))
@@ -40,7 +47,7 @@ function saveSession(session: AuthSession): void {
 
 export function clearSession(session: AuthSession): void {
   if (loadSession()?.token === session.token) {
-    window.sessionStorage.removeItem('erflow-channels:' + session.username)
+    wipeChannelCaches(session.username)
     window.localStorage.removeItem(STORAGE_KEY)
     window.dispatchEvent(new Event('erflow-auth-change'))
   }
@@ -55,15 +62,13 @@ export function invalidateSession(token?: string): void {
 window.addEventListener('storage', (event) => {
   if (event.key !== STORAGE_KEY && event.key !== null) return
   if (!event.oldValue || event.key === null) {
-    for (const key of Object.keys(window.sessionStorage)) {
-      if (key.startsWith('erflow-channels:')) window.sessionStorage.removeItem(key)
-    }
+    wipeChannelCaches()
     return
   }
   try {
     const old = JSON.parse(event.oldValue) as AuthSession
     if (typeof old.username === 'string' && loadSession()?.token !== old.token) {
-      window.sessionStorage.removeItem('erflow-channels:' + old.username)
+      wipeChannelCaches(old.username)
     }
   } catch { /* Ignore malformed old sessions. */ }
 })

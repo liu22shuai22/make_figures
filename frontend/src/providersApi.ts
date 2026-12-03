@@ -118,7 +118,7 @@ export type ProviderBundle = {
 }
 
 /**
- * Export from the tab-local store. Keys already live in sessionStorage; building the
+ * Export from the browser-local store. Keys follow the retention setting; building the
  * file here avoids WAF/proxy stripping of `secrets` query params and server echo gaps.
  */
 export function exportProviders(token: string, includeSecrets = false): ProviderBundle {

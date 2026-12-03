@@ -140,7 +140,7 @@ Open `http://127.0.0.1:5173`. In development, `/api` proxies to backend port `80
 2. Open the **API platform**, import and enable your model channel (use **Get key** to open the vendor site)  
 3. Return to the workbench, describe the system, and generate  
 
-Web channels are stored in the current tab’s `sessionStorage` and never enter the repo. Optional CLI config lives in local `llm.local.json` (gitignored) and is independent of web channels.
+Web channels stay in this browser (never enter the repo). By default keys are remembered for about 7 days; the API platform can switch to this-tab-only or do-not-save. Optional CLI config lives in local `llm.local.json` (gitignored) and is independent of web channels.
 
 ### 4. Smoke checks
 
@@ -210,7 +210,7 @@ Please use the [9 Issue templates](https://github.com/liu22shuai22/make_figures/
 cp smtp.local.example.json smtp.local.json
 ```
 
-**Web channels:** Import in the API platform; keys stay in per-account tab `sessionStorage`. Requests carry `X-Erflow-Providers` to the backend with request-level isolation. Export packages locally in the browser (optional plaintext key). Render requests do not send model keys.
+**Web channels:** Import in the API platform; keys stay in this browser per account (default ~7 days; optional this-tab-only or do-not-save). Requests carry `X-Erflow-Providers` to the backend with request-level isolation. Export packages locally in the browser (optional plaintext key). Render requests do not send model keys.
 
 **Egress:** Public HTTPS:443 with certificate verification. If system DNS returns a `198.18/15` proxy virtual address, resolution falls back through Cloudflare HTTPS DNS.
 
