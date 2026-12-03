@@ -289,6 +289,26 @@ function providerTone(id?: string | null) {
   }
 }
 
+/** 子串优先，否则按字符顺序模糊匹配；越大越靠前，0 表示不匹配 */
+function fuzzyModelScore(haystack: string, query: string): number {
+  const h = haystack.toLowerCase()
+  const q = query.toLowerCase().trim()
+  if (!q) return 1
+  const exact = h.indexOf(q)
+  if (exact >= 0) return 1000 - exact + Math.min(80, q.length * 4)
+  let from = 0
+  let score = 0
+  let prev = -2
+  for (const ch of q) {
+    const at = h.indexOf(ch, from)
+    if (at < 0) return 0
+    score += at === prev + 1 ? 4 : 1
+    prev = at
+    from = at + 1
+  }
+  return score
+}
+
 export default function ApiPlatform({ onBack, onLogin, token }: Props) {
   const { app } = useLocale()
   const a = app.api
@@ -301,6 +321,7 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
   const [payload, setPayload] = useState<ProvidersPayload>()
   const [form, setForm] = useState(EMPTY_FORM)
   const [models, setModels] = useState<ModelOption[]>([])
+  const [modelQuery, setModelQuery] = useState('')
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -381,6 +402,22 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
   )
   const readyCount = Number(readySteps.url) + Number(readySteps.key) + Number(readySteps.model)
   const formReady = readyCount === 3
+
+  const filteredModels = useMemo(() => {
+    const q = modelQuery.trim()
+    if (!q) return models.map((model) => ({ model, score: 1 }))
+    return models
+      .map((model) => {
+        const label = `${model.display_name || ''} ${model.id} ${model.owned_by || ''}`
+        return { model, score: fuzzyModelScore(label, q) }
+      })
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score || a.model.id.localeCompare(b.model.id))
+  }, [models, modelQuery])
+
+  useEffect(() => {
+    setModelQuery('')
+  }, [models])
 
   const quickPresets = useMemo(() => {
     const all = payload?.presets || []
@@ -1661,23 +1698,44 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
                     <div className="api-models" aria-label={a.modelsAria}>
                       <div className="api-models-head">
                         <h4>{a.pickModel}</h4>
-                        <span>{models.length}</span>
+                        <span>
+                          {modelQuery.trim()
+                            ? `${filteredModels.length}/${models.length}`
+                            : models.length}
+                        </span>
+                      </div>
+                      <div className="api-model-search">
+                        <input
+                          className="input"
+                          type="search"
+                          value={modelQuery}
+                          onChange={(event) => setModelQuery(event.target.value)}
+                          placeholder={a.modelSearchPh}
+                          aria-label={a.modelSearch}
+                          disabled={busy}
+                          autoComplete="off"
+                          data-testid="model-search"
+                        />
                       </div>
                       <div className="api-model-scroll">
-                        {models.map((model) => {
-                          const selected = form.model === model.id
-                          return (
-                            <button
-                              key={model.id}
-                              type="button"
-                              className={'api-model-row-item' + (selected ? ' is-on' : '')}
-                              onClick={() => setForm((current) => ({ ...current, model: model.id }))}
-                            >
-                              <span>{model.display_name || model.id}</span>
-                              {model.owned_by ? <small>{model.owned_by}</small> : null}
-                            </button>
-                          )
-                        })}
+                        {filteredModels.length === 0 ? (
+                          <p className="api-model-empty">{a.modelSearchEmpty}</p>
+                        ) : (
+                          filteredModels.map(({ model }) => {
+                            const selected = form.model === model.id
+                            return (
+                              <button
+                                key={model.id}
+                                type="button"
+                                className={'api-model-row-item' + (selected ? ' is-on' : '')}
+                                onClick={() => setForm((current) => ({ ...current, model: model.id }))}
+                              >
+                                <span>{model.display_name || model.id}</span>
+                                {model.owned_by ? <small>{model.owned_by}</small> : null}
+                              </button>
+                            )
+                          })
+                        )}
                       </div>
                     </div>
                   )}

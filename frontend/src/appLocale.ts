@@ -660,6 +660,9 @@ export const appCopy = {
       cancel: '取消',
       modelsAria: '可选模型',
       pickModel: '点选填入模型',
+      modelSearch: '搜索模型',
+      modelSearchPh: '模糊搜索模型…',
+      modelSearchEmpty: '没有匹配的模型',
     },
 
     pageTitleWorkbench: 'Semantic Sand 工作台',
@@ -1520,6 +1523,9 @@ export const appCopy = {
       cancel: 'Cancel',
       modelsAria: 'Available models',
       pickModel: 'Click to fill model',
+      modelSearch: 'Search models',
+      modelSearchPh: 'Fuzzy search models…',
+      modelSearchEmpty: 'No matching models',
     },
 
     pageTitleWorkbench: 'Semantic Sand workbench',
