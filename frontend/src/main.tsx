@@ -138,12 +138,16 @@ function Root() {
   }
 
   // 保留工作台的挂载状态，切换页面时可以继续编辑原草稿。
-  const go = (next: Route, action?: WorkbenchCommand['type']) => {
+  const go = (next: Route, action?: WorkbenchCommand['type'] | Omit<WorkbenchCommand, 'nonce'>) => {
     if (window.location.pathname !== next) window.history.pushState(null, '', next)
     setRoute(next)
     if (action) {
       nonce.current += 1
-      setCommand({ type: action, nonce: nonce.current })
+      setCommand(
+        typeof action === 'string'
+          ? { type: action, nonce: nonce.current }
+          : { ...action, nonce: nonce.current },
+      )
     }
   }
 
@@ -160,7 +164,11 @@ function Root() {
           onStart={() => go(WORKBENCH, 'focus')}
           onSample={() => go(WORKBENCH, 'sample')}
           onUseCaseSample={() => go(WORKBENCH, 'usecase-sample')}
+          onDescribe={(text, diagramKind) =>
+            go(WORKBENCH, { type: 'describe', text, diagramKind })
+          }
           onOpen={() => go(WORKBENCH)}
+          onOpenApiPlatform={() => go(API_PLATFORM)}
           onLogin={() => go(LOGIN)}
           onLogout={handleLogout}
           username={auth?.username ?? null}

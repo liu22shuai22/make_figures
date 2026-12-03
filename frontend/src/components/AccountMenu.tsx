@@ -3,6 +3,9 @@ import { useId, useRef, useState } from 'react'
 interface AccountMenuProps {
   username: string
   onLogout: () => void
+  /** 打开 API 平台；不传则不显示该项 */
+  onOpenApiPlatform?: () => void
+  apiPlatformLabel?: string
   /** 默认「退出登录」；欢迎页英文态传入 Sign out */
   logoutLabel?: string
   /** 默认「已登录」；用于 title 前缀 */
@@ -22,6 +25,8 @@ function PersonIcon() {
 export default function AccountMenu({
   username,
   onLogout,
+  onOpenApiPlatform,
+  apiPlatformLabel = 'API 平台',
   logoutLabel = '退出登录',
   signedInLabel = '已登录',
 }: AccountMenuProps) {
@@ -74,6 +79,20 @@ export default function AccountMenu({
               <strong>{username}</strong>
             </span>
           </div>
+          {onOpenApiPlatform && (
+            <button
+              type="button"
+              role="menuitem"
+              className="account-menu-item"
+              data-testid="account-api-platform"
+              onClick={() => {
+                setOpen(false)
+                onOpenApiPlatform()
+              }}
+            >
+              {apiPlatformLabel}
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

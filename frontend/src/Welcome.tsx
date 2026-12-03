@@ -17,8 +17,12 @@ interface WelcomeProps {
   onSample: () => void
   /** 进入工作台并载入用例图样例 */
   onUseCaseSample: () => void
+  /** 进入工作台并预填描述框（场景一键载入） */
+  onDescribe: (text: string, kind: 'er' | 'usecase') => void
   /** 直接进入工作台，保留已有草稿 */
   onOpen: () => void
+  /** 打开 API 平台（已登录时） */
+  onOpenApiPlatform?: () => void
   /** 打开登录页 */
   onLogin: () => void
   /** 退出登录 */
@@ -29,26 +33,26 @@ interface WelcomeProps {
   onToggleTheme: () => void
 }
 
-/** 演示卡里逐字出现的那一句，和下面导出的选课图是同一份例子 */
-const DEMO_SENTENCE = '学生可以选修多门课程，每门课程也可以被多名学生选修，选课时记录成绩。'
-const DEMO_MARKS = ['学生', '课程', '选修', '成绩']
-
-/** 用例图页签对应的描述（图书借阅样例） */
-const DEMO_UC_SENTENCE = '读者可以借书、还书和查询馆藏；借还时要验证身份，续借可作为借书的扩展。'
-const DEMO_UC_MARKS = ['读者', '借书', '还书', '查询馆藏', '验证身份', '续借']
-
 type DemoPlay = 'write' | 'draw' | 'reveal' | 'show'
 
 function prefersStill() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/** 把句子拆成「要高亮的术语」和其余文字，顺序与原文一致 */
+/** 桌面精细指针才用悬停展开；触控仍靠点按 */
+function canHoverOpen() {
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches
+}
+
+/** 把句子拆成「要高亮的术语」和其余文字，顺序与原文一致；同位置取最长匹配 */
 function splitMarks(text: string, marks: string[]) {
   const parts: { text: string; mark: boolean }[] = []
   let i = 0
   while (i < text.length) {
-    const mark = marks.find((item) => text.startsWith(item, i))
+    let mark = ''
+    for (const item of marks) {
+      if (text.startsWith(item, i) && item.length > mark.length) mark = item
+    }
     if (mark) {
       parts.push({ text: mark, mark: true })
       i += mark.length
@@ -62,12 +66,12 @@ function splitMarks(text: string, marks: string[]) {
 
 function DemoSentence({
   live,
-  text = DEMO_SENTENCE,
-  marks = DEMO_MARKS,
+  text,
+  marks,
 }: {
   live: boolean
-  text?: string
-  marks?: string[]
+  text: string
+  marks: string[]
 }) {
   const parts = splitMarks(text, marks)
   let index = 0
@@ -98,7 +102,15 @@ function DemoSentence({
 }
 
 /** 出图前的一笔线稿：实体、联系、属性和基数都来自选课示例，画完让位给真实导出图 */
-function DemoSketch({ drawing, leaving }: { drawing: boolean; leaving: boolean }) {
+function DemoSketch({
+  drawing,
+  leaving,
+  labels,
+}: {
+  drawing: boolean
+  leaving: boolean
+  labels: { course: string; elective: string; grade: string; student: string }
+}) {
   const ink = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, pathLength: 1 }
   return (
     <svg
@@ -108,7 +120,7 @@ function DemoSketch({ drawing, leaving }: { drawing: boolean; leaving: boolean }
     >
       <rect x="110" y="14" width="80" height="36" rx="3" {...ink} />
       <text x="150" y="37" textAnchor="middle">
-        课程
+        {labels.course}
       </text>
       <line x1="150" y1="50" x2="150" y2="86" {...ink} />
       <text className="demo-card" x="132" y="74" textAnchor="middle">
@@ -116,12 +128,12 @@ function DemoSketch({ drawing, leaving }: { drawing: boolean; leaving: boolean }
       </text>
       <path d="M150 96 186 122 150 148 114 122Z" {...ink} strokeLinejoin="round" />
       <text x="150" y="126" textAnchor="middle">
-        选修
+        {labels.elective}
       </text>
       <line x1="186" y1="122" x2="222" y2="122" {...ink} />
       <ellipse cx="258" cy="122" rx="36" ry="20" {...ink} />
       <text x="258" y="126" textAnchor="middle">
-        成绩
+        {labels.grade}
       </text>
       <line x1="150" y1="148" x2="150" y2="190" {...ink} />
       <text className="demo-card" x="132" y="176" textAnchor="middle">
@@ -129,7 +141,7 @@ function DemoSketch({ drawing, leaving }: { drawing: boolean; leaving: boolean }
       </text>
       <rect x="110" y="190" width="80" height="36" rx="3" {...ink} />
       <text x="150" y="213" textAnchor="middle">
-        学生
+        {labels.student}
       </text>
     </svg>
   )
@@ -164,41 +176,7 @@ const PARSED = parseSpec(SAMPLE_JSON)
 const SPEC = PARSED.ok ? PARSED.spec : null
 
 /**
- * 三个可以「照抄」的场景。prompt 是写给模型看的完整描述，
- * 用户复制后直接粘到工作台，就能得到对应的一套图。
- */
-/** 场景卡：prompt/实体名仍用中文（给模型与样例一致）；展示名走 locale */
-const SCENARIOS: {
-  id: string
-  entities: string[]
-  relations: string[]
-  prompt: string
-}[] = [
-  {
-    id: 'library',
-    entities: ['读者', '图书', '分类'],
-    relations: ['借阅', '属于'],
-    prompt:
-      '读者可以借阅多本图书，同一本图书也可以被不同读者先后借阅，每次借阅要记录借出日期和归还日期；每本图书属于一个馆藏分类。',
-  },
-  {
-    id: 'shop',
-    entities: ['用户', '商品', '订单', '支付'],
-    relations: ['下单', '包含', '付款'],
-    prompt:
-      '用户可以下多个订单，一个订单可以包含多种商品，每件商品要记录购买数量和成交单价；每个订单通过一次支付结清，支付记录支付方式与支付时间。',
-  },
-  {
-    id: 'hr',
-    entities: ['员工', '部门', '考勤记录', '请假单'],
-    relations: ['属于', '打卡', '申请'],
-    prompt:
-      '员工隶属于一个部门，每个部门可以有多名员工；员工每天打卡产生考勤记录，记录打卡时间和状态；员工可以提交请假单，请假单记录开始日期、结束日期和审批结果。',
-  },
-]
-
-/**
- * 演示卡里可切换的图。label/meta/title 在渲染时按 locale 填。
+ * 演示卡里可切换的图。label/meta/title/alt 在渲染时按 locale 填。
  */
 const DEMO_FIGURES = [
   {
@@ -207,7 +185,7 @@ const DEMO_FIGURES = [
     src: '/sample-overview.png',
     width: 547,
     height: 645,
-    alt: '选课示例生成的整体 E-R 图：学生与课程经「选修」联系相连，联系带「成绩」属性',
+    altKey: 'demoAltOverview' as const,
   },
   {
     key: 'student' as const,
@@ -215,7 +193,7 @@ const DEMO_FIGURES = [
     src: '/sample-entity-1.png',
     width: 707,
     height: 528,
-    alt: '学生实体的属性图：学号（主键）、姓名、专业三个属性',
+    altKey: 'demoAltStudent' as const,
   },
   {
     key: 'course' as const,
@@ -223,7 +201,7 @@ const DEMO_FIGURES = [
     src: '/sample-entity-2.png',
     width: 737,
     height: 533,
-    alt: '课程实体的属性图：课程编号（主键）、课程名、学分三个属性',
+    altKey: 'demoAltCourse' as const,
   },
   {
     key: 'usecase' as const,
@@ -231,7 +209,7 @@ const DEMO_FIGURES = [
     src: '/sample-usecase.png',
     width: 1005,
     height: 662,
-    alt: '图书借阅用例图：读者与管理员关联借书、还书、查询馆藏；借还含验证身份 include',
+    altKey: 'demoAltUsecase' as const,
   },
 ]
 
@@ -289,7 +267,13 @@ type NotationFig =
   | 'association'
   | 'include'
 
-function NotationGlyph({ fig }: { fig: NotationFig }) {
+function NotationGlyph({
+  fig,
+  labels,
+}: {
+  fig: NotationFig
+  labels: { keySample: string; usecaseSample: string; systemSample: string }
+}) {
   const s = { stroke: 'currentColor', strokeWidth: 1.4, fill: 'none' as const }
   if (fig === 'entity') {
     return (
@@ -317,7 +301,7 @@ function NotationGlyph({ fig }: { fig: NotationFig }) {
       <svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true">
         <ellipse cx="32" cy="16" rx="25" ry="12" {...s} />
         <text x="32" y="19" textAnchor="middle" fontSize="9.5" fill="currentColor" stroke="none">
-          学号
+          {labels.keySample}
         </text>
         <path d="M22.5 21.4h19" {...s} strokeWidth={1.2} />
       </svg>
@@ -351,7 +335,7 @@ function NotationGlyph({ fig }: { fig: NotationFig }) {
       <svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true">
         <ellipse cx="32" cy="17" rx="24" ry="11" {...s} />
         <text x="32" y="20" textAnchor="middle" fontSize="9" fill="currentColor" stroke="none">
-          借书
+          {labels.usecaseSample}
         </text>
       </svg>
     )
@@ -361,7 +345,7 @@ function NotationGlyph({ fig }: { fig: NotationFig }) {
       <svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true">
         <rect x="8" y="4" width="48" height="26" rx="1" {...s} />
         <text x="32" y="13" textAnchor="middle" fontSize="8" fill="currentColor" stroke="none">
-          系统
+          {labels.systemSample}
         </text>
         <ellipse cx="32" cy="23" rx="12" ry="5.5" {...s} />
       </svg>
@@ -394,7 +378,9 @@ export default function Welcome({
   onStart,
   onSample,
   onUseCaseSample,
+  onDescribe,
   onOpen,
+  onOpenApiPlatform,
   onLogin,
   onLogout,
   username,
@@ -433,6 +419,19 @@ export default function Welcome({
     { id: 'er', title: t.notationEr, items: t.notationItems.er },
     { id: 'usecase', title: t.notationUc, items: t.notationItems.usecase },
   ]
+  const notationLabels = {
+    keySample: t.notationKeySample,
+    usecaseSample: t.notationUcSample,
+    systemSample: t.notationSystemSample,
+  }
+  const sketchLabels = {
+    course: t.demoSketchCourse,
+    elective: t.demoSketchElective,
+    grade: t.demoSketchGrade,
+    student: t.demoSketchStudent,
+  }
+  const demoSentence = demoFigure.kind === 'usecase' ? t.demoUcSentence : t.demoErSentence
+  const demoMarks = demoFigure.kind === 'usecase' ? [...t.demoUcMarks] : [...t.demoErMarks]
 
   useEffect(() => () => {
     if (copyTimer.current) window.clearTimeout(copyTimer.current)
@@ -440,9 +439,14 @@ export default function Welcome({
 
   // 首屏演示自己演一遍：句子写完，线稿画出，再交叉淡入真实导出图。点下方图例会立刻停在结果上。
   useEffect(() => {
-    if (prefersStill()) return
-    const writeMs = DEMO_SENTENCE.length * 46 + 280
+    if (prefersStill()) {
+      setPlay('show')
+      return
+    }
+    setPlay('write')
+    const writeMs = t.demoErSentence.length * 46 + 280
     const drawMs = 1500
+    playTimers.current.forEach((id) => window.clearTimeout(id))
     playTimers.current = [
       window.setTimeout(() => setPlay('draw'), writeMs),
       window.setTimeout(() => setPlay('reveal'), writeMs + drawMs),
@@ -451,7 +455,7 @@ export default function Welcome({
     return () => {
       playTimers.current.forEach((id) => window.clearTimeout(id))
     }
-  }, [])
+  }, [locale, t.demoErSentence])
 
   const settlePlay = () => {
     playTimers.current.forEach((id) => window.clearTimeout(id))
@@ -579,6 +583,8 @@ export default function Welcome({
               <AccountMenu
                 username={username}
                 onLogout={onLogout}
+                onOpenApiPlatform={onOpenApiPlatform}
+                apiPlatformLabel={t.apiPlatform}
                 logoutLabel={t.logout}
                 signedInLabel={t.signedIn}
               />
@@ -667,6 +673,7 @@ export default function Welcome({
                 </div>
               </div>
             </div>
+            <p className="hero-channel-tip">{username ? t.channelTip : `${t.login} → ${t.apiPlatform} → ${t.startDrawing}`}</p>
           </section>
 
           {/* 三步流程：桌面在按钮下方；移动端拆出包裹后排到演示卡之后 */}
@@ -693,7 +700,7 @@ export default function Welcome({
                 <b>{STATS.attrs}</b> {t.heroSpecAttr}
               </span>
               <span>
-                {t.heroSpecFigures} <b>3</b>
+                {t.heroSpecFigures} <b>{DEMO_FIGURES.length}</b>
               </span>
             </p>
             <p className="hero-note">{t.heroNote}</p>
@@ -723,16 +730,10 @@ export default function Welcome({
           </div>
           <div className="demo-input">
             <DemoSentence
-              key={demoView === 'figure' && demoFigure.kind === 'usecase' ? 'uc' : 'er'}
+              key={`${locale}-${demoView === 'figure' && demoFigure.kind === 'usecase' ? 'uc' : 'er'}`}
               live={play === 'write' && demoView === 'figure' && demoFigure.kind === 'er'}
-              text={
-                demoView === 'figure' && demoFigure.kind === 'usecase'
-                  ? DEMO_UC_SENTENCE
-                  : DEMO_SENTENCE
-              }
-              marks={
-                demoView === 'figure' && demoFigure.kind === 'usecase' ? DEMO_UC_MARKS : DEMO_MARKS
-              }
+              text={demoView === 'figure' ? demoSentence : t.demoErSentence}
+              marks={demoView === 'figure' ? demoMarks : [...t.demoErMarks]}
             />
           </div>
           <div className={'demo-arrow' + (play === 'draw' ? ' is-hot' : '')} aria-hidden="true">
@@ -845,11 +846,15 @@ export default function Welcome({
                     src={demoFigure.src}
                     width={demoFigure.width}
                     height={demoFigure.height}
-                    alt={demoFigure.alt}
+                    alt={t[demoFigure.altKey]}
                   />
                 )}
                 {demoView === 'figure' && demoIndex === 0 && play !== 'show' && (
-                  <DemoSketch drawing={play === 'draw'} leaving={play === 'reveal'} />
+                  <DemoSketch
+                    drawing={play === 'draw'}
+                    leaving={play === 'reveal'}
+                    labels={sketchLabels}
+                  />
                 )}
               </div>
             </div>
@@ -937,23 +942,23 @@ export default function Welcome({
           </div>
         </header>
         <ul className="scene-grid">
-          {SCENARIOS.map((scene) => {
-            const copy = t.scenes.find((item) => item.id === scene.id)
+          {t.scenes.map((scene) => {
+            const isUseCase = scene.kind === 'usecase'
             return (
             <li key={scene.id} className="scene-card">
               <div className="scene-top">
                 <div className="scene-title-row">
-                  <span className="scene-kind">E-R</span>
-                  <h3>{copy?.name ?? scene.id}</h3>
+                  <span className="scene-kind">{isUseCase ? t.tryUsecase : t.tryEr}</span>
+                  <h3>{scene.name}</h3>
                 </div>
                 <span className="scene-count">
-                  {scene.entities.length + 1} {t.sceneFigures}
+                  {scene.figures} {t.sceneFigures}
                 </span>
               </div>
-              <p className="scene-brief">{copy?.brief}</p>
+              <p className="scene-brief">{scene.brief}</p>
               <dl className="scene-spec">
                 <div>
-                  <dt>{t.heroSpecEntity}</dt>
+                  <dt>{isUseCase ? t.glyphActor : t.heroSpecEntity}</dt>
                   <dd>
                     {scene.entities.map((entity) => (
                       <span key={entity} className="scene-chip">
@@ -963,7 +968,7 @@ export default function Welcome({
                   </dd>
                 </div>
                 <div>
-                  <dt>{t.heroSpecRelation}</dt>
+                  <dt>{isUseCase ? t.glyphUsecase : t.heroSpecRelation}</dt>
                   <dd>
                     {scene.relations.map((relation) => (
                       <span key={relation} className="scene-chip is-rel">
@@ -974,6 +979,14 @@ export default function Welcome({
                 </div>
               </dl>
               <div className="scene-actions">
+                <button
+                  type="button"
+                  className="scene-load"
+                  onClick={() => onDescribe(scene.prompt, scene.kind)}
+                  data-testid={`load-${scene.id}`}
+                >
+                  {t.sceneLoad}
+                </button>
                 <button
                   type="button"
                   className={'scene-copy' + (copied === scene.id ? ' is-done' : '')}
@@ -1012,7 +1025,7 @@ export default function Welcome({
                 {group.items.map((item) => (
                   <li key={`${group.id}-${item.name}`}>
                     <span className="notation-fig" aria-hidden="true">
-                      <NotationGlyph fig={item.fig as NotationFig} />
+                      <NotationGlyph fig={item.fig as NotationFig} labels={notationLabels} />
                     </span>
                     <strong>{item.name}</strong>
                     <span className="notation-desc">{item.desc}</span>
@@ -1034,7 +1047,14 @@ export default function Welcome({
         <ul className="faq-list">
           {t.faq.map((item) => (
             <li key={item.q}>
-              <details>
+              <details
+                onMouseEnter={(event) => {
+                  if (canHoverOpen()) event.currentTarget.open = true
+                }}
+                onMouseLeave={(event) => {
+                  if (canHoverOpen()) event.currentTarget.open = false
+                }}
+              >
                 <summary>
                   {item.q}
                   <span className="faq-mark" aria-hidden="true" />
@@ -1044,6 +1064,23 @@ export default function Welcome({
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="welcome-close" aria-labelledby="close-title" data-reveal>
+        <div className="welcome-close-inner">
+          <div className="welcome-close-copy">
+            <h2 id="close-title">{t.closeTitle}</h2>
+            <p>{t.closeLead}</p>
+          </div>
+          <div className="welcome-close-actions">
+            <button type="button" className="btn btn-primary btn-lg" onClick={onStart} data-testid="close-start">
+              {t.closeStart}
+            </button>
+            <button type="button" className="btn welcome-close-secondary" onClick={onOpen} data-testid="close-open">
+              {t.closeOpen}
+            </button>
+          </div>
+        </div>
       </section>
 
       <SiteFooter
@@ -1056,7 +1093,6 @@ export default function Welcome({
         homeLabel={t.footHome}
         workbenchLabel={t.footWorkbench}
         freeLabel={t.footFree}
-        sgiLabel={t.heroSgi}
       />
     </div>
   )

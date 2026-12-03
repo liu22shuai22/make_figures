@@ -1275,7 +1275,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   const loadUseCaseSampleRef = useRef(loadUseCaseSample)
   loadUseCaseSampleRef.current = loadUseCaseSample
 
-  // 欢迎页：聚焦描述框 / 载入 E-R 样例 / 载入用例样例
+  // 欢迎页：聚焦描述框 / 预填描述 / 载入 E-R 样例 / 载入用例样例
   useEffect(() => {
     if (!command) return
     if (command.type === 'sample') {
@@ -1286,10 +1286,24 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       void loadUseCaseSampleRef.current()
       return
     }
-    const input = document.querySelector<HTMLTextAreaElement>('[data-testid="describe-input"]')
-    if (!input) return
-    input.focus({ preventScroll: true })
-    input.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    if (command.type === 'describe') {
+      const kind = command.diagramKind ?? 'er'
+      setDiagramKind(kind)
+      if (kind === 'usecase') {
+        setUcDescribe(command.text ?? '')
+        setUcDescribeError(null)
+      } else {
+        setDescribe(command.text ?? '')
+        setDescribeError(null)
+      }
+    }
+    const timer = window.setTimeout(() => {
+      const input = document.querySelector<HTMLTextAreaElement>('[data-testid="describe-input"]')
+      if (!input) return
+      input.focus({ preventScroll: true })
+      input.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [command])
 
   const importFile = async (file: File) => {

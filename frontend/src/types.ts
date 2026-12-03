@@ -180,8 +180,11 @@ export interface DiagramLayout extends ImageFrame {
 
 /** 欢迎页跳到工作台时携带的一次性指令 */
 export interface WorkbenchCommand {
-  type: 'focus' | 'sample' | 'usecase-sample'
+  type: 'focus' | 'sample' | 'usecase-sample' | 'describe'
   nonce: number
+  /** describe：预填描述框 */
+  text?: string
+  diagramKind?: 'er' | 'usecase'
 }
 
 export interface RenderResult {

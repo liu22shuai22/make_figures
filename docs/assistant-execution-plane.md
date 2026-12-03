@@ -110,3 +110,7 @@
 执行面位于 `assistant/plane.py`、`harness.py`、`loop.py`、`policy.py`、`router.py`、`registry.py`、`tools/`、`memory.py` 和 `trace_store.py`。HTTP 接口位于 `api.py`，界面位于 `frontend/src/components/AiAssistant.tsx`。最初四阶段的历史提交为 `5c3920a`。
 
 审查 Skill 预算补充：匹配当前账号已安装且启用的 Skill 并携带草稿时，共享回合预算为90秒，审查模型请求最多85秒；嵌套调用沿用已有截止时间。普通回合保持26秒。模型准入、调用次数与取消检查保持生效。
+
+## 深度思考显示
+
+硅基流动渠道请求现显式传 `enable_thinking=True`，上游若返回 `reasoning_content`，助手界面折叠展示；其他渠道不统一强加该参数。尚未提供用户端思考开关，也未加 `thinking_budget` 截断。开思考后普通回合仍受 26 秒共享预算约束，长思考可能超时；审查 Skill 仍为更长预算。后续若要稳妥开放，需按具体模型核对参数、超时与停止行为后再调预算或截断。

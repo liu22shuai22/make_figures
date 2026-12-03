@@ -6,7 +6,6 @@ interface SiteFooterProps {
   onHome?: () => void
   /** 「工作台」链接；不传则不显示 */
   onWorkbench?: () => void
-  /** 底栏右侧的小字说明，按页面语境定制 */
   brandName?: string
   note?: string
   badge?: string
@@ -15,12 +14,10 @@ interface SiteFooterProps {
   homeLabel?: string
   workbenchLabel?: string
   freeLabel?: string
-  sgiLabel?: string
 }
 
 /**
- * 欢迎页共用的页脚：
- * 上行 = 品牌块 + 导航；下行 = 版权与本地/渠道说明。
+ * 欢迎页页脚：品牌 + 少量真链接，再下一行版权与本机说明。
  */
 export default function SiteFooter({
   onHome,
@@ -33,7 +30,6 @@ export default function SiteFooter({
   homeLabel = '首页',
   workbenchLabel = '工作台',
   freeLabel = '免费使用',
-  sgiLabel = '通向SGI',
 }: SiteFooterProps) {
   const year = new Date().getFullYear()
   return (
@@ -41,7 +37,7 @@ export default function SiteFooter({
       <div className="foot-inner">
         <div className="foot-grid">
           <div className="foot-brand">
-            <BrandMark size={34} />
+            <BrandMark size={32} />
             <div className="foot-brand-text">
               <div className="foot-brand-row">
                 <strong>{brandName}</strong>
@@ -64,14 +60,13 @@ export default function SiteFooter({
             <a className="link-btn" href={REPO_URL} target="_blank" rel="noreferrer noopener">
               GitHub
             </a>
-            <span className="foot-sgi" title={sgiLabel}>
-              {sgiLabel}
-            </span>
           </nav>
         </div>
         <div className="foot-bar">
           <p className="foot-copy">
-            <span>© {year} {brandName}</span>
+            <span>
+              © {year} {brandName}
+            </span>
             <span className="foot-copy-sep" aria-hidden="true" />
             <span>{freeLabel}</span>
           </p>

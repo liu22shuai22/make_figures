@@ -52,21 +52,17 @@
   }
 
   .scenes,
-  .faq {
+  .faq,
+  .welcome-close {
     padding: 0 20px 28px;
-  }
-
-  .welcome-foot {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
   }
 
   .foot-inner {
     padding: 22px 20px 24px;
   }
 
-  .foot-nav {
-    padding-top: 0;
+  .foot-grid {
+    align-items: flex-start;
   }
 
   .caps-grid {
@@ -272,13 +268,15 @@
 }
 
 @media (max-width: 640px) {
-  /* 超窄屏先收顶栏操作，避免遮挡欢迎页首屏 */
+  /* 超窄屏仍保留「进入工作台」，只压缩尺寸 */
   .welcome-top .top-go {
-    display: none;
+    display: inline-flex;
+    padding: 0 8px;
+    font-size: 12px;
   }
 
   .welcome-top .user-chip {
-    max-width: 110px;
+    max-width: 96px;
   }
 
   .top-tools .icon-ghost,

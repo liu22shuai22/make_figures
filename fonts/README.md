@@ -60,6 +60,6 @@ bash deploy/install-fonts.sh
 
 ## 本轮验证范围
 
-本机已通过6项字体相关检查、真实Uvicorn启动/API字体检查，以及E-R和用例图共6份PNG/SVG/PDF真实渲染。PNG可解码且中文目视正常；SVG无text节点、使用路径；PDF包含FontFile2字体嵌入。验收输出在benchmarks/font-acceptance/。
+本机已通过6项字体相关检查、真实Uvicorn启动/API字体检查，以及E-R和用例图共6份PNG/SVG/PDF真实渲染。PNG可解码且中文目视正常；SVG无text节点、使用路径；PDF包含FontFile2字体嵌入。验收图为本地临时产物，不入库。
 
 当前机器未安装Docker，Linux容器构建、SC字体提取及线上渲染尚未实测。部署时必须实际构建镜像并检查启动日志和/api/fonts，不能把本机Windows宋体的渲染结果当成Linux通过。直接在Linux装系统包时，若也需要单独的SC字体文件，可在项目依赖安装后以有字体目录写权限的身份运行deploy/prepare-font.py，再将FONT_PATH指向生成的NotoSerifCJKsc-Regular.otf。
