@@ -61,7 +61,7 @@ export interface EditSuggestion {
   id: string
   operation: 'rename' | 'add_attribute' | 'delete_attribute' | 'usecase_link' | 'usecase_node' | 'cardinality'
   draft_version: string
-  diagram_kind: 'er' | 'usecase'
+  diagram_kind: 'er' | 'usecase' | 'sequence'
   choices: Array<import('./assistantEdits').EditChoice | CardinalityChoice>
 }
 
@@ -101,7 +101,7 @@ export async function assistantTurn(input: {
   surface: 'welcome' | 'workbench'
   locale: 'zh' | 'en'
   diagram_kind?: string
-  spec?: JsonSpec | UseCaseJsonSpec | null
+  spec?: JsonSpec | UseCaseJsonSpec | SequenceJsonSpec | null
   token?: string
   signal?: AbortSignal
   source_text?: string
@@ -153,7 +153,7 @@ export async function assistantTurn(input: {
   }
   if (body.edits !== undefined && (!Array.isArray(body.edits) || body.edits.some(edit =>
     !edit || edit.version !== 1 || typeof edit.id !== 'string' || typeof edit.draft_version !== 'string'
-    || !['er', 'usecase'].includes(edit.diagram_kind)
+    || edit.diagram_kind !== (input.diagram_kind ?? 'er')
     || !['rename', 'add_attribute', 'delete_attribute', 'usecase_link', 'usecase_node', 'cardinality'].includes(edit.operation)
     || !Array.isArray(edit.choices)))) throw new ApiError('助手编辑建议协议无效。', 'shape')
   const cardinalityEdit = body.edits?.find(edit => edit.operation === 'cardinality')

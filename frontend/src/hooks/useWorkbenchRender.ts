@@ -69,6 +69,7 @@ interface Args {
   originalSeqResult: MutableRefObject<RenderResult | null>
   currentSpec: MutableRefObject<SpecDraft>
   currentUcSpec: MutableRefObject<UseCaseSpecDraft>
+  currentSeqSpec: MutableRefObject<SequenceSpecDraft>
   positionsById?: DiagramPositions
   relationPositionsById?: DiagramPositions
   attributePositionsById?: DiagramPositions
@@ -122,6 +123,7 @@ export function useWorkbenchRender(args: Args) {
     originalSeqResult,
     currentSpec,
     currentUcSpec,
+    currentSeqSpec,
     positionsById,
     relationPositionsById,
     attributePositionsById,
@@ -145,8 +147,10 @@ export function useWorkbenchRender(args: Args) {
   } = args
 
   const seqRenderGen = useRef(0)
-  const activeKind = useRef(isUseCase)
-  useLayoutEffect(() => { activeKind.current = isUseCase }, [isUseCase])
+  const activeDiagram = useRef<DiagramKind>(isSequence ? 'sequence' : isUseCase ? 'usecase' : 'er')
+  useLayoutEffect(() => {
+    activeDiagram.current = isSequence ? 'sequence' : isUseCase ? 'usecase' : 'er'
+  }, [isSequence, isUseCase])
 
   const renderDraft = useCallback(async (
     snapshot: SpecDraft,
@@ -415,8 +419,8 @@ export function useWorkbenchRender(args: Args) {
         options?.signal,
       )
       options?.signal?.throwIfAborted()
-      if (commit && !commit()) return false
       if (renderGen !== seqRenderGen.current) return false
+      if (commit && !commit()) return false
       setLayoutFeedback((current) => ({ ...current, sequence: response.layoutQuality }))
       const nextPositions = positions && Object.fromEntries(
         snapshot.participants.map(({ id, name }) => [id, positions[name.trim()]]),
@@ -473,8 +477,24 @@ export function useWorkbenchRender(args: Args) {
     originalSeqResult,
   ])
 
-  const applyRename = useCallback(async (source: EditDraft, draft: EditDraft, kind: 'er' | 'usecase') => {
-    if (busy.generatingRef.current || busy.submitting.current || activeKind.current !== (kind === 'usecase')) return false
+  const applyRename = useCallback(async (source: EditDraft, draft: EditDraft, kind: 'er' | 'usecase' | 'sequence') => {
+    if (busy.generatingRef.current || busy.submitting.current || activeDiagram.current !== kind) return false
+    if (kind === 'sequence' && 'participants' in source && 'participants' in draft) {
+      if (currentSeqSpec.current !== source) return false
+      const sameNodes = source.participants.length === draft.participants.length
+        && draft.participants.every((node) => source.participants.some((old) => old.id === node.id))
+      const points = sameNodes && savedSeqPositions
+        ? Object.fromEntries(draft.participants.map((node) => {
+            const old = source.participants.find((item) => item.id === node.id)!
+            return [node.name, savedSeqPositions[old.name]]
+          }))
+        : undefined
+      return renderSequenceDraft(draft, points, () => {
+        if (activeDiagram.current !== 'sequence' || currentSeqSpec.current !== source) return false
+        setSeqSpec(draft)
+        return true
+      })
+    }
     if (kind === 'usecase' && 'actors' in source && 'actors' in draft) {
       if (currentUcSpec.current !== source) return false
       const oldNodes = [...source.actors, ...source.useCases]
@@ -487,7 +507,7 @@ export function useWorkbenchRender(args: Args) {
           }))
         : undefined
       return renderUseCaseDraft(draft, points, () => {
-        if (!activeKind.current || currentUcSpec.current !== source) return false
+        if (activeDiagram.current !== 'usecase' || currentUcSpec.current !== source) return false
         setUcSpec(draft)
         return true
       }, sameNodes ? savedUcLabelPositions : undefined)
@@ -499,7 +519,7 @@ export function useWorkbenchRender(args: Args) {
         return [node.name, savedPositions[old.name]]
       }))
       return renderDraft(draft, points, () => {
-        if (activeKind.current || currentSpec.current !== source) return false
+        if (activeDiagram.current !== 'er' || currentSpec.current !== source) return false
         setSpec(draft)
         return true
       }, savedRelationPositions)
@@ -509,14 +529,18 @@ export function useWorkbenchRender(args: Args) {
     busy,
     currentSpec,
     currentUcSpec,
+    currentSeqSpec,
     renderDraft,
     renderUseCaseDraft,
+    renderSequenceDraft,
     savedPositions,
     savedRelationPositions,
     savedUcPositions,
     savedUcLabelPositions,
+    savedSeqPositions,
     setSpec,
     setUcSpec,
+    setSeqSpec,
   ])
 
   const applyRatio = async () => {

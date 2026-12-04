@@ -19,7 +19,7 @@ class SkillPackage(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     version: str = Field(pattern=r'^\d+\.\d+\.\d+$')
     description: str = Field(min_length=1, max_length=240)
-    diagram_kind: Literal['er', 'usecase']
+    diagram_kind: Literal['er', 'usecase', 'sequence']
     triggers: list[str] = Field(min_length=1, max_length=8)
     instructions: str = Field(min_length=1, max_length=8000)
     tool: Literal['draft.review_skill'] = 'draft.review_skill'
@@ -31,7 +31,11 @@ def builtin_packages():
         triggers=['E-R 设计审查', 'ER设计审查'], instructions='检查重复建模、主键与联系端点、基数的一致性。区分确定的结构问题与需要业务确认的问题；不要凭常识认定遗漏。'),
         SkillPackage(id='uml-usecase-review', name='UML 用例审查', version='1.0.0',
         description='只读检查角色职责、用例目标和依赖语义。', diagram_kind='usecase',
-        triggers=['UML 用例审查', '用例设计审查'], instructions='检查参与者职责、孤立节点与 include/extend/generalize 的语义。没有业务原文支持的判断标为待确认。不要将先后发生误当成 extend。')]
+        triggers=['UML 用例审查', '用例设计审查'], instructions='检查参与者职责、孤立节点与 include/extend/generalize 的语义。没有业务原文支持的判断标为待确认。不要将先后发生误当成 extend。'),
+        SkillPackage(id='uml-sequence-review', name='UML 时序审查', version='1.0.0',
+        description='只读检查参与者、消息标签与交互顺序的一致性。', diagram_kind='sequence',
+        triggers=['UML 时序审查', '时序图审查', '时序设计审查'],
+        instructions='检查参与者命名、消息方向与标签是否与业务原文一致。没有原文支持的判断标为待确认；不要凭常识补造交互步骤。')]
 
 
 def _connect():

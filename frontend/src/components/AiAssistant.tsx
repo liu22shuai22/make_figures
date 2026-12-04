@@ -16,6 +16,7 @@ import { useLocale } from '../LocaleContext'
 import { buildCardinalityProposal } from '../assistantCardinality'
 import { ApiError, assistantRecords, assistantTurn, type AssistantBand, type AssistantRecord, type AssistantStep } from '../api'
 import { toJsonSpec } from '../spec'
+import { toSequenceJson } from '../sequenceSpec'
 import { toUseCaseJson } from '../usecaseSpec'
 import { buildRenamePlan, type EditPlan } from '../assistantEdits'
 import { buildAttributePlan, buildDeleteAttributePlan } from '../assistantAttribute'
@@ -65,6 +66,7 @@ type Role = 'bot' | 'user'
 type Proposal = NonNullable<ReturnType<typeof buildCardinalityProposal>>
 
 interface Message {
+  context?: string
   reasoning?: string
   reasoningMs?: number
   review?: SkillReport
@@ -204,6 +206,13 @@ export default function AiAssistant({
   const [renameChoices, setEditChoices] = useState<EditPlan[]>([])
   const [renamePlan, setEditPlan] = useState<EditPlan>()
   const [renameUndo, setRenameUndo] = useState<EditPlan>()
+  useEffect(() => {
+    setProposal(undefined)
+    setChoices([])
+    setEditChoices([])
+    setEditPlan(undefined)
+    setRenameUndo(undefined)
+  }, [variant, workbench?.diagramKind])
   const [messages, setMessages] = useState<Message[]>(() => [
     { id: nextId(), role: 'bot', text: a.greeting },
   ])
@@ -314,6 +323,7 @@ export default function AiAssistant({
     return () => window.clearInterval(id)
   }, [busy, streamPreview.reasoning])
 
+  const chatContext = variant === 'workbench' ? workbench?.diagramKind ?? 'er' : 'welcome'
   const push = (
     role: Role,
     text: string,
@@ -324,6 +334,7 @@ export default function AiAssistant({
       ...prev,
       {
         id: nextId(),
+        context: chatContext,
         role,
         text,
         band,
@@ -338,7 +349,7 @@ export default function AiAssistant({
 
   const historyPayload = () =>
     messages
-      .filter((item) => item.role === 'user' || item.role === 'bot')
+      .filter((item) => item.context === chatContext)
       .slice(-8)
       .map((item) => ({
         role: item.role,
@@ -391,11 +402,22 @@ export default function AiAssistant({
     setEditPlan(undefined)
     try {
       const erDraft = variant === 'workbench' && workbench?.applyCardinality ? workbench.spec : undefined
-      const kind = workbench?.diagramKind ?? 'er'
-      const editKind = kind === 'usecase' || kind === 'er' ? kind : null
+      const kind = variant === 'workbench' ? workbench?.diagramKind ?? 'er' : 'er'
+      const editKind = kind === 'usecase' || kind === 'er' || kind === 'sequence' ? kind : null
       const renameSource = variant === 'workbench' && editKind
-        ? (editKind === 'usecase' ? workbench?.useCaseSpec : workbench?.spec)
+        ? (editKind === 'usecase'
+          ? workbench?.useCaseSpec
+          : editKind === 'sequence'
+            ? workbench?.sequenceSpec
+            : workbench?.spec)
         : undefined
+      const turnSpec = variant !== 'workbench' ? null : editKind === 'usecase' && workbench?.useCaseSpec
+        ? toUseCaseJson(workbench.useCaseSpec)
+        : editKind === 'sequence' && workbench?.sequenceSpec
+          ? toSequenceJson(workbench.sequenceSpec)
+          : erDraft
+            ? toJsonSpec(erDraft)
+            : null
       const turn = await assistantTurn({
         onEvent: event => {
           if (request.signal.aborted) return
@@ -419,7 +441,7 @@ export default function AiAssistant({
         surface: variant,
         locale,
         diagram_kind: editKind ?? 'er',
-        spec: editKind === 'usecase' && workbench?.useCaseSpec ? toUseCaseJson(workbench.useCaseSpec) : erDraft ? toJsonSpec(erDraft) : null,
+        spec: turnSpec,
         token,
         history: historyPayload(),
       })
@@ -427,7 +449,7 @@ export default function AiAssistant({
 
       if (turn.actions.some((item) => item.type === 'open_review')) {
         if (turn.messages.length === 1) setView('review')
-        if (workbench?.spec.entities.length) setCheckRequest((previous) => previous + 1)
+        if (workbench?.spec?.entities.length) setCheckRequest((previous) => previous + 1)
       }
 
       const steps = turn.trace?.steps
@@ -483,11 +505,12 @@ export default function AiAssistant({
         reviewRequest.token !== token || !workbench || variant !== 'workbench') return
     handledReview.current = reviewRequest.nonce
     setView('chat')
-    if (workbench.diagramKind === 'sequence') {
-      setView('review')
-      return
-    }
-    void ask('/skill ' + (workbench.diagramKind === 'usecase' ? 'uml-usecase-review' : 'er-design-review'))
+    const skillId = workbench.diagramKind === 'usecase'
+      ? 'uml-usecase-review'
+      : workbench.diagramKind === 'sequence'
+        ? 'uml-sequence-review'
+        : 'er-design-review'
+    void ask('/skill ' + skillId)
   }, [reviewRequest?.nonce])
 
   const applyProposal = async () => {
@@ -514,7 +537,7 @@ export default function AiAssistant({
 
   const applyRenamePlan = async (planned: EditPlan, undo = false) => {
     if (busy || !token || !workbench?.applyRename) return
-    const current = planned.kind === 'usecase' ? workbench.useCaseSpec : workbench.spec
+    const current = planned.kind === 'sequence' ? workbench.sequenceSpec : planned.kind === 'usecase' ? workbench.useCaseSpec : workbench.spec
     if (variant !== 'workbench' || (workbench.diagramKind ?? 'er') !== planned.kind || current !== planned.source) {
       setEditPlan(undefined)
       setEditChoices([])
@@ -553,6 +576,8 @@ export default function AiAssistant({
     const labels: Record<string, string> = {
       entity: a.editEntity,
       relation: a.editRelation,
+      participant: a.sequenceParticipant,
+      message: a.sequenceMessage,
       actor: a.editActor,
       usecase: a.editUseCase,
     }
@@ -577,7 +602,8 @@ export default function AiAssistant({
     if (plan.operation === 'add_attribute') {
       return `${renameTargetLabel(plan.choice.target)} ${plan.choice.oldName}：+ ${plan.choice.newName} (${plan.choice.pk ? a.editPk : a.editNormalAttr})`
     }
-    return `${plan.choice.owner ? `${plan.choice.owner} / ` : ''}${plan.choice.oldName} → ${plan.choice.newName}`
+    const position = plan.kind === 'sequence' ? renameTargetLabel(plan.choice.target) + ' · ' : ''
+    return `${position}${plan.choice.owner ? `${plan.choice.owner} / ` : ''}${plan.choice.oldName} → ${plan.choice.newName}`
   }
 
   const editConfirmLabel = (plan: EditPlan) => {
@@ -849,13 +875,17 @@ export default function AiAssistant({
                         : a.sequenceReviewEmpty}
                     </p>
                   )}
-                  <p className="ai-review-hint">{a.sequenceReviewLimit}</p>
+                  <p className="ai-review-hint">{a.sequenceReviewHint}</p>
+                  {token && !!workbench.sequenceCount && (
+                    <button type="button" className="ai-skills-btn" onClick={() => setView('skills')}>{a.tabSkills}</button>
+                  )}
                 </section>
               ) : null}
-              {variant === 'workbench' && workbench && workbench.diagramKind !== 'usecase' && workbench.diagramKind !== 'sequence' ? (
+              {variant === 'workbench' && workbench?.spec && workbench.diagramKind !== 'usecase' && workbench.diagramKind !== 'sequence' ? (
                 <ModelAssistant
                   key={token ?? ''}
                   {...workbench}
+                  spec={workbench.spec}
                   token={token}
                   checkRequest={checkRequest}
                   onLocate={onLocate}

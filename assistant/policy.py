@@ -37,9 +37,9 @@ def is_check_intent(message: str) -> bool:
 
 def is_edit_intent(message: str) -> bool:
     # Product capacity questions are not instructions to edit a draft.
-    if re.search(r"(?:实体|联系|属性|用例|参与者).*(?:最多|上限|不超过).*(?:多少|几个|几条|多大)|"
-                 r"(?:最多|上限).*(?:多少|几个|几条).*(?:实体|联系|属性|用例|参与者)|"
-                 r"\b(?:how many|maximum number|limit of)\b.*\b(?:entities|relations|attributes|use cases|actors)\b",
+    if re.search(r"(?:实体|联系|属性|用例|参与者|消息).*(?:最多|上限|不超过).*(?:多少|几个|几条|多大)|"
+                 r"(?:最多|上限).*(?:多少|几个|几条).*(?:实体|联系|属性|用例|参与者|消息)|"
+                 r"\b(?:how many|maximum number|limit of)\b.*\b(?:entities|relations|attributes|use cases|actors|participants|messages)\b",
                  message, re.I):
         return False
     return bool(_EDIT_RE.search(message.strip()))

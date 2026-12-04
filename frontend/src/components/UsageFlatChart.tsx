@@ -4,10 +4,12 @@ import { useLocale } from '../LocaleContext'
 
 interface Props {
   series: UsageDay[]
+  /** 悬停某天时回传，离开时 null —— 上方账本跟着 scrub */
+  onInspect?: (day: UsageDay | null) => void
 }
 
 /** 扁平堆叠柱：下层输入、上层输出，悬停看明细 */
-export default function UsageFlatChart({ series }: Props) {
+export default function UsageFlatChart({ series, onInspect }: Props) {
   const { app } = useLocale()
   const u = app.usage
   const [hovered, setHovered] = useState<number | null>(null)
@@ -15,7 +17,7 @@ export default function UsageFlatChart({ series }: Props) {
   const maxValue = useMemo(() => niceMax(Math.max(...series.map((day) => tokens(day)), 1)), [series])
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => Math.round(maxValue * ratio))
   const width = 1000
-  const height = 260
+  const height = 240
   const pad = { top: 16, right: 12, bottom: 36, left: 48 }
   const plotW = width - pad.left - pad.right
   const plotH = height - pad.top - pad.bottom
@@ -23,6 +25,11 @@ export default function UsageFlatChart({ series }: Props) {
   const barW = plotW / Math.max(series.length, 1)
   const active = hovered != null ? series[hovered] : series.find((day) => day.isToday) ?? null
   const activeIdx = hovered ?? series.findIndex((day) => day.isToday)
+
+  const inspect = (index: number | null) => {
+    setHovered(index)
+    onInspect?.(index == null ? null : series[index] ?? null)
+  }
 
   return (
     <div className="usage-flat-chart" data-testid="usage-flat-chart">
@@ -69,18 +76,27 @@ export default function UsageFlatChart({ series }: Props) {
             <g
               key={day.day}
               className={'usage-flat-col' + (selected ? ' is-active' : '')}
-              onMouseEnter={() => setHovered(index)}
-              onMouseLeave={() => setHovered(null)}
-              onFocus={() => setHovered(index)}
-              onBlur={() => setHovered(null)}
+              onMouseEnter={() => inspect(index)}
+              onMouseLeave={() => inspect(null)}
+              onFocus={() => inspect(index)}
+              onBlur={() => inspect(null)}
             >
-              {day.isToday && (
+              {day.isToday && hovered == null && (
                 <rect
                   className="chart-today"
                   x={pad.left + index * barW}
                   y={pad.top}
                   width={barW}
                   height={plotH}
+                />
+              )}
+              {selected && hovered != null && (
+                <line
+                  className="chart-scrub-rule"
+                  x1={x + w / 2}
+                  x2={x + w / 2}
+                  y1={pad.top}
+                  y2={base}
                 />
               )}
               {total > 0 && (
@@ -91,7 +107,7 @@ export default function UsageFlatChart({ series }: Props) {
                     y={base - inH}
                     width={w}
                     height={Math.max(inH, day.input_tokens > 0 ? 1.5 : 0)}
-                    rx={2}
+                    rx={1.5}
                   />
                   <rect
                     className="usage-flat-out"
@@ -99,7 +115,7 @@ export default function UsageFlatChart({ series }: Props) {
                     y={base - inH - outH}
                     width={w}
                     height={Math.max(outH, day.output_tokens > 0 ? 1.5 : 0)}
-                    rx={2}
+                    rx={1.5}
                   />
                 </>
               )}

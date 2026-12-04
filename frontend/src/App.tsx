@@ -358,6 +358,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     originalSeqResult,
     currentSpec,
     currentUcSpec,
+    currentSeqSpec,
     positionsById,
     relationPositionsById,
     attributePositionsById,
@@ -380,28 +381,19 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     setTab,
   })
 
-  useLayoutEffect(() => {
-    // 时序图暂不接助手改图工具；结构检查走本地校验结果，避免伪装成 E-R
-    if (isSequence) {
-      onAssistantDraft({
-        diagramKind: 'sequence',
-        sourceText: seqSource,
-        spec: EMPTY_SPEC,
-        issues: seqIssues.map((issue) => ({
-          level: issue.level,
-          message: issue.message,
-          targetId: issue.targetId,
-        })),
-        sequenceCount: seqSpec.participants.length,
-        onLocate: locateSpec,
-      })
-      return
+  const assistantDraft = useMemo<AssistantDraft>(() => {
+    if (isSequence) return {
+      diagramKind: 'sequence', sequenceSpec: seqSpec, issues: seqIssues, sourceText: seqSource,
+      sequenceCount: seqSpec.participants.length, onLocate: locateSpec, applyRename,
     }
-    onAssistantDraft(isUseCase
-      ? { diagramKind: 'usecase', spec: EMPTY_SPEC, useCaseSpec: ucSpec, issues: ucIssues,
-          sourceText: ucSource, useCaseCount: ucSpec.useCases.length, onLocate: locateSpec, applyRename }
-      : { diagramKind: 'er', sourceText: erSource, spec, issues: erIssues, onLocate: locateSpec, applyCardinality, applyRename })
-  }, [isSequence, isUseCase, spec, ucSpec, seqSpec, erSource, ucSource, seqSource, erIssues, ucIssues, seqIssues, locateSpec, onAssistantDraft, applyCardinality, applyRename])
+    if (isUseCase) return {
+      diagramKind: 'usecase', useCaseSpec: ucSpec, issues: ucIssues, sourceText: ucSource,
+      useCaseCount: ucSpec.useCases.length, onLocate: locateSpec, applyRename,
+    }
+    return { diagramKind: 'er', spec, issues: erIssues, sourceText: erSource, onLocate: locateSpec, applyCardinality, applyRename }
+  }, [isSequence, isUseCase, spec, ucSpec, seqSpec, erSource, ucSource, seqSource, erIssues, ucIssues, seqIssues, locateSpec, applyCardinality, applyRename])
+
+  useLayoutEffect(() => { onAssistantDraft(assistantDraft) }, [assistantDraft, onAssistantDraft])
 
   const buildDraftSnapshot = useCallback((): WorkbenchDraftSnapshot => ({
     version: WORKBENCH_DRAFT_VERSION,
@@ -848,23 +840,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
           loading={loading}
           generating={generating}
           token={token}
-          reviewWorkbench={{
-            diagramKind,
-            spec: isSequence ? EMPTY_SPEC : spec,
-            useCaseSpec: ucSpec,
-            issues: isSequence
-              ? seqIssues.map((issue) => ({
-                  level: issue.level,
-                  message: issue.message,
-                  targetId: issue.targetId,
-                }))
-              : isUseCase
-                ? ucIssues
-                : erIssues,
-            sourceText: isSequence ? seqSource : isUseCase ? ucSource : erSource,
-            sequenceCount: isSequence ? seqSpec.participants.length : undefined,
-            onLocate: locateSpec,
-          }}
+          reviewWorkbench={assistantDraft}
           channelHintLabel={channelHintLabel}
           activeChannel={activeChannel}
           onLocate={locateSpec}
