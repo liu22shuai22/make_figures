@@ -1014,60 +1014,68 @@
   font-size: 15px;
 }
 
-/* 次要体验入口：标签 + 分段按钮，不与主 CTA 抢权重 */
+/* 次要体验入口：安静标签 + 图种芯片，不与主 CTA 抢权重 */
 .hero-try {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 10px;
-  padding: 4px 4px 4px 12px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--paper-surface) 78%, transparent);
-  border: 1px solid var(--paper-line);
+  gap: 8px 12px;
+  min-width: 0;
 }
 
 .hero-try-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
-  letter-spacing: 0.02em;
+  flex: none;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink-muted);
+  letter-spacing: 0.06em;
 }
 
 .hero-try-switch {
   display: inline-flex;
-  align-items: stretch;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--panel);
-  overflow: hidden;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
 }
 
 .hero-try-btn {
   margin: 0;
   padding: 0 14px;
-  height: 40px;
-  border: 0;
-  background: transparent;
+  height: 38px;
+  border: 1px solid color-mix(in srgb, var(--paper-line) 92%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper-surface) 86%, transparent);
   color: var(--ink-soft);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
   cursor: pointer;
-}
-
-.hero-try-btn + .hero-try-btn {
-  border-left: 1px solid var(--border);
+  transition:
+    color 0.15s ease,
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .hero-try-btn:hover {
-  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--paper-line));
+  background: color-mix(in srgb, var(--accent-soft) 72%, var(--paper-surface));
   color: var(--accent-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .hero-try-btn:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: -2px;
-  z-index: 1;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-try-btn {
+    transition: none;
+  }
 }
 
 /* 三步流程：数字圆点 + 间距断开，读得出是「三步」而不是一句话 */
@@ -1104,54 +1112,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 本次示例的规格：数字从 examples 里的样例算出来，不是写死的宣传语 */
-.hero-spec {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  margin-top: 16px;
-  color: var(--ink-soft);
-  font-size: 12.5px;
-  line-height: 1.5;
-  font-variant-numeric: tabular-nums;
-}
-
-.hero-spec > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-/* 项之间用小圆点分隔，比竖线轻，折行时也不会留下断头 */
-.hero-spec > span + span::before {
-  content: '';
-  width: 3px;
-  height: 3px;
-  margin-right: 3px;
-  border-radius: 50%;
-  background: var(--paper-line-strong);
-}
-
-.hero-spec b {
-  color: var(--ink);
-  font-weight: 700;
-}
-
-.hero-spec-label {
-  padding: 1px 8px;
-  border: 1px solid var(--paper-line);
-  border-radius: 999px;
-  background: var(--paper-sunk);
-  color: var(--ink-muted);
-  font-size: 11px;
-  letter-spacing: 0.3px;
-}
-
-/* 规模说明：给的是真实限制，弱一档、与三步拉开距离，避免读成第 4 步 */
+/* 规模说明：弱一档、与三步拉开距离，避免读成第 4 步 */
 .hero-note {
   max-width: 30em;
-  margin-top: 8px;
+  margin-top: 14px;
   color: var(--ink-muted);
   font-size: 12.5px;
   line-height: 1.6;
@@ -1488,201 +1452,11 @@
   outline-offset: 2px;
 }
 
-/* 「规格」不是图，靠这一格把两种东西分开：虚线 + 推到右端 */
-.demo-file-spec {
-  margin-left: auto;
-  border-style: dashed;
-  color: var(--ink-muted);
-}
-
 .demo-file.is-current {
   border-color: transparent;
   background: var(--accent-soft);
   color: var(--accent-ink);
   font-weight: 600;
-}
-
-/* ---------- 演示卡里的「规格」页 ---------- */
-
-/* 纸面固定是浅色（和 PNG 同理），所以文字也用固定的墨色，不跟主题翻转 */
-.demo-spec {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  /* 内容不满一屏时整体居中，像一页排版好的规格表，而不是几块漂在纸上 */
-  justify-content: center;
-  gap: 16px;
-  padding: 2px 2px 0;
-  overflow: auto;
-  color: #1c1d21;
-  font-size: 12.5px;
-  line-height: 1.5;
-  scrollbar-width: thin;
-}
-
-.spec-head {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #e7e2d8;
-}
-
-.spec-head strong {
-  font-size: 13.5px;
-  letter-spacing: -0.1px;
-}
-
-.spec-head span {
-  color: #646972;
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* 组标题做成一列窄标签，右侧内容对齐后像一张规格表 */
-.spec-group {
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  gap: 8px;
-  align-items: start;
-}
-
-.spec-group-label {
-  padding-top: 5px;
-  color: #8b8478;
-  font-size: 11px;
-  letter-spacing: 0.6px;
-}
-
-.spec-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.spec-list li {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  padding: 7px 0;
-}
-
-.spec-list li + li {
-  border-top: 1px dashed #ece7dd;
-}
-
-.spec-name {
-  min-width: 3.2em;
-  font-weight: 600;
-  color: #1c1d21;
-}
-
-.spec-attrs {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.spec-attr {
-  padding: 1px 7px;
-  border: 1px solid #e7e2d8;
-  border-radius: 999px;
-  background: #faf9f6;
-  color: #4d525b;
-  font-size: 11.5px;
-}
-
-/* 主键沿用图里的「加下划线」，两边对得上 */
-.spec-attr.is-pk {
-  border-color: #cfd9ec;
-  background: #f4f7fd;
-  color: #1d4ed8;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.spec-ends {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  color: #4d525b;
-}
-
-.spec-end {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  font-size: 11.5px;
-}
-
-.spec-end b {
-  color: #b45309;
-  font-weight: 700;
-}
-
-.spec-foot {
-  padding-top: 8px;
-  border-top: 1px dashed #ece7dd;
-  color: #7b7468;
-  font-size: 11.5px;
-  line-height: 1.55;
-}
-
-/* 规模条：把「还能画多少」变成看得见的长度，而不是一句上限说明 */
-.spec-meters li {
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 0;
-}
-
-.spec-meter-label {
-  color: #4d525b;
-  font-size: 11.5px;
-}
-
-.spec-meter {
-  position: relative;
-  height: 5px;
-  border-radius: 3px;
-  background: #f1ede4;
-  overflow: hidden;
-}
-
-.spec-meter i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: 3px;
-  background: #b9c8e8;
-}
-
-.spec-meter-num {
-  color: #646972;
-  font-size: 10.5px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.spec-meter-num em {
-  margin-left: 4px;
-  color: #a19a8d;
-  font-style: normal;
-}
-
-.spec-foot code {
-  padding: 0 3px;
-  border-radius: 3px;
-  background: #f4f1ea;
-  color: #4d525b;
-  font-size: 10.5px;
 }
 
 /* ---------- 能力区块：首屏之下的信息层 ---------- */
@@ -2306,32 +2080,54 @@
   color: var(--ink-soft);
 }
 
-/* ---------- 页脚 ---------- */
+/* ---------- 页脚：本机落款 ---------- */
 
 .welcome-foot {
+  position: relative;
+  isolation: isolate;
   width: 100%;
   margin: auto auto 0;
   padding: 0;
+  overflow: hidden;
   border-top: 1px solid color-mix(in srgb, var(--paper-line) 88%, transparent);
   color: var(--ink-muted);
   font-size: 12.5px;
-  background: color-mix(in srgb, var(--paper-sunk) 72%, var(--paper));
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--accent) 3.5%, var(--paper-sunk)) 0%,
+      color-mix(in srgb, var(--paper-sunk) 76%, var(--paper)) 100%
+    );
+}
+
+.foot-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.28;
+  background-image:
+    radial-gradient(circle at 14% 36%, color-mix(in srgb, var(--accent) 16%, transparent) 0 1px, transparent 1.3px),
+    radial-gradient(circle at 62% 58%, color-mix(in srgb, var(--ink) 9%, transparent) 0 0.85px, transparent 1.15px),
+    radial-gradient(circle at 86% 28%, color-mix(in srgb, var(--accent) 12%, transparent) 0 0.9px, transparent 1.2px);
+  background-size: 130px 80px, 150px 90px, 110px 70px;
+  mask-image: linear-gradient(180deg, transparent, #000 22%, #000 80%, transparent);
 }
 
 .foot-inner {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 28px 32px 26px;
+  padding: 26px 32px 22px;
 }
 
-/* 上行：品牌块 + 真链接导航 */
 .foot-grid {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 16px 40px;
+  gap: 14px 32px;
 }
 
 .foot-brand {
@@ -2339,6 +2135,10 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
+}
+
+.foot-mark {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .foot-brand-row {
@@ -2361,7 +2161,7 @@
   align-items: center;
   padding: 2px 7px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--paper-line));
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--paper-line));
   background: color-mix(in srgb, var(--accent-soft) 78%, transparent);
   color: var(--accent-ink);
   font-size: 10px;
@@ -2374,19 +2174,23 @@
   margin: 4px 0 0;
   color: var(--ink-muted);
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.45;
   max-width: 28em;
 }
 
 .foot-nav {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid color-mix(in srgb, var(--paper-line) 90%, transparent);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--paper-surface) 68%, transparent);
 }
 
 .foot-nav .link-btn {
-  padding: 6px 10px;
+  padding: 6px 11px;
   border-radius: 8px;
   color: var(--ink-soft);
   font-weight: 560;
@@ -2397,7 +2201,7 @@
 
 .foot-nav .link-btn:hover:not(:disabled) {
   color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .foot-nav a.link-btn {
@@ -2408,15 +2212,87 @@
   text-decoration: none;
 }
 
-/* 下行：版权 + 本机说明，同级左对齐，少拉扯 */
-.foot-bar {
-  display: grid;
-  gap: 6px;
-  margin-top: 18px;
+/* 一行信任轨：信号在左，版权在右 */
+.foot-rail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid color-mix(in srgb, var(--paper-line) 78%, transparent);
-  font-size: 12px;
+}
+
+.foot-trust {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.foot-trust-item {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+  max-width: 22em;
+  padding: 2px 14px 2px 0;
+  margin-right: 14px;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.foot-trust-item + .foot-trust-item::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink-muted) 45%, transparent);
+  transform: translateY(-50%);
+}
+
+.foot-trust-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 14%, transparent);
+  transform: translateY(-1px);
+}
+
+.foot-trust-dot[data-i='1'] {
+  background: color-mix(in srgb, var(--accent) 70%, #67e8f9);
+}
+
+.foot-trust-dot[data-i='2'] {
+  background: color-mix(in srgb, var(--accent) 55%, #a3e635);
+}
+
+.foot-trust-label {
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.foot-trust-hint {
   color: var(--ink-muted);
+  font-size: 11.5px;
+  line-height: 1.35;
 }
 
 .foot-copy {
@@ -2426,7 +2302,9 @@
   gap: 0;
   margin: 0;
   color: var(--ink-muted);
+  font-size: 12px;
   line-height: 1.5;
+  white-space: nowrap;
 }
 
 .foot-copy-sep {
@@ -2437,14 +2315,5 @@
   border-radius: 50%;
   background: color-mix(in srgb, var(--ink-muted) 55%, transparent);
   vertical-align: middle;
-}
-
-.welcome .foot-note {
-  margin: 0;
-  color: var(--ink-muted);
-  max-width: 42em;
-  line-height: 1.55;
-  text-align: left;
-  letter-spacing: 0.01em;
 }
 

@@ -1608,6 +1608,11 @@ select.input {
   margin-bottom: 2px;
 }
 
+.empty:not(.is-cold) .empty-sketch {
+  opacity: 0.42;
+  margin-bottom: 4px;
+}
+
 .empty.is-cold .empty-title {
   font-size: 22px;
   letter-spacing: -0.01em;
@@ -1636,6 +1641,12 @@ select.input {
   stroke-width: 1.6;
 }
 
+.empty-sketch .sketch-bar {
+  fill: color-mix(in srgb, currentColor 18%, var(--panel));
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
 .empty-sketch text {
   fill: currentColor;
   font-size: 13px;
@@ -1650,6 +1661,13 @@ select.input {
   stroke-dasharray: 90;
   stroke-dashoffset: 90;
   animation: sketch-draw 0.7s ease forwards;
+}
+
+.empty-sketch .sketch-dash {
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-dasharray: 3.5 2.5;
+  opacity: 0.85;
 }
 
 .empty-sketch .sketch-card {

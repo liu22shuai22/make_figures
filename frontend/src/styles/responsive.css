@@ -65,6 +65,7 @@
     align-items: flex-start;
   }
 
+
   .caps-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -486,17 +487,20 @@
 
   .hero-try {
     width: 100%;
-    justify-content: space-between;
-    padding: 6px 6px 6px 12px;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
   }
 
   .hero-try-switch {
-    flex: 1 1 auto;
-    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 8px;
   }
 
   .hero-try-btn {
-    flex: 1 1 0;
+    flex: 0 0 auto;
   }
 
   .notation-group + .notation-group {
@@ -543,15 +547,31 @@
     margin-bottom: 0;
   }
 
-  .foot-bar {
+  .foot-rail {
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
+    gap: 12px;
   }
 
-  .welcome .foot-note {
-    text-align: left;
+  .foot-trust {
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .foot-trust-item {
+    margin-right: 0;
+    padding-right: 0;
     max-width: none;
+  }
+
+  .foot-trust-item + .foot-trust-item::before {
+    display: none;
+  }
+
+  .foot-trust-hint {
+    flex: 1 1 100%;
+    padding-left: 14px;
   }
 
   .foot-grid {
@@ -560,7 +580,7 @@
   }
 
   .foot-nav {
-    padding: 0;
+    width: 100%;
   }
 
   .caps-head {
@@ -604,17 +624,6 @@
     gap: 5px;
     padding: 3px 8px;
     font-size: 11px;
-  }
-
-  /* 规格页在手机上字更小，纸面留白同步收一点 */
-  .demo-spec {
-    gap: 12px;
-    font-size: 12px;
-  }
-
-  .spec-group {
-    grid-template-columns: 26px minmax(0, 1fr);
-    gap: 6px;
   }
 
   .stage {

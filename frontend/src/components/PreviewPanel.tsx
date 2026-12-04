@@ -103,10 +103,14 @@ export default function PreviewPanel({
   const total = result ? entityResults.length + 1 : 0
   const layout: DiagramLayout | undefined = result?.layout
   const layoutEntities = layout?.entities ?? []
+  // 时序与用例总览常偏宽/偏高，默认提供放大；E-R 仅在图面较大时出现
   const canExpand =
-    activeKey === 'overview' && !!layout && !isSequence &&
-    (isUseCase || layoutEntities.length > 15 || layout.width > 12 || layout.height > 9)
+    activeKey === 'overview' && !!layout &&
+    (isUseCase || isSequence || layoutEntities.length > 15 || layout.width > 12 || layout.height > 9)
   const zoomed = expanded && canExpand
+  const zoomWidthPx = layout
+    ? layout.width * (isUseCase ? 140 : isSequence ? 110 : 96)
+    : undefined
   const quality = layout?.quality
   const useCaseQuality = isUseCase ? layout?.useCaseQuality : undefined
   const useCaseConflicts =
@@ -261,7 +265,7 @@ export default function PreviewPanel({
               <p className="hint">{p.brokenHint}</p>
             </div>
           ) : (
-            <div className="preview-figure" style={zoomed && layout ? { width: layout.width * (isUseCase ? 140 : 96) } : undefined}>
+            <div className="preview-figure" style={zoomed ? { width: zoomWidthPx } : undefined}>
               <img
                 key={active.url}
                 src={active.url}
@@ -288,7 +292,8 @@ export default function PreviewPanel({
           )
         ) : (
           <div className={`empty${emptyDraft ? ' is-cold' : ''}`} data-testid="preview-empty">
-            {emptyDraft && !isUseCase && !isSequence && (
+            {/* 无预览时三种图都给线稿示意；冷启动额外用 is-cold 强调「载入样例」 */}
+            {!isUseCase && !isSequence && (
               <svg className="empty-sketch" viewBox="0 0 360 132" aria-hidden="true">
                 <line className="sketch-line" x1="78" y1="28" x2="78" y2="52" />
                 <line className="sketch-line" x1="118" y1="78" x2="156" y2="78" />
@@ -317,7 +322,7 @@ export default function PreviewPanel({
                 </text>
               </svg>
             )}
-            {emptyDraft && isUseCase && (
+            {isUseCase && (
               <svg className="empty-sketch" viewBox="0 0 360 132" aria-hidden="true">
                 <ellipse cx="56" cy="66" rx="18" ry="12" />
                 <line x1="56" y1="78" x2="56" y2="102" />
@@ -339,20 +344,37 @@ export default function PreviewPanel({
                 </text>
               </svg>
             )}
-            {emptyDraft && isSequence && (
+            {isSequence && (
               <svg className="empty-sketch" viewBox="0 0 360 132" aria-hidden="true">
-                <rect x="40" y="16" width="56" height="20" rx="2" />
-                <text x="68" y="30">用户</text>
-                <line className="sketch-line" x1="68" y1="36" x2="68" y2="118" />
-                <rect x="152" y="16" width="56" height="20" rx="2" />
-                <text x="180" y="30">前端</text>
-                <line className="sketch-line" x1="180" y1="36" x2="180" y2="118" />
-                <rect x="264" y="16" width="56" height="20" rx="2" />
-                <text x="292" y="30">服务</text>
-                <line className="sketch-line" x1="292" y1="36" x2="292" y2="118" />
-                <line className="sketch-line" x1="68" y1="58" x2="180" y2="58" />
-                <line className="sketch-line" x1="180" y1="82" x2="292" y2="82" />
-                <line className="sketch-line" x1="292" y1="106" x2="180" y2="106" />
+                <defs>
+                  <marker id="seq-empty-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M0 1.2 9 5 0 8.8Z" fill="currentColor" />
+                  </marker>
+                  <marker id="seq-empty-return" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M1 1.5 9 5 1 8.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                  </marker>
+                </defs>
+                {/* 参与者头 + 生命线 */}
+                <rect x="36" y="10" width="56" height="22" rx="2" />
+                <text x="64" y="21">用户</text>
+                <line className="sketch-line" x1="64" y1="32" x2="64" y2="124" />
+                <rect x="152" y="10" width="56" height="22" rx="2" />
+                <text x="180" y="21">前端</text>
+                <line className="sketch-line" x1="180" y1="32" x2="180" y2="124" />
+                <rect x="268" y="10" width="56" height="22" rx="2" />
+                <text x="296" y="21">后端</text>
+                <line className="sketch-line" x1="296" y1="32" x2="296" y2="124" />
+                {/* 激活条 */}
+                <rect className="sketch-bar" x="58" y="46" width="12" height="30" rx="1" />
+                <rect className="sketch-bar" x="174" y="46" width="12" height="56" rx="1" />
+                <rect className="sketch-bar" x="290" y="62" width="12" height="38" rx="1" />
+                {/* 同步 / 返回 / 请求 */}
+                <line className="sketch-line" x1="70" y1="54" x2="174" y2="54" markerEnd="url(#seq-empty-arrow)" />
+                <text className="sketch-card" x="122" y="48">登录</text>
+                <line className="sketch-dash" x1="174" y1="82" x2="70" y2="82" markerEnd="url(#seq-empty-return)" />
+                <text className="sketch-card" x="122" y="76">令牌</text>
+                <line className="sketch-line" x1="186" y1="70" x2="290" y2="70" markerEnd="url(#seq-empty-arrow)" />
+                <text className="sketch-card" x="238" y="64">请求</text>
               </svg>
             )}
             <p className="empty-title">

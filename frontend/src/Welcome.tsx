@@ -4,9 +4,7 @@ import LanguageToggle from './components/LanguageToggle'
 import BrandMark from './components/BrandMark'
 import AccountMenu from './components/AccountMenu'
 import SiteFooter from './components/SiteFooter'
-import { SAMPLE_JSON, SAMPLE_NAME, sampleStats } from './sample'
 import { REPO_URL } from './site'
-import { parseSpec } from './spec'
 import type { Theme } from './theme'
 import { useLocale } from './LocaleContext'
 
@@ -167,16 +165,6 @@ const TRY_SAMPLES: {
 type CapIcon = 'diagram' | 'layers' | 'sliders' | 'download'
 
 const CAP_ICONS: CapIcon[] = ['diagram', 'layers', 'sliders', 'download']
-
-/** 示例规模，给首屏的规格行用 */
-const STATS = sampleStats()
-
-/**
- * 演示卡里「规格」页展示的内容：走工作台导入用的同一个解析器，
- * 所以这里看到的就是导入后会出现在表单里的结构，不是另写的一份说明。
- */
-const PARSED = parseSpec(SAMPLE_JSON)
-const SPEC = PARSED.ok ? PARSED.spec : null
 
 /**
  * 演示卡里可切换的图。label/meta/title/alt 在渲染时按 locale 填。
@@ -436,7 +424,6 @@ export default function Welcome({
   const heroRef = useRef<HTMLElement>(null)
   const tiltRef = useRef<HTMLDivElement>(null)
   const [demoIndex, setDemoIndex] = useState(0)
-  const [demoView, setDemoView] = useState<'figure' | 'spec'>('figure')
   const [play, setPlay] = useState<DemoPlay>(() => (prefersStill() ? 'show' : 'write'))
   const playTimers = useRef<number[]>([])
   const [copied, setCopied] = useState<string | null>(null)
@@ -755,21 +742,6 @@ export default function Welcome({
                 </li>
               ))}
             </ol>
-            <p className="hero-spec" data-testid="hero-spec" title={`${t.heroSpecLabel} · ${SAMPLE_NAME}`}>
-              <span className="hero-spec-label">{t.heroSpecLabel}</span>
-              <span>
-                <b>{STATS.entities}</b> {t.heroSpecEntity}
-              </span>
-              <span>
-                <b>{STATS.relations}</b> {t.heroSpecRelation}
-              </span>
-              <span>
-                <b>{STATS.attrs}</b> {t.heroSpecAttr}
-              </span>
-              <span>
-                {t.heroSpecFigures} <b>{DEMO_FIGURES.length}</b>
-              </span>
-            </p>
             <p className="hero-note">{t.heroNote}</p>
           </div>
         </div>
@@ -788,19 +760,19 @@ export default function Welcome({
               <i />
             </span>
             <span className="demo-chrome-title">
-              {demoView === 'spec' ? t.demoTitleCourse : demoChrome.title}
+              {demoChrome.title}
             </span>
             {/* 窗口栏右侧跟着当前图变：这套图里到底有什么，一眼能读到 */}
             <span className="demo-chrome-meta" data-testid="demo-meta">
-              {demoView === 'spec' ? t.demoMetaSpec : demoChrome.meta}
+              {demoChrome.meta}
             </span>
           </div>
           <div className="demo-input">
             <DemoSentence
-              key={`${locale}-${demoView === 'figure' ? demoFigure.kind : 'er'}`}
-              live={play === 'write' && demoView === 'figure' && demoFigure.kind === 'er'}
-              text={demoView === 'figure' ? demoSentence : t.demoErSentence}
-              marks={demoView === 'figure' ? demoMarks : [...t.demoErMarks]}
+              key={`${locale}-${demoFigure.kind}`}
+              live={play === 'write' && demoFigure.kind === 'er'}
+              text={demoSentence}
+              marks={demoMarks}
             />
           </div>
           <div className={'demo-arrow' + (play === 'draw' ? ' is-hot' : '')} aria-hidden="true">
@@ -817,93 +789,6 @@ export default function Welcome({
             {/* 白底图装进「纸张」容器，深色下才像一张放在桌面上的图，而不是一块白斑 */}
             <div className="demo-paper">
               <div className="demo-stage">
-                {demoView === 'spec' && SPEC ? (
-                  <div className="demo-spec" data-testid="demo-spec">
-                    <div className="spec-head">
-                      <strong>{SPEC.title}</strong>
-                      <span>
-                        {STATS.entities} {t.heroSpecEntity} · {STATS.relations} {t.heroSpecRelation} · {STATS.attrs}{' '}
-                        {t.heroSpecAttr}
-                      </span>
-                    </div>
-                    <div className="spec-group">
-                      <span className="spec-group-label">{t.heroSpecEntity}</span>
-                      <ul className="spec-list">
-                        {SPEC.entities.map((entity) => (
-                          <li key={entity.id}>
-                            <span className="spec-name">{entity.name}</span>
-                            <span className="spec-attrs">
-                              {entity.attrs.map((attr) => (
-                                <span key={attr.id} className={attr.pk ? 'spec-attr is-pk' : 'spec-attr'}>
-                                  {attr.name}
-                                </span>
-                              ))}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div className="spec-group">
-                      <span className="spec-group-label">{t.heroSpecRelation}</span>
-                      <ul className="spec-list">
-                        {SPEC.relations.map((relation) => (
-                          <li key={relation.id}>
-                            <span className="spec-name">{relation.name}</span>
-                            <span className="spec-ends">
-                              {relation.ends.map((end, i) => (
-                                <span className="spec-end" key={`${relation.id}-${i}`}>
-                                  <b>{end.card}</b>
-                                  {SPEC.entities.find((entity) => entity.id === end.entityId)?.name ??
-                                    end.missingName ??
-                                    '—'}
-                                </span>
-                              ))}
-                            </span>
-                            {relation.attrs.length > 0 && (
-                              <span className="spec-attrs">
-                                {relation.attrs.map((attr) => (
-                                  <span key={attr.id} className="spec-attr">
-                                    {attr.name}
-                                  </span>
-                                ))}
-                              </span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div className="spec-group">
-                      <span className="spec-group-label">{t.specScale}</span>
-                      <ul className="spec-list spec-meters">
-                        {[
-                          { label: t.heroSpecEntity, value: STATS.entities, max: 15 },
-                          { label: t.heroSpecRelation, value: STATS.relations, max: 30 },
-                          {
-                            label: t.heroSpecAttr,
-                            value: Math.max(...SPEC.entities.map((e) => e.attrs.length)),
-                            max: 12,
-                            hint: t.specPerEntity,
-                          },
-                        ].map((meter) => (
-                          <li key={meter.label}>
-                            <span className="spec-meter-label">{meter.label}</span>
-                            <span className="spec-meter" aria-hidden="true">
-                              <i style={{ width: `${Math.min(100, (meter.value / meter.max) * 100)}%` }} />
-                            </span>
-                            <span className="spec-meter-num">
-                              {meter.value} / {meter.max}
-                              {meter.hint && <em>{meter.hint}</em>}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <p className="spec-foot">
-                      {t.specFoot} <code>{SAMPLE_NAME}</code>
-                      {t.specFootAfter}
-                    </p>
-                  </div>
-                ) : (
                   <img
                     key={demoFigure.key}
                     className={
@@ -915,8 +800,7 @@ export default function Welcome({
                     height={demoFigure.height}
                     alt={t[demoFigure.altKey]}
                   />
-                )}
-                {demoView === 'figure' && demoIndex === 0 && play !== 'show' && (
+                {demoIndex === 0 && play !== 'show' && (
                   <DemoSketch
                     drawing={play === 'draw'}
                     leaving={play === 'reveal'}
@@ -926,7 +810,8 @@ export default function Welcome({
               </div>
             </div>
           </div>
-          {/* 图索引：E-R 三张 + 用例 + 时序；「规格」页仍是选课 E-R 的另一面 */}
+
+          {/* 图索引：E-R / 用例 / 时序 */}
           <div className="demo-files" role="group" aria-label={t.demoFilesAria}>
             {DEMO_FIGURES.map((fig, i) => {
               const label =
@@ -945,13 +830,12 @@ export default function Welcome({
               <button
                 type="button"
                 key={fig.key}
-                className={'demo-file' + (demoView === 'figure' && i === demoIndex ? ' is-current' : '')}
-                aria-pressed={demoView === 'figure' && i === demoIndex}
+                className={'demo-file' + (i === demoIndex ? ' is-current' : '')}
+                aria-pressed={i === demoIndex}
                 title={meta}
                 onClick={() => {
                   settlePlay()
                   setDemoIndex(i)
-                  setDemoView('figure')
                 }}
                 data-testid={`demo-file-${fig.key}`}
               >
@@ -959,19 +843,6 @@ export default function Welcome({
               </button>
               )
             })}
-            <button
-              type="button"
-              className={'demo-file demo-file-spec' + (demoView === 'spec' ? ' is-current' : '')}
-              aria-pressed={demoView === 'spec'}
-              title={t.demoSpecTitle}
-              onClick={() => {
-                settlePlay()
-                setDemoView('spec')
-              }}
-              data-testid="demo-file-spec"
-            >
-              {t.demoSpec}
-            </button>
           </div>
         </figure>
         </div>
@@ -1153,13 +1024,14 @@ export default function Welcome({
       <SiteFooter
         onWorkbench={onOpen}
         brandName={t.brandName}
-        note={t.footNote}
         badge={t.footBadge}
         tagline={t.footTagline}
         navLabel={t.footNav}
         homeLabel={t.footHome}
         workbenchLabel={t.footWorkbench}
         freeLabel={t.footFree}
+        trust={[...t.footTrust]}
+        trustLabel={t.footTrustLabel}
       />
     </div>
   )
