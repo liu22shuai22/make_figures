@@ -28,3 +28,9 @@ fonts/*.otf
 fonts/*.otc
 
 assistant-skills.sqlite3*
+
+# Regenerable layout benchmark / stage renders (scripts rewrite these)
+benchmarks/unseen/*.png
+benchmarks/stage2_web/*.png
+benchmarks/stage6/*.png
+benchmarks/phase2/*.png

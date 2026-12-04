@@ -15,6 +15,8 @@ Motif 落地后的自动整体图候选与实验记录。生产默认路径：**
 | 未见规格集 | `benchmark_er_unseen.py` | 回归脚本 | `benchmarks/er_unseen.json` + `benchmarks/unseen/` |
 | 均衡骨架 | `er_skeleton.py` | 否（实验保留） | `er_skeleton*.json` |
 
+对照 PNG（`benchmarks/unseen/*.png`、`stage2_web/`、`stage6/`、`phase2/`）由对应脚本重新导出，**不入库**；需要目视时再跑上面的命令生成。
+
 ## 常用命令
 
 ```bash
