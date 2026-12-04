@@ -1,0 +1,403 @@
+import type { ChangeEvent, Dispatch, MutableRefObject, SetStateAction } from 'react'
+import { ApiError, renderSpec, renderSequenceSpec, renderUseCaseSpec } from '../api'
+import type { AppCopy } from '../appLocale'
+import { downloadDataUrl, downloadText, safeFileName } from '../download'
+import { attributePoints, parseSpec, positionsByName, toJsonSpec } from '../spec'
+import { parseSequenceSpec, toSequenceJson, validateSequenceSpec } from '../sequenceSpec'
+import {
+  detectDiagramKind,
+  parseUseCaseSpec,
+  toUseCaseJson,
+  validateUseCaseSpec,
+} from '../usecaseSpec'
+import type {
+  CanvasRatio,
+  DiagramKind,
+  DiagramPositions,
+  RelationPositions,
+  RenderResult,
+  RenderStyle,
+  SequenceSpecDraft,
+  SpecDraft,
+  UseCaseSpecDraft,
+} from '../types'
+import type { DraftReview, Notice, WorkbenchError } from '../workbenchTypes'
+import { scrollToPreview } from '../workbenchUi'
+
+type SpecSetter<T> = Dispatch<SetStateAction<T>>
+type PositionsSetter = Dispatch<SetStateAction<DiagramPositions | undefined>>
+
+interface BusyRefs {
+  generatingRef: MutableRefObject<boolean>
+  submitting: MutableRefObject<boolean>
+}
+
+interface RenderFns {
+  renderDraft: (
+    snapshot: SpecDraft,
+    positions?: DiagramPositions,
+    commit?: () => boolean,
+    relationPositions?: RelationPositions,
+    attributePositions?: [number, number][][],
+  ) => Promise<boolean>
+  renderUseCaseDraft: (
+    snapshot: UseCaseSpecDraft,
+    positions?: DiagramPositions,
+    commit?: () => boolean,
+    labelPositions?: RelationPositions,
+  ) => Promise<boolean>
+  renderSequenceDraft: (
+    snapshot: SequenceSpecDraft,
+    positions?: DiagramPositions,
+    commit?: () => boolean,
+  ) => Promise<boolean>
+}
+
+interface Args {
+  diagramKind: DiagramKind
+  isSequence: boolean
+  isUseCase: boolean
+  token?: string
+  onLogin: () => void
+  copy: MutableRefObject<AppCopy>
+  busy: BusyRefs
+  render: RenderFns
+  spec: SpecDraft
+  ucSpec: UseCaseSpecDraft
+  seqSpec: SequenceSpecDraft
+  setDiagramKind: SpecSetter<DiagramKind>
+  setSpec: SpecSetter<SpecDraft>
+  setUcSpec: SpecSetter<UseCaseSpecDraft>
+  setSeqSpec: SpecSetter<SequenceSpecDraft>
+  setErSource: SpecSetter<string>
+  setUcSource: SpecSetter<string>
+  setSeqSource: SpecSetter<string>
+  setUcReview: SpecSetter<DraftReview | null>
+  setPositionsById: PositionsSetter
+  setRelationPositionsById: PositionsSetter
+  setAttributePositionsById: PositionsSetter
+  setUcPositionsById: PositionsSetter
+  setUcLabelPositionsById: PositionsSetter
+  setSeqPositionsById: PositionsSetter
+  setUcManualOpen: SpecSetter<boolean>
+  setSeqManualOpen: SpecSetter<boolean>
+  setError: SpecSetter<WorkbenchError | null>
+  setNotice: SpecSetter<Notice | null>
+  setTab: SpecSetter<string>
+  setLoading: SpecSetter<boolean>
+  lastGeneratedSpec: MutableRefObject<SpecDraft | null>
+  lastGeneratedUcSpec: MutableRefObject<UseCaseSpecDraft | null>
+  lastGeneratedSeqSpec: MutableRefObject<SequenceSpecDraft | null>
+  savedPositions?: DiagramPositions
+  savedRelationPositions: RelationPositions
+  attributePositionsById?: DiagramPositions
+  savedUcPositions?: DiagramPositions
+  savedUcLabelPositions: RelationPositions
+  savedSeqPositions?: DiagramPositions
+  activeSavedPositions: boolean
+  activeResult: RenderResult | null
+  stale: boolean
+  tab: string
+  ratio: CanvasRatio
+  renderStyle: RenderStyle
+}
+
+/** JSON 导入 / 导出 / 预览下载与矢量导出 */
+export function useWorkbenchFileIo(args: Args) {
+  const {
+    diagramKind,
+    isSequence,
+    isUseCase,
+    token,
+    onLogin,
+    copy,
+    busy,
+    render,
+    spec,
+    ucSpec,
+    seqSpec,
+    setDiagramKind,
+    setSpec,
+    setUcSpec,
+    setSeqSpec,
+    setErSource,
+    setUcSource,
+    setSeqSource,
+    setUcReview,
+    setPositionsById,
+    setRelationPositionsById,
+    setAttributePositionsById,
+    setUcPositionsById,
+    setUcLabelPositionsById,
+    setSeqPositionsById,
+    setUcManualOpen,
+    setSeqManualOpen,
+    setError,
+    setNotice,
+    setTab,
+    setLoading,
+    lastGeneratedSpec,
+    lastGeneratedUcSpec,
+    lastGeneratedSeqSpec,
+    savedPositions,
+    savedRelationPositions,
+    attributePositionsById,
+    savedUcPositions,
+    savedUcLabelPositions,
+    savedSeqPositions,
+    activeSavedPositions,
+    activeResult,
+    stale,
+    tab,
+    ratio,
+    renderStyle,
+  } = args
+
+  const importFile = async (file: File) => {
+    if (busy.generatingRef.current || busy.submitting.current) return
+    let text: string
+    try {
+      text = await file.text()
+    } catch {
+      setError({ title: copy.current.importFailed, detail: copy.current.importReadFail })
+      return
+    }
+    let raw: unknown
+    try {
+      raw = JSON.parse(text)
+    } catch (caught) {
+      setError({
+        title: copy.current.importFailed,
+        detail: copy.current.importBadJson(file.name, (caught as Error).message),
+        keptPreview: true,
+      })
+      return
+    }
+    const importedKind = detectDiagramKind(raw) ?? diagramKind
+    if (importedKind === 'usecase') {
+      const parsed = parseUseCaseSpec(raw)
+      if (!parsed.ok) {
+        setError({
+          title: copy.current.importFailed,
+          detail: parsed.error || copy.current.importUcBad,
+          keptPreview: true,
+        })
+        return
+      }
+      setDiagramKind('usecase')
+      setUcSpec(parsed.spec)
+      setUcSource('')
+      setUcReview(null)
+      setUcPositionsById(parsed.positionsById)
+      setUcLabelPositionsById(parsed.labelPositionsById)
+      setUcManualOpen(true)
+      setError(null)
+      setTab('overview')
+      lastGeneratedUcSpec.current = parsed.spec
+      const nodes = [...parsed.spec.actors, ...parsed.spec.useCases]
+      const positions = positionsByName(nodes, parsed.positionsById)
+      const canRender = !validateUseCaseSpec(parsed.spec).some((issue) => issue.level === 'error')
+      const labels = parsed.spec.dependencies.map(({ id }) => parsed.labelPositionsById?.[id] ?? null)
+      const rendered = token && canRender
+        ? await render.renderUseCaseDraft(parsed.spec, positions, undefined, labels)
+        : false
+      setNotice({
+        title: copy.current.importedUc(
+          file.name,
+          rendered,
+          parsed.spec.actors.length,
+          parsed.spec.useCases.length,
+        ),
+        items: rendered
+          ? parsed.notices
+          : [
+              !canRender ? copy.current.fixLeftFirst :
+                token ? copy.current.specReadyRelayout : copy.current.specReadyLogin,
+              ...parsed.notices,
+            ],
+        action: rendered
+          ? { label: copy.current.viewPreview, run: scrollToPreview }
+          : !token && canRender ? { label: copy.current.goLogin, run: onLogin } : undefined,
+      })
+      return
+    }
+
+    if (importedKind === 'sequence') {
+      const parsed = parseSequenceSpec(raw)
+      if (!parsed.ok) {
+        setError({
+          title: copy.current.importFailed,
+          detail: parsed.error || copy.current.importSeqBad,
+          keptPreview: true,
+        })
+        return
+      }
+      setDiagramKind('sequence')
+      setSeqSpec(parsed.spec)
+      setSeqSource('')
+      setSeqPositionsById(parsed.positionsById)
+      setSeqManualOpen(true)
+      setError(null)
+      setTab('overview')
+      lastGeneratedSeqSpec.current = parsed.spec
+      const canRender = !validateSequenceSpec(parsed.spec).some((issue) => issue.level === 'error')
+      const namedPositions = positionsByName(parsed.spec.participants, parsed.positionsById)
+      const rendered = token && canRender
+        ? await render.renderSequenceDraft(parsed.spec, namedPositions)
+        : false
+      setNotice({
+        title: copy.current.importedSeq(
+          file.name,
+          rendered,
+          parsed.spec.participants.length,
+          parsed.spec.messages.length,
+        ),
+        items: rendered
+          ? parsed.notices
+          : [
+              !canRender ? copy.current.fixLeftFirst :
+                token ? copy.current.specReadyRelayout : copy.current.specReadyLogin,
+              ...parsed.notices,
+            ],
+        action: rendered
+          ? { label: copy.current.viewPreview, run: scrollToPreview }
+          : !token && canRender ? { label: copy.current.goLogin, run: onLogin } : undefined,
+      })
+      return
+    }
+
+    const parsed = parseSpec(raw)
+    if (!parsed.ok) {
+      setError({
+        title: copy.current.importFailed,
+        detail: parsed.error.replace(/\s*当前编辑内容和预览都已保留。?\s*$/, '').trim() || copy.current.importErBad,
+        keptPreview: true,
+      })
+      return
+    }
+    setDiagramKind('er')
+    setSpec(parsed.spec)
+    setErSource('')
+    setPositionsById(parsed.positionsById)
+    setRelationPositionsById(parsed.relationPositionsById)
+    setAttributePositionsById(parsed.attributePositionsById)
+    setError(null)
+    setTab('overview')
+    lastGeneratedSpec.current = parsed.spec
+    const namedPositions = positionsByName(parsed.spec.entities, parsed.positionsById)
+    const relationPositions = parsed.spec.relations.map(({ id }) => parsed.relationPositionsById?.[id] ?? null)
+    const rendered = token
+      ? await render.renderDraft(
+          parsed.spec,
+          namedPositions,
+          undefined,
+          relationPositions,
+          attributePoints(parsed.spec, parsed.attributePositionsById),
+        )
+      : false
+    setNotice({
+      title: copy.current.imported(
+        file.name,
+        rendered,
+        parsed.spec.entities.length,
+        parsed.spec.relations.length,
+      ),
+      items: rendered
+        ? parsed.notices
+        : [
+            token ? copy.current.specReadyRender : copy.current.specReadyLogin,
+            ...parsed.notices,
+          ],
+      action: token
+        ? { label: copy.current.viewPreview, run: scrollToPreview }
+        : { label: copy.current.goLogin, run: onLogin },
+    })
+  }
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    // 清空 value，才能重复选择同一个文件
+    event.target.value = ''
+    if (file) void importFile(file)
+  }
+
+  const handleExport = () => {
+    if (isSequence) {
+      const payload = toSequenceJson(seqSpec, savedSeqPositions)
+      const name = `${safeFileName(seqSpec.title.trim() || 'sequence-spec')}.json`
+      downloadText(name, `${JSON.stringify(payload, null, 2)}\n`)
+      setNotice({
+        title: copy.current.exported(name),
+        items: [savedSeqPositions ? copy.current.exportedWithLayout : copy.current.exportedSeq],
+      })
+      return
+    }
+    if (isUseCase) {
+      const payload = toUseCaseJson(ucSpec, savedUcPositions, savedUcLabelPositions)
+      const name = `${safeFileName(ucSpec.title.trim() || ucSpec.system.trim() || 'usecase-spec')}.json`
+      downloadText(name, `${JSON.stringify(payload, null, 2)}\n`)
+      setNotice({
+        title: copy.current.exported(name),
+        items: [activeSavedPositions ? copy.current.exportedWithLayout : copy.current.exportedUc],
+      })
+      return
+    }
+    const payload = toJsonSpec(spec, savedPositions, savedRelationPositions, attributePoints(spec, attributePositionsById))
+    const name = `${safeFileName(spec.title.trim() || 'er-spec')}.json`
+    downloadText(name, `${JSON.stringify(payload, null, 2)}\n`)
+    setNotice({
+      title: copy.current.exported(name),
+      items: [savedPositions ? copy.current.exportedErPos : copy.current.exportedEr],
+    })
+  }
+
+  const handleDownload = (url: string, filename: string) => downloadDataUrl(url, filename)
+
+  const handleDownloadAll = () => {
+    if (!activeResult) return
+    const images = [activeResult.overview, ...activeResult.entities]
+    images.forEach((image, index) => {
+      window.setTimeout(() => downloadDataUrl(image.url, image.filename), index * 400)
+    })
+  }
+
+  const handleVectorExport = async (exportFormat: 'pdf', all: boolean) => {
+    if (!token || !activeResult || stale || busy.submitting.current || busy.generatingRef.current) return
+    busy.submitting.current = true
+    setLoading(true)
+    setError(null)
+    const selectedTab = tab
+    try {
+      const response = isSequence
+        ? await renderSequenceSpec(toSequenceJson(seqSpec, savedSeqPositions), exportFormat, ratio, token, renderStyle)
+        : isUseCase
+          ? await renderUseCaseSpec(toUseCaseJson(ucSpec, savedUcPositions, savedUcLabelPositions),
+            exportFormat, ratio, token, renderStyle)
+          : await renderSpec(toJsonSpec(spec, savedPositions, savedRelationPositions, attributePoints(spec, attributePositionsById)), exportFormat, ratio, token, renderStyle)
+      const images = all ? [response.overview, ...response.entities]
+        : [response.entities.find(image => image.entity === selectedTab) ?? response.overview]
+      images.forEach((image, index) => {
+        window.setTimeout(() => downloadDataUrl(image.url, image.filename), index * 400)
+      })
+    } catch (caught) {
+      setError({
+        title: copy.current.layoutFailed,
+        detail: caught instanceof Error ? caught.message : copy.current.unknownError,
+        action: caught instanceof ApiError && caught.status === 401 ? 'login' : undefined,
+        keptPreview: true,
+      })
+    } finally {
+      busy.submitting.current = false
+      setLoading(false)
+    }
+  }
+
+  return {
+    importFile,
+    handleFileChange,
+    handleExport,
+    handleDownload,
+    handleDownloadAll,
+    handleVectorExport,
+  }
+}

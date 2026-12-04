@@ -3,7 +3,6 @@ import { reportIsCurrent, type SkillReport } from './assistantReview'
 import { type Acceptance, type LayoutQuality } from './generationFeedback'
 import { DEFAULT_RENDER_STYLE, type RenderStyle } from './types'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ChangeEvent } from 'react'
 import PreviewPanel from './components/PreviewPanel'
 import { DESCRIBE_LIMIT } from './components/DescribeBox'
 import type { AssistantDraft } from './components/ModelAssistant'
@@ -26,7 +25,6 @@ import {
 } from './api'
 import { type UseCaseReviewOutcome } from './components/UseCaseReviewPanel'
 import { fetchProviders, type ProviderPublic } from './providersApi'
-import { downloadDataUrl, downloadText, safeFileName } from './download'
 import {
   WORKBENCH_DRAFT_VERSION,
   emptyWorkbenchSnapshot,
@@ -36,21 +34,18 @@ import {
   type WorkbenchDraftSnapshot,
 } from './workbenchDraft'
 import { useWorkbenchDraft } from './hooks/useWorkbenchDraft'
+import { useWorkbenchFileIo } from './hooks/useWorkbenchFileIo'
+import { useWorkbenchSpecEditors } from './hooks/useWorkbenchSpecEditors'
 import {
-  newEntity,
-  newRelation,
   parseSpec,
   positionsByName,
   signatureOf,
   attributePoints,
   toJsonSpec,
-  uniqueName,
   validateSpec,
 } from './spec'
 import {
   EMPTY_SEQUENCE_SPEC,
-  newSequenceMessage,
-  newSequenceParticipant,
   parseSequenceSpec,
   reorderMessagesByY,
   signatureOfSequence,
@@ -59,35 +54,21 @@ import {
 } from './sequenceSpec'
 import {
   EMPTY_USECASE_SPEC,
-  detectDiagramKind,
-  newActor,
-  newUseCase,
-  newUseCaseDep,
-  newUseCaseLink,
   parseUseCaseSpec,
   signatureOfUseCase,
   toUseCaseJson,
-  uniqueName as uniqueUseCaseName,
   validateUseCaseSpec,
 } from './usecaseSpec'
+import { scrollToPreview } from './workbenchUi'
 import type {
-  ActorDraft,
   CanvasRatio,
   DiagramKind,
   DiagramPositions,
   RelationPositions,
-  EntityDraft,
   ImageFormat,
-  RelationDraft,
   RenderResult,
-  SequenceMessageDraft,
-  SequenceParticipantDraft,
-  SequenceParticipantKind,
   SequenceSpecDraft,
   SpecDraft,
-  UseCaseDepDraft,
-  UseCaseDraft,
-  UseCaseLinkDraft,
   UseCaseSpecDraft,
   WorkbenchCommand,
 } from './types'
@@ -1047,8 +1028,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
           action: rendered
             ? {
                 label: copy.current.viewResult,
-                run: () =>
-                  document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                run: scrollToPreview,
               }
             : needsRestore ? {
                 label: copy.current.loadGenerated,
@@ -1171,8 +1151,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
           action: rendered
             ? {
                 label: copy.current.viewResult,
-                run: () =>
-                  document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                run: scrollToPreview,
               }
             : needsRestore ? {
                 label: copy.current.loadGenerated,
@@ -1287,7 +1266,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
         action: rendered
           ? {
               label: copy.current.viewResult,
-              run: () => document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+              run: scrollToPreview,
             }
           : needsRestore ? {
               label: copy.current.loadGenerated,
@@ -1366,233 +1345,42 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     if (describeError) setDescribeError(null)
   }
 
-  const replaceEntity = (next: EntityDraft) =>
-    setSpec((current) => ({
-      ...current,
-      entities: current.entities.map((entity) => (entity.id === next.id ? next : entity)),
-    }))
-
-  const replaceRelation = (next: RelationDraft) =>
-    setSpec((current) => ({
-      ...current,
-      relations: current.relations.map((relation) => (relation.id === next.id ? next : relation)),
-    }))
-
-  const replaceActor = (next: ActorDraft) =>
-    setUcSpec((current) => ({
-      ...current,
-      actors: current.actors.map((actor) => (actor.id === next.id ? next : actor)),
-    }))
-
-  const replaceUseCase = (next: UseCaseDraft) =>
-    setUcSpec((current) => ({
-      ...current,
-      useCases: current.useCases.map((item) => (item.id === next.id ? next : item)),
-    }))
-
-  const replaceUseCaseLink = (next: UseCaseLinkDraft) =>
-    setUcSpec((current) => ({
-      ...current,
-      links: current.links.map((link) => (link.id === next.id ? next : link)),
-    }))
-
-  const addActor = () =>
-    setUcSpec((current) => ({
-      ...current,
-      actors: [
-        ...current.actors,
-        newActor(uniqueUseCaseName(copy.current.actorDefault, current.actors.map((actor) => actor.name))),
-      ],
-    }))
-
-  const removeActor = (target: ActorDraft) => {
-    if (generatingRef.current || submitting.current) return
-    const linkCount = ucSpec.links.filter((link) => link.actorId === target.id).length
-    if (linkCount > 0) {
-      const confirmed = window.confirm(
-        copy.current.confirmDelActor(target.name || copy.current.unnamed, linkCount),
-      )
-      if (!confirmed) return
-    }
-    setUcSpec((current) => ({
-      ...current,
-      actors: current.actors.filter((actor) => actor.id !== target.id),
-      links: current.links.filter((link) => link.actorId !== target.id),
-    }))
-    setUcPositionsById(undefined)
-  }
-
-  const addUseCaseItem = () =>
-    setUcSpec((current) => ({
-      ...current,
-      useCases: [
-        ...current.useCases,
-        newUseCase(uniqueUseCaseName(copy.current.useCaseDefault, current.useCases.map((item) => item.name))),
-      ],
-    }))
-
-  const removeUseCaseItem = (target: UseCaseDraft) => {
-    if (generatingRef.current || submitting.current) return
-    const linkCount = ucSpec.links.filter((link) => link.useCaseId === target.id).length
-    const depCount = ucSpec.dependencies.filter(
-      (dep) => dep.fromId === target.id || dep.toId === target.id,
-    ).length
-    if (linkCount > 0 || depCount > 0) {
-      const parts = [
-        linkCount > 0 ? copy.current.nLinks(linkCount) : '',
-        depCount > 0 ? copy.current.nDeps(depCount) : '',
-      ].filter(Boolean)
-      const confirmed = window.confirm(
-        copy.current.confirmDelUseCase(target.name || copy.current.unnamed, parts.join(' / ')),
-      )
-      if (!confirmed) return
-    }
-    setUcSpec((current) => ({
-      ...current,
-      useCases: current.useCases.filter((item) => item.id !== target.id),
-      links: current.links.filter((link) => link.useCaseId !== target.id),
-      dependencies: current.dependencies.filter(
-        (dep) => dep.fromId !== target.id && dep.toId !== target.id,
-      ),
-    }))
-    setUcPositionsById(undefined)
-  }
-
-  const addUseCaseLinkItem = () =>
-    setUcSpec((current) => {
-      if (!current.actors.length || !current.useCases.length) return current
-      return {
-        ...current,
-        links: [...current.links, newUseCaseLink(current.actors[0].id, current.useCases[0].id)],
-      }
-    })
-
-  const removeUseCaseLinkItem = (target: UseCaseLinkDraft) =>
-    setUcSpec((current) => ({
-      ...current,
-      links: current.links.filter((link) => link.id !== target.id),
-    }))
-
-  const replaceUseCaseDep = (next: UseCaseDepDraft) =>
-    setUcSpec((current) => ({
-      ...current,
-      dependencies: current.dependencies.map((dep) => (dep.id === next.id ? next : dep)),
-    }))
-
-  const addUseCaseDepItem = () =>
-    setUcSpec((current) => {
-      if (current.useCases.length < 2) return current
-      return {
-        ...current,
-        dependencies: [
-          ...current.dependencies,
-          newUseCaseDep('include', current.useCases[0].id, current.useCases[1].id),
-        ],
-      }
-    })
-
-  const removeUseCaseDepItem = (target: UseCaseDepDraft) =>
-    setUcSpec((current) => ({
-      ...current,
-      dependencies: current.dependencies.filter((dep) => dep.id !== target.id),
-    }))
-
-  const addEntity = () =>
-    setSpec((current) => ({
-      ...current,
-      entities: [...current.entities, newEntity(uniqueName(copy.current.entityDefault, current.entities.map((entity) => entity.name)))],
-    }))
-
-  const removeEntity = (target: EntityDraft) => {
-    const affected = spec.relations.filter((relation) => relation.ends.some((end) => end.entityId === target.id))
-    if (affected.length) {
-      const name = target.name.trim() || copy.current.unnamedEntity
-      const confirmed = window.confirm(copy.current.confirmDelEntity(name, affected.length))
-      if (!confirmed) return
-    }
-    setSpec((current) => ({
-      ...current,
-      entities: current.entities.filter((entity) => entity.id !== target.id),
-      relations: current.relations.map((relation) => ({
-        ...relation,
-        ends: relation.ends.map((end) =>
-          end.entityId === target.id ? { ...end, entityId: '', missingName: target.name } : end,
-        ),
-      })),
-    }))
-  }
-
-  const addRelation = () =>
-    setSpec((current) =>
-      current.entities.length < 2 ? current : { ...current, relations: [...current.relations, newRelation(current)] },
-    )
-
-  const removeRelation = (target: RelationDraft) =>
-    setSpec((current) => ({ ...current, relations: current.relations.filter((relation) => relation.id !== target.id) }))
-
-  const replaceSeqParticipant = (next: SequenceParticipantDraft) =>
-    setSeqSpec((current) => ({
-      ...current,
-      participants: current.participants.map((participant) => (participant.id === next.id ? next : participant)),
-    }))
-
-  const replaceSeqMessage = (next: SequenceMessageDraft) =>
-    setSeqSpec((current) => ({
-      ...current,
-      messages: current.messages.map((message) => (message.id === next.id ? next : message)),
-    }))
-
-  const addSeqParticipant = (kind: SequenceParticipantKind) =>
-    setSeqSpec((current) => ({
-      ...current,
-      participants: [
-        ...current.participants,
-        newSequenceParticipant(
-          uniqueName(copy.current.participantDefault, current.participants.map((participant) => participant.name)),
-          kind,
-        ),
-      ],
-    }))
-
-  const removeSeqParticipant = (target: SequenceParticipantDraft) => {
-    if (generatingRef.current || submitting.current) return
-    const messageCount = seqSpec.messages.filter(
-      (message) => message.fromId === target.id || message.toId === target.id,
-    ).length
-    if (messageCount > 0) {
-      const confirmed = window.confirm(
-        copy.current.confirmDelSeqParticipant(target.name || copy.current.unnamed, messageCount),
-      )
-      if (!confirmed) return
-    }
-    setSeqSpec((current) => ({
-      ...current,
-      participants: current.participants.filter((participant) => participant.id !== target.id),
-      messages: current.messages.filter(
-        (message) => message.fromId !== target.id && message.toId !== target.id,
-      ),
-    }))
-  }
-
-  const addSeqMessage = () =>
-    setSeqSpec((current) => {
-      if (current.participants.length < 2) return current
-      const from = current.participants[0]
-      const to = current.participants[1]
-      return {
-        ...current,
-        messages: [
-          ...current.messages,
-          newSequenceMessage(from.id, to.id, copy.current.messageDefault),
-        ],
-      }
-    })
-
-  const removeSeqMessage = (target: SequenceMessageDraft) =>
-    setSeqSpec((current) => ({
-      ...current,
-      messages: current.messages.filter((message) => message.id !== target.id),
-    }))
+  const {
+    replaceEntity,
+    replaceRelation,
+    replaceActor,
+    replaceUseCase,
+    replaceUseCaseLink,
+    addActor,
+    removeActor,
+    addUseCaseItem,
+    removeUseCaseItem,
+    addUseCaseLinkItem,
+    removeUseCaseLinkItem,
+    replaceUseCaseDep,
+    addUseCaseDepItem,
+    removeUseCaseDepItem,
+    addEntity,
+    removeEntity,
+    addRelation,
+    removeRelation,
+    replaceSeqParticipant,
+    replaceSeqMessage,
+    addSeqParticipant,
+    removeSeqParticipant,
+    addSeqMessage,
+    removeSeqMessage,
+  } = useWorkbenchSpecEditors({
+    spec,
+    setSpec,
+    ucSpec,
+    setUcSpec,
+    seqSpec,
+    setSeqSpec,
+    setUcPositionsById,
+    copy,
+    busy: { generatingRef, submitting },
+  })
 
   const loadErSample = async () => {
     if (generatingRef.current || submitting.current) return
@@ -1626,7 +1414,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       action: token
         ? {
             label: copy.current.viewPreview,
-            run: () => document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+            run: scrollToPreview,
           }
         : { label: copy.current.goLogin, run: onLogin },
     })
@@ -1670,7 +1458,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       action: token
         ? {
             label: copy.current.viewPreview,
-            run: () => document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+            run: scrollToPreview,
           }
         : { label: copy.current.goLogin, run: onLogin },
     })
@@ -1709,7 +1497,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       action: token
         ? {
             label: copy.current.viewPreview,
-            run: () => document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+            run: scrollToPreview,
           }
         : { label: copy.current.goLogin, run: onLogin },
     })
@@ -1766,241 +1554,60 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     return () => window.clearTimeout(timer)
   }, [command])
 
-  const importFile = async (file: File) => {
-    if (generatingRef.current || submitting.current) return
-    let text: string
-    try {
-      text = await file.text()
-    } catch {
-      setError({ title: copy.current.importFailed, detail: copy.current.importReadFail })
-      return
-    }
-    let raw: unknown
-    try {
-      raw = JSON.parse(text)
-    } catch (caught) {
-      setError({
-        title: copy.current.importFailed,
-        detail: copy.current.importBadJson(file.name, (caught as Error).message),
-        keptPreview: true,
-      })
-      return
-    }
-    const importedKind = detectDiagramKind(raw) ?? diagramKind
-    if (importedKind === 'usecase') {
-      const parsed = parseUseCaseSpec(raw)
-      if (!parsed.ok) {
-        setError({
-          title: copy.current.importFailed,
-          detail: parsed.error || copy.current.importUcBad,
-          keptPreview: true,
-        })
-        return
-      }
-      setDiagramKind('usecase')
-      setUcSpec(parsed.spec)
-    setUcSource('')
-      setUcReview(null)
-      setUcPositionsById(parsed.positionsById)
-      setUcLabelPositionsById(parsed.labelPositionsById)
-      setUcManualOpen(true)
-      setError(null)
-      setTab('overview')
-      lastGeneratedUcSpec.current = parsed.spec
-      const nodes = [...parsed.spec.actors, ...parsed.spec.useCases]
-      const positions = positionsByName(nodes, parsed.positionsById)
-      const canRender = !validateUseCaseSpec(parsed.spec).some((issue) => issue.level === 'error')
-      const labels = parsed.spec.dependencies.map(({ id }) => parsed.labelPositionsById?.[id] ?? null)
-      const rendered = token && canRender ? await renderUseCaseDraft(parsed.spec, positions, undefined, labels) : false
-      setNotice({
-        title: copy.current.importedUc(
-          file.name,
-          rendered,
-          parsed.spec.actors.length,
-          parsed.spec.useCases.length,
-        ),
-        items: rendered
-          ? parsed.notices
-          : [
-              !canRender ? copy.current.fixLeftFirst :
-                token ? copy.current.specReadyRelayout : copy.current.specReadyLogin,
-              ...parsed.notices,
-            ],
-        action: rendered
-          ? {
-              label: copy.current.viewPreview,
-              run: () => document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-            }
-          : !token && canRender ? { label: copy.current.goLogin, run: onLogin } : undefined,
-      })
-      return
-    }
-
-    if (importedKind === 'sequence') {
-      const parsed = parseSequenceSpec(raw)
-      if (!parsed.ok) {
-        setError({
-          title: copy.current.importFailed,
-          detail: parsed.error || copy.current.importSeqBad,
-          keptPreview: true,
-        })
-        return
-      }
-      setDiagramKind('sequence')
-      setSeqSpec(parsed.spec)
-      setSeqSource('')
-      setSeqPositionsById(parsed.positionsById)
-      setSeqManualOpen(true)
-      setError(null)
-      setTab('overview')
-      lastGeneratedSeqSpec.current = parsed.spec
-      const canRender = !validateSequenceSpec(parsed.spec).some((issue) => issue.level === 'error')
-      const namedPositions = positionsByName(parsed.spec.participants, parsed.positionsById)
-      const rendered = token && canRender ? await renderSequenceDraft(parsed.spec, namedPositions) : false
-      setNotice({
-        title: copy.current.importedSeq(
-          file.name,
-          rendered,
-          parsed.spec.participants.length,
-          parsed.spec.messages.length,
-        ),
-        items: rendered
-          ? parsed.notices
-          : [
-              !canRender ? copy.current.fixLeftFirst :
-                token ? copy.current.specReadyRelayout : copy.current.specReadyLogin,
-              ...parsed.notices,
-            ],
-        action: rendered
-          ? {
-              label: copy.current.viewPreview,
-              run: () => document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-            }
-          : !token && canRender ? { label: copy.current.goLogin, run: onLogin } : undefined,
-      })
-      return
-    }
-
-    const parsed = parseSpec(raw)
-    if (!parsed.ok) {
-      setError({
-        title: copy.current.importFailed,
-        detail: parsed.error.replace(/\s*当前编辑内容和预览都已保留。?\s*$/, '').trim() || copy.current.importErBad,
-        keptPreview: true,
-      })
-      return
-    }
-    setDiagramKind('er')
-    setSpec(parsed.spec)
-    setErSource('')
-    setPositionsById(parsed.positionsById)
-    setRelationPositionsById(parsed.relationPositionsById)
-    setAttributePositionsById(parsed.attributePositionsById)
-    setError(null)
-    setTab('overview')
-    lastGeneratedSpec.current = parsed.spec
-    const namedPositions = positionsByName(parsed.spec.entities, parsed.positionsById)
-    const relationPositions = parsed.spec.relations.map(({ id }) => parsed.relationPositionsById?.[id] ?? null)
-    const rendered = token ? await renderDraft(parsed.spec, namedPositions, undefined, relationPositions, attributePoints(parsed.spec, parsed.attributePositionsById)) : false
-    setNotice({
-      title: copy.current.imported(
-        file.name,
-        rendered,
-        parsed.spec.entities.length,
-        parsed.spec.relations.length,
-      ),
-      items: rendered
-        ? parsed.notices
-        : [
-            token ? copy.current.specReadyRender : copy.current.specReadyLogin,
-            ...parsed.notices,
-          ],
-      action: token
-        ? {
-            label: copy.current.viewPreview,
-            run: () => document.getElementById('preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-          }
-        : { label: copy.current.goLogin, run: onLogin },
-    })
-  }
-
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    // 清空 value，才能重复选择同一个文件
-    event.target.value = ''
-    if (file) void importFile(file)
-  }
-
-  const handleExport = () => {
-    if (isSequence) {
-      const payload = toSequenceJson(seqSpec, savedSeqPositions)
-      const name = `${safeFileName(seqSpec.title.trim() || 'sequence-spec')}.json`
-      downloadText(name, `${JSON.stringify(payload, null, 2)}\n`)
-      setNotice({
-        title: copy.current.exported(name),
-        items: [savedSeqPositions ? copy.current.exportedWithLayout : copy.current.exportedSeq],
-      })
-      return
-    }
-    if (isUseCase) {
-      const payload = toUseCaseJson(ucSpec, savedUcPositions, savedUcLabelPositions)
-      const name = `${safeFileName(ucSpec.title.trim() || ucSpec.system.trim() || 'usecase-spec')}.json`
-      downloadText(name, `${JSON.stringify(payload, null, 2)}\n`)
-      setNotice({
-        title: copy.current.exported(name),
-        items: [activeSavedPositions ? copy.current.exportedWithLayout : copy.current.exportedUc],
-      })
-      return
-    }
-    const payload = toJsonSpec(spec, savedPositions, savedRelationPositions, attributePoints(spec, attributePositionsById))
-    const name = `${safeFileName(spec.title.trim() || 'er-spec')}.json`
-    downloadText(name, `${JSON.stringify(payload, null, 2)}\n`)
-    setNotice({
-      title: copy.current.exported(name),
-      items: [savedPositions ? copy.current.exportedErPos : copy.current.exportedEr],
-    })
-  }
-
-  const handleDownload = (url: string, filename: string) => downloadDataUrl(url, filename)
-
-  const handleDownloadAll = () => {
-    if (!activeResult) return
-    const images = [activeResult.overview, ...activeResult.entities]
-    images.forEach((image, index) => {
-      window.setTimeout(() => downloadDataUrl(image.url, image.filename), index * 400)
-    })
-  }
-
-  const handleVectorExport = async (exportFormat: 'pdf', all: boolean) => {
-    if (!token || !activeResult || stale || submitting.current || generatingRef.current) return
-    submitting.current = true
-    setLoading(true)
-    setError(null)
-    const selectedTab = tab
-    try {
-      const response = isSequence
-        ? await renderSequenceSpec(toSequenceJson(seqSpec, savedSeqPositions), exportFormat, ratio, token, renderStyle)
-        : isUseCase
-          ? await renderUseCaseSpec(toUseCaseJson(ucSpec, savedUcPositions, savedUcLabelPositions),
-            exportFormat, ratio, token, renderStyle)
-          : await renderSpec(toJsonSpec(spec, savedPositions, savedRelationPositions, attributePoints(spec, attributePositionsById)), exportFormat, ratio, token, renderStyle)
-      const images = all ? [response.overview, ...response.entities]
-        : [response.entities.find(image => image.entity === selectedTab) ?? response.overview]
-      images.forEach((image, index) => {
-        window.setTimeout(() => downloadDataUrl(image.url, image.filename), index * 400)
-      })
-    } catch (caught) {
-      setError({
-        title: copy.current.layoutFailed,
-        detail: caught instanceof Error ? caught.message : copy.current.unknownError,
-        action: caught instanceof ApiError && caught.status === 401 ? 'login' : undefined,
-        keptPreview: true,
-      })
-    } finally {
-      submitting.current = false
-      setLoading(false)
-    }
-  }
+  const {
+    handleFileChange,
+    handleExport,
+    handleDownload,
+    handleDownloadAll,
+    handleVectorExport,
+  } = useWorkbenchFileIo({
+    diagramKind,
+    isSequence,
+    isUseCase,
+    token,
+    onLogin,
+    copy,
+    busy: { generatingRef, submitting },
+    render: { renderDraft, renderUseCaseDraft, renderSequenceDraft },
+    spec,
+    ucSpec,
+    seqSpec,
+    setDiagramKind,
+    setSpec,
+    setUcSpec,
+    setSeqSpec,
+    setErSource,
+    setUcSource,
+    setSeqSource,
+    setUcReview,
+    setPositionsById,
+    setRelationPositionsById,
+    setAttributePositionsById,
+    setUcPositionsById,
+    setUcLabelPositionsById,
+    setSeqPositionsById,
+    setUcManualOpen,
+    setSeqManualOpen,
+    setError,
+    setNotice,
+    setTab,
+    setLoading,
+    lastGeneratedSpec,
+    lastGeneratedUcSpec,
+    lastGeneratedSeqSpec,
+    savedPositions,
+    savedRelationPositions,
+    attributePositionsById,
+    savedUcPositions,
+    savedUcLabelPositions,
+    savedSeqPositions,
+    activeSavedPositions: !!activeSavedPositions,
+    activeResult,
+    stale,
+    tab,
+    ratio,
+    renderStyle,
+  })
 
   return (
     <div className="app">
