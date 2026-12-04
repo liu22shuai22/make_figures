@@ -8,8 +8,10 @@ import { useLocale } from '../LocaleContext'
 
 export interface AssistantDraft {
   sourceText?: string
-  diagramKind?: 'er' | 'usecase'
+  diagramKind?: 'er' | 'usecase' | 'sequence'
   useCaseCount?: number
+  /** 时序图参与者数量；用于本地结构检查空态文案 */
+  sequenceCount?: number
   spec: SpecDraft
   issues: Issue[]
   onLocate: (id: string) => void

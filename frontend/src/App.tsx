@@ -230,6 +230,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   // 状态更新是异步的，用 ref 同步拦住连点导致的重复提交
   const submitting = useRef(false)
   const generatingRef = useRef(false)
+  const seqRenderGen = useRef(0)
   const generationController = useRef<AbortController | null>(null)
   const originalResult = useRef<RenderResult | null>(null)
   const originalUcResult = useRef<RenderResult | null>(null)
@@ -326,10 +327,10 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   const activeResult = isSequence ? seqResult : isUseCase ? ucResult : result
   const activeAcceptance = acceptances[diagramKind]
   const latestQuality = layoutFeedback[diagramKind]
-  const acceptanceCurrent = activeAcceptance && reportIsCurrent(activeAcceptance.report,
-    isSequence ? undefined : isUseCase ? ucSpec : spec,
-    diagramKind === 'sequence' ? 'er' : diagramKind,
-    isSequence ? seqSource : isUseCase ? ucSource : erSource,
+  const acceptanceCurrent = !isSequence && activeAcceptance && reportIsCurrent(activeAcceptance.report,
+    isUseCase ? ucSpec : spec,
+    diagramKind,
+    isUseCase ? ucSource : erSource,
     token)
   const sameDraft = isSequence
     ? seqResult !== null && seqResult.signature === `${seqDraftSignature}|${seqResult.format}`
@@ -462,11 +463,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
         ? originalUcResult.current
         : originalResult.current
     if (!source || !ratioPending || submitting.current || generatingRef.current) return
-    if (isSequence) {
-      await renderSequenceDraft(seqSpec, savedSeqPositions)
-      return
-    }
-    if (!isUseCase && !savedPositions) {
+    if (!isUseCase && !isSequence && !savedPositions) {
       await renderDraft(spec)
       return
     }
@@ -475,8 +472,10 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     setError(null)
     try {
       const next = await reframeDiagrams(source, ratio)
-      if (isSequence) setSeqResult(next)
-      else if (isUseCase) setUcResult(next)
+      if (isSequence) {
+        originalSeqResult.current = next
+        setSeqResult(next)
+      } else if (isUseCase) setUcResult(next)
       else setResult(next)
     } catch (caught) {
       setError({
@@ -577,6 +576,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     const targetFormat = options?.format ?? format
     const targetRatio = options?.ratio ?? ratio
     const targetStyle = options?.renderStyle ?? renderStyle
+    const renderGen = ++seqRenderGen.current
     submitting.current = true
     setLoading(true)
     setError(null)
@@ -592,11 +592,12 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       )
       options?.signal?.throwIfAborted()
       if (commit && !commit()) return false
+      if (renderGen !== seqRenderGen.current) return false
       setLayoutFeedback((current) => ({ ...current, sequence: response.layoutQuality }))
       const nextPositions = positions && Object.fromEntries(
         snapshot.participants.map(({ id, name }) => [id, positions[name.trim()]]),
       )
-      setSeqPositionsById((current) => current === seqPositionsById ? nextPositions : current)
+      setSeqPositionsById(nextPositions)
       const nextResult: RenderResult = {
         style: { ...targetStyle },
         format: targetFormat,
@@ -612,7 +613,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       setTab('overview')
       return true
     } catch (caught) {
-      if (options?.signal?.aborted) return false
+      if (options?.signal?.aborted || renderGen !== seqRenderGen.current) return false
       setLayoutFeedback((current) => ({
         ...current,
         sequence: caught instanceof ApiError ? caught.layoutQuality : undefined,
@@ -627,10 +628,12 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       })
       return false
     } finally {
-      submitting.current = false
-      setLoading(false)
+      if (renderGen === seqRenderGen.current) {
+        submitting.current = false
+        setLoading(false)
+      }
     }
-  }, [renderStyle, format, ratio, token, seqPositionsById])
+  }, [renderStyle, format, ratio, token])
 
   const activeKind = useRef(isUseCase)
   useLayoutEffect(() => { activeKind.current = isUseCase }, [isUseCase])
@@ -666,13 +669,18 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   }, [renderDraft, renderUseCaseDraft, savedPositions, savedRelationPositions, savedUcPositions, savedUcLabelPositions])
 
   useLayoutEffect(() => {
-    // 时序图暂不接助手改图工具，仍挂工作台定位能力，避免切图种时空指针
+    // 时序图暂不接助手改图工具；结构检查走本地校验结果，避免伪装成 E-R
     if (isSequence) {
       onAssistantDraft({
-        diagramKind: 'er',
+        diagramKind: 'sequence',
         sourceText: seqSource,
         spec: EMPTY_SPEC,
-        issues: [],
+        issues: seqIssues.map((issue) => ({
+          level: issue.level,
+          message: issue.message,
+          targetId: issue.targetId,
+        })),
+        sequenceCount: seqSpec.participants.length,
         onLocate: locateSpec,
       })
       return
@@ -681,7 +689,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       ? { diagramKind: 'usecase', spec: EMPTY_SPEC, useCaseSpec: ucSpec, issues: ucIssues,
           sourceText: ucSource, useCaseCount: ucSpec.useCases.length, onLocate: locateSpec, applyRename }
       : { diagramKind: 'er', sourceText: erSource, spec, issues: erIssues, onLocate: locateSpec, applyCardinality, applyRename })
-  }, [isSequence, isUseCase, spec, ucSpec, erSource, ucSource, seqSource, erIssues, ucIssues, locateSpec, onAssistantDraft, applyCardinality, applyRename])
+  }, [isSequence, isUseCase, spec, ucSpec, seqSpec, erSource, ucSource, seqSource, erIssues, ucIssues, seqIssues, locateSpec, onAssistantDraft, applyCardinality, applyRename])
 
   const buildDraftSnapshot = useCallback((): WorkbenchDraftSnapshot => ({
     version: WORKBENCH_DRAFT_VERSION,
@@ -2015,11 +2023,20 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
           generating={generating}
           token={token}
           reviewWorkbench={{
-            diagramKind: isSequence ? 'er' : diagramKind,
+            diagramKind,
             spec: isSequence ? EMPTY_SPEC : spec,
             useCaseSpec: ucSpec,
-            issues: isSequence ? [] : isUseCase ? ucIssues : erIssues,
+            issues: isSequence
+              ? seqIssues.map((issue) => ({
+                  level: issue.level,
+                  message: issue.message,
+                  targetId: issue.targetId,
+                }))
+              : isUseCase
+                ? ucIssues
+                : erIssues,
             sourceText: isSequence ? seqSource : isUseCase ? ucSource : erSource,
+            sequenceCount: isSequence ? seqSpec.participants.length : undefined,
             onLocate: locateSpec,
           }}
           channelHintLabel={channelHintLabel}

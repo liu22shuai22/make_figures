@@ -407,14 +407,43 @@ def layout_sequence(model, positions=None):
     y_min = 0.0
     y_max = life_end + pad
 
-    # Rough quality: overlapping labels on nearby rows
-    label_conflicts = 0
-    for i in range(len(label_boxes)):
-        for j in range(i + 1, len(label_boxes)):
-            ax, ay, aw, ah = label_boxes[i]
-            bx, by, bw, bh = label_boxes[j]
-            if abs(ay - by) < 0.28 and abs(ax - bx) < (aw + bw) / 2 - 0.05:
-                label_conflicts += 1
+    # 质量：参与者头重叠、标签撞头、邻近行标签冲突
+    head_boxes = [(xs[i], head_cy, w, h) for i, (w, h) in enumerate(heads)]
+
+    def _overlap(a, b, gap=0.04):
+        ax, ay, aw, ah = a
+        bx, by, bw, bh = b
+        return abs(ax - bx) < (aw + bw) / 2 - gap and abs(ay - by) < (ah + bh) / 2 - gap
+
+    overlaps = sum(
+        1
+        for i in range(len(head_boxes))
+        for j in range(i + 1, len(head_boxes))
+        if _overlap(head_boxes[i], head_boxes[j])
+    )
+    box_hits = sum(
+        1
+        for label in label_boxes
+        for head in head_boxes
+        if _overlap(label, head, gap=0.02)
+    )
+    label_conflicts = sum(
+        1
+        for i in range(len(label_boxes))
+        for j in range(i + 1, len(label_boxes))
+        if _overlap(label_boxes[i], label_boxes[j], gap=0.05)
+    )
+    # 同跨度相邻消息行过近，视为连线拥挤
+    line_conflicts = 0
+    for i in range(len(messages)):
+        for j in range(i + 1, len(messages)):
+            if abs(message_ys[i] - message_ys[j]) >= 0.35:
+                continue
+            a, b = messages[i], messages[j]
+            if a["from"] == a["to"] or b["from"] == b["to"]:
+                continue
+            if sorted((a["from"], a["to"])) == sorted((b["from"], b["to"])):
+                line_conflicts += 1
 
     return {
         "xs": xs,
@@ -428,9 +457,9 @@ def layout_sequence(model, positions=None):
         "bounds": (x_min, y_min, x_max, y_max),
         "title_y": 0.2,
         "sequenceQuality": {
-            "overlaps": 0,
-            "boxHits": 0,
-            "lineConflicts": 0,
+            "overlaps": int(overlaps),
+            "boxHits": int(box_hits),
+            "lineConflicts": int(line_conflicts),
             "labelConflicts": int(label_conflicts),
         },
     }

@@ -392,7 +392,10 @@ export default function AiAssistant({
     try {
       const erDraft = variant === 'workbench' && workbench?.applyCardinality ? workbench.spec : undefined
       const kind = workbench?.diagramKind ?? 'er'
-      const renameSource = variant === 'workbench' ? (kind === 'usecase' ? workbench?.useCaseSpec : workbench?.spec) : undefined
+      const editKind = kind === 'usecase' || kind === 'er' ? kind : null
+      const renameSource = variant === 'workbench' && editKind
+        ? (editKind === 'usecase' ? workbench?.useCaseSpec : workbench?.spec)
+        : undefined
       const turn = await assistantTurn({
         onEvent: event => {
           if (request.signal.aborted) return
@@ -415,8 +418,8 @@ export default function AiAssistant({
         source_text: variant === 'workbench' ? workbench?.sourceText ?? '' : '',
         surface: variant,
         locale,
-        diagram_kind: variant === 'workbench' ? workbench?.diagramKind ?? 'er' : 'er',
-        spec: kind === 'usecase' && workbench?.useCaseSpec ? toUseCaseJson(workbench.useCaseSpec) : erDraft ? toJsonSpec(erDraft) : null,
+        diagram_kind: editKind ?? 'er',
+        spec: editKind === 'usecase' && workbench?.useCaseSpec ? toUseCaseJson(workbench.useCaseSpec) : erDraft ? toJsonSpec(erDraft) : null,
         token,
         history: historyPayload(),
       })
@@ -439,18 +442,18 @@ export default function AiAssistant({
         const trace = item.trace ?? turn.trace
         const topic = typeof trace?.topic === 'string' ? trace.topic : undefined
         const findings = trace?.tool === 'skill.run' ? readSkillFindings(trace.review_findings) : null
-        const review: SkillReport | undefined = findings && renameSource && trace?.review_kind === kind
+        const review: SkillReport | undefined = findings && renameSource && editKind && trace?.review_kind === editKind
           && typeof trace.skill === 'string' && /^[a-z][a-z0-9-]{2,63}$/.test(trace.skill)
-          ? { findings, source: renameSource, kind, sourceText: workbench?.sourceText ?? '', token, skillId: trace.skill } : undefined
+          ? { findings, source: renameSource, kind: editKind, sourceText: workbench?.sourceText ?? '', token, skillId: trace.skill } : undefined
         push('bot', item.text, item.band ?? turn.band, { topic, trace, review, reasoning, reasoningMs })
       }
 
-      if (renameSource) {
+      if (renameSource && editKind) {
         const plans = turn.actions.filter(item => ['rename', 'add_attribute', 'delete_attribute', 'usecase_link', 'usecase_node'].includes(item.type)).flatMap(item =>
           (item.choices ?? []).flatMap(choice => (item.type === 'usecase_node' ? buildUseCaseNodePlan(renameSource, choice)
             : item.type === 'usecase_link' ? buildUseCaseLinkPlan(renameSource, choice)
             : item.type === 'delete_attribute' ? buildDeleteAttributePlan(renameSource, choice)
-            : item.type === 'add_attribute' ? buildAttributePlan(renameSource, choice) : buildRenamePlan(renameSource, choice, kind)) ?? []))
+            : item.type === 'add_attribute' ? buildAttributePlan(renameSource, choice) : buildRenamePlan(renameSource, choice, editKind)) ?? []))
         if (plans.length === 1) setEditPlan(plans[0])
         else setEditChoices(plans)
       }
@@ -480,6 +483,10 @@ export default function AiAssistant({
         reviewRequest.token !== token || !workbench || variant !== 'workbench') return
     handledReview.current = reviewRequest.nonce
     setView('chat')
+    if (workbench.diagramKind === 'sequence') {
+      setView('review')
+      return
+    }
     void ask('/skill ' + (workbench.diagramKind === 'usecase' ? 'uml-usecase-review' : 'er-design-review'))
   }, [reviewRequest?.nonce])
 
@@ -809,7 +816,43 @@ export default function AiAssistant({
                   )}
                 </section>
               ) : null}
-              {variant === 'workbench' && workbench && workbench.diagramKind !== 'usecase' ? (
+              {variant === 'workbench' && workbench?.diagramKind === 'sequence' ? (
+                <section className="ai-review-panel" aria-label={a.reviewAria}>
+                  <div className="ai-review-head">
+                    <strong>{a.sequenceReviewTitle}</strong>
+                    <span className="ai-review-tag">{a.localRules}</span>
+                  </div>
+                  {workbench.issues.length ? (
+                    <ul className="ai-review-list">
+                      {workbench.issues.map((issue, index) => (
+                        <li key={index} className="ai-review-item">
+                          <span className={'ai-review-badge is-' + (issue.level === 'error' ? 'error' : 'hint')}>
+                            {issue.level === 'error' ? a.structError : a.structHint}
+                          </span>
+                          <span className="ai-review-message">{issue.message}</span>
+                          {issue.targetId ? (
+                            <button
+                              type="button"
+                              className="ai-skills-btn"
+                              onClick={() => onLocate(issue.targetId!)}
+                            >
+                              {a.locate}
+                            </button>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="ai-review-hint">
+                      {workbench.sequenceCount
+                        ? a.sequenceReviewOk
+                        : a.sequenceReviewEmpty}
+                    </p>
+                  )}
+                  <p className="ai-review-hint">{a.sequenceReviewLimit}</p>
+                </section>
+              ) : null}
+              {variant === 'workbench' && workbench && workbench.diagramKind !== 'usecase' && workbench.diagramKind !== 'sequence' ? (
                 <ModelAssistant
                   key={token ?? ''}
                   {...workbench}

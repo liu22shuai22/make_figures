@@ -201,11 +201,11 @@ export interface DiagramLayout extends ImageFrame {
   }
 }
 
-/** 提交 / 导出用的时序图 JSON */
+/** 提交 / 导出用的时序图 JSON（消息用参与者名，与用例图导出名引用一致） */
 export interface SequenceJsonSpec {
   kind: 'sequence'
   title: string
-  participants: { id: string; name: string; kind: SequenceParticipantKind }[]
+  participants: { name: string; kind: SequenceParticipantKind; id?: string }[]
   messages: { from: string; to: string; label: string; type: SequenceMessageType }[]
   /** 参与者名 → [x, y]，手动拖拽微调后回传 */
   positions?: DiagramPositions

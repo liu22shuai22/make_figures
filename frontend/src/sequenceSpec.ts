@@ -216,17 +216,19 @@ export function toSequenceJson(
   draft: SequenceSpecDraft,
   positions?: DiagramPositions,
 ): SequenceJsonSpec {
+  const nameById = new Map(
+    draft.participants.map((participant) => [participant.id, participant.name.trim()]),
+  )
   const payload: SequenceJsonSpec = {
     kind: 'sequence',
     title: draft.title.trim() || '时序图',
     participants: draft.participants.map((participant) => ({
-      id: participant.id,
       name: participant.name.trim(),
       kind: participant.kind,
     })),
     messages: draft.messages.map((message) => ({
-      from: message.fromId,
-      to: message.toId,
+      from: nameById.get(message.fromId) || message.fromId,
+      to: nameById.get(message.toId) || message.toId,
       label: message.label.trim(),
       type: message.type,
     })),

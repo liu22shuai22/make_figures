@@ -2,17 +2,17 @@
   "kind": "sequence",
   "title": "用户登录",
   "participants": [
-    { "id": "p1", "name": "用户", "kind": "actor" },
-    { "id": "p2", "name": "前端", "kind": "object" },
-    { "id": "p3", "name": "后端", "kind": "object" },
-    { "id": "p4", "name": "数据库", "kind": "object" }
+    { "name": "用户", "kind": "actor" },
+    { "name": "前端", "kind": "object" },
+    { "name": "后端", "kind": "object" },
+    { "name": "数据库", "kind": "object" }
   ],
   "messages": [
-    { "from": "p1", "to": "p2", "label": "输入账号密码", "type": "sync" },
-    { "from": "p2", "to": "p3", "label": "登录请求", "type": "sync" },
-    { "from": "p3", "to": "p4", "label": "查询用户", "type": "sync" },
-    { "from": "p4", "to": "p3", "label": "用户记录", "type": "return" },
-    { "from": "p3", "to": "p2", "label": "返回令牌", "type": "return" },
-    { "from": "p2", "to": "p1", "label": "登录成功", "type": "return" }
+    { "from": "用户", "to": "前端", "label": "输入账号密码", "type": "sync" },
+    { "from": "前端", "to": "后端", "label": "登录请求", "type": "sync" },
+    { "from": "后端", "to": "数据库", "label": "查询用户", "type": "sync" },
+    { "from": "数据库", "to": "后端", "label": "用户记录", "type": "return" },
+    { "from": "后端", "to": "前端", "label": "返回令牌", "type": "return" },
+    { "from": "前端", "to": "用户", "label": "登录成功", "type": "return" }
   ]
 }
