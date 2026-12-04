@@ -52,6 +52,7 @@ import {
   newSequenceMessage,
   newSequenceParticipant,
   parseSequenceSpec,
+  reorderMessagesByY,
   signatureOfSequence,
   toSequenceJson,
   validateSequenceSpec,
@@ -903,7 +904,22 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   }
 
   const moveRelation = (index: number, x: number, y: number) => {
-    if (stale || isSequence) return
+    if (stale) return
+    if (isSequence) {
+      const handles = seqResult?.layout?.messages
+      if (!handles?.length || !seqSpec.messages[index]) return
+      const nextMessages = reorderMessagesByY(
+        seqSpec.messages,
+        handles.map((handle) => ({ index: handle.index, y: handle.y })),
+        index,
+        y,
+      )
+      if (!nextMessages) return
+      const nextSpec = { ...seqSpec, messages: nextMessages }
+      setSeqSpec(nextSpec)
+      void renderSequenceDraft(nextSpec, savedSeqPositions)
+      return
+    }
     if (isUseCase) {
       if (!ucResult?.layout?.dependencyLabels?.some((label) => label.index === index)) return
       const pins = [...savedUcLabelPositions]

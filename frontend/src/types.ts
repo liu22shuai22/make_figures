@@ -185,6 +185,8 @@ export interface DiagramLayout extends ImageFrame {
   entities: EntityBox[]
   relations?: (Omit<EntityBox, 'entity'> & { index: number; name: string })[]
   dependencyLabels?: DiagramLayout['relations']
+  /** 时序图消息行命中区；拖拽后按 y 重排 messages */
+  messages?: DiagramLayout['relations']
   referenceCount?: number
   useCaseQuality?: {
     overlaps: number

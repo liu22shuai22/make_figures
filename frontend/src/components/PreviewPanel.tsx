@@ -281,6 +281,7 @@ export default function PreviewPanel({
                   onMove={onMoveEntity}
                   onMoveRelation={onMoveRelation}
                   lockAxis={isSequence ? 'x' : undefined}
+                  relationLockAxis={isSequence ? 'y' : undefined}
                 />
               )}
             </div>

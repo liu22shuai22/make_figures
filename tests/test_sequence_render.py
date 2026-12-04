@@ -24,6 +24,10 @@ class SequenceRenderTests(unittest.TestCase):
         self.assertEqual(quality["overlaps"], 0)
         entities = diagrams[0]["layout"]["entities"]
         self.assertEqual([item["entity"] for item in entities], [p["name"] for p in model["participants"]])
+        messages = diagrams[0]["layout"]["messages"]
+        self.assertEqual(len(messages), len(model["messages"]))
+        self.assertEqual([item["index"] for item in messages], list(range(len(model["messages"]))))
+        self.assertTrue(all(item["height"] > 0 and item["width"] > 0 for item in messages))
 
     def test_manual_participant_positions(self):
         raw = json.loads((ROOT / "examples" / "login-sequence.json").read_text(encoding="utf-8"))

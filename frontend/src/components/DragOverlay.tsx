@@ -7,23 +7,34 @@ interface DragOverlayProps {
   layout: DiagramLayout
   onMove: (entity: string, x: number, y: number) => void
   onMoveRelation: (index: number, x: number, y: number) => void
-  /** 时序图只允许左右拖参与者列 */
+  /** 实体（参与者/节点）轴向锁定 */
   lockAxis?: 'x' | 'y'
+  /** 联系/依赖/消息标签轴向锁定；未设时与 lockAxis 相同 */
+  relationLockAxis?: 'x' | 'y'
 }
 
 type DragBox = EntityBox & { relationIndex?: number }
 
-export default function DragOverlay({ layout, onMove, onMoveRelation, lockAxis }: DragOverlayProps) {
+export default function DragOverlay({
+  layout,
+  onMove,
+  onMoveRelation,
+  lockAxis,
+  relationLockAxis,
+}: DragOverlayProps) {
   const { app } = useLocale()
   const p = app.preview
   const overlay = useRef<HTMLDivElement>(null)
   const pointer = useRef<{ id: number; box: DragBox; clientX: number; clientY: number } | null>(null)
   const [ghost, setGhost] = useState<DragBox | null>(null)
+  const labeled = layout.dependencyLabels ?? layout.messages ?? layout.relations ?? []
   const boxes: DragBox[] = [
     ...layout.entities,
-    ...(layout.dependencyLabels ?? layout.relations ?? [])
-      .map(({ name, index, ...box }) => ({ ...box, entity: name, relationIndex: index })),
+    ...labeled.map(({ name, index, ...box }) => ({ ...box, entity: name, relationIndex: index })),
   ]
+
+  const axisFor = (box: DragBox) =>
+    box.relationIndex !== undefined ? (relationLockAxis ?? lockAxis) : lockAxis
 
   const withinFrame = (box: DragBox, x: number, y: number) => ({
     ...box,
@@ -50,8 +61,9 @@ export default function DragOverlay({ layout, onMove, onMoveRelation, lockAxis }
     const dx = event.clientX - active.clientX
     const dy = event.clientY - active.clientY
     if (Math.hypot(dx, dy) < 3) return active.box
-    const nextX = lockAxis === 'y' ? active.box.x : active.box.x + dx * layout.width / frame.width
-    const nextY = lockAxis === 'x' ? active.box.y : active.box.y + dy * layout.height / frame.height
+    const axis = axisFor(active.box)
+    const nextX = axis === 'y' ? active.box.x : active.box.x + dx * layout.width / frame.width
+    const nextY = axis === 'x' ? active.box.y : active.box.y + dy * layout.height / frame.height
     return withinFrame(active.box, nextX, nextY)
   }
 
@@ -70,12 +82,25 @@ export default function DragOverlay({ layout, onMove, onMoveRelation, lockAxis }
     }
   }
 
+  const relationKind = layout.dependencyLabels
+    ? 'dependency'
+    : layout.messages
+      ? 'message'
+      : 'relation'
+
   return (
     <div className="drag-overlay" ref={overlay} aria-label={p.dragAria}>
       {boxes.map((box) => {
         const relation = box.relationIndex !== undefined
         const moving = ghost?.entity === box.entity && ghost.relationIndex === box.relationIndex
         const displayed = moving ? ghost : box
+        const aria = !relation
+          ? p.moveEntity(box.entity)
+          : relationKind === 'message'
+            ? p.moveMessage(box.entity)
+            : relationKind === 'dependency'
+              ? p.moveEntity(box.entity)
+              : p.moveRelation(box.entity)
         return (
           <button
             key={relation ? `relation-${box.relationIndex}` : `entity-${box.entity}`}
@@ -87,7 +112,7 @@ export default function DragOverlay({ layout, onMove, onMoveRelation, lockAxis }
               width: `${100 * displayed.width / layout.width}%`,
               height: `${100 * displayed.height / layout.height}%`,
             }}
-            aria-label={relation && !layout.dependencyLabels ? p.moveRelation(box.entity) : p.moveEntity(box.entity)}
+            aria-label={aria}
             onPointerDown={(event) => begin(event, box)}
             onPointerMove={(event) => {
               const next = destination(event)
@@ -97,10 +122,11 @@ export default function DragOverlay({ layout, onMove, onMoveRelation, lockAxis }
             onPointerCancel={cancel}
             onLostPointerCapture={cancel}
             onKeyDown={(event) => {
+              const axis = axisFor(box)
               let dx = (Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft')) * 0.15
               let dy = (Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp')) * 0.15
-              if (lockAxis === 'x') dy = 0
-              if (lockAxis === 'y') dx = 0
+              if (axis === 'x') dy = 0
+              if (axis === 'y') dx = 0
               if (!dx && !dy) return
               event.preventDefault()
               const next = withinFrame(box, box.x + dx, box.y + dy)

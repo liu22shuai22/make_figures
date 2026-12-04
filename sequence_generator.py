@@ -592,6 +592,20 @@ def draw_sequence(model, scene, out, image_format="png", canvas_ratio=None):
             "height": float(h),
         })
 
+    # 消息行拖拽命中区：以消息 y 为中心，覆盖标签宽度（便于上下重排）
+    message_handles = []
+    for index, message in enumerate(model["messages"]):
+        cx, _, lw, _ = scene["label_boxes"][index]
+        label = (message.get("label") or "").strip() or f"消息{index + 1}"
+        message_handles.append({
+            "index": index,
+            "name": label,
+            "x": float(cx),
+            "y": float(scene["message_ys"][index]),
+            "width": float(max(lw, 0.9)),
+            "height": 0.4,
+        })
+
     return {
         "x": float(x0),
         "y": float(y0),
@@ -600,6 +614,7 @@ def draw_sequence(model, scene, out, image_format="png", canvas_ratio=None):
         "contentFrame": content_frame,
         "sequenceQuality": scene["sequenceQuality"],
         "entities": entities,
+        "messages": message_handles,
         "participants": [
             {
                 "id": model["participants"][i]["id"],
