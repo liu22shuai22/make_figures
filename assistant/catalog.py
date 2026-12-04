@@ -20,15 +20,15 @@ def edit(operation, kinds):
 
 
 CATALOG = {
-    "skill.run": ToolDefinition("product_tool", login=True, kinds=frozenset({"er", "usecase"}), workbench=True, terminal=True),
+    "skill.run": ToolDefinition("product_tool", login=True, kinds=frozenset({"er", "usecase", "sequence"}), workbench=True, terminal=True),
     "faq.answer": ToolDefinition("local_faq", loopable=True, combinable=True),
     "scope.refuse": ToolDefinition("refuse", terminal=True),
     "usage.explain_channel": ToolDefinition("local_faq", loopable=True, combinable=True),
     "usage.explain": ToolDefinition("local_faq", loopable=True, combinable=True),
-    "draft.open_review": ToolDefinition("open_review", kinds=frozenset({"er", "usecase"}), workbench=True, loopable=True, combinable=True),
+    "draft.open_review": ToolDefinition("open_review", kinds=frozenset({"er", "usecase", "sequence"}), workbench=True, loopable=True, combinable=True),
     "web.lookup": ToolDefinition("web_search", login=True, loopable=True),
     "draft.propose_cardinality": edit("cardinality", {"er"}),
-    "draft.propose_rename": edit("rename", {"er", "usecase"}),
+    "draft.propose_rename": edit("rename", {"er", "usecase", "sequence"}),
     "draft.propose_attribute": edit("add_attribute", {"er"}),
     "draft.propose_delete_attribute": edit("delete_attribute", {"er"}),
     "draft.propose_link": edit("usecase_link", {"usecase"}),

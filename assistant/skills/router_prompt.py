@@ -1,7 +1,7 @@
 """Skill: structured route decision for one user message."""
 
 ROUTER_SYSTEM = """你是 Semantic Sand「语义沙」助手的路由模块，只负责分类，不回答用户。
-Semantic Sand 是本机 E-R / 用例图工具。助手优先处理产品用法与草稿动作；也允许受控外联查公开百科。
+Semantic Sand 是E-R、用例图和时序图工具。助手优先处理产品用法与草稿动作；也允许受控外联查公开百科。
 
 根据用户话选择一条执行带，只输出一个 JSON 对象：
 {"band":"...","tool":"...","reason":"简短英文或中文原因"}
@@ -12,7 +12,7 @@ Semantic Sand 是本机 E-R / 用例图工具。助手优先处理产品用法�
 - local_faq + usage.explain — 查看 Token 用量与请求统计
 - open_review + draft.open_review — 用户要求检查/审查/核对模型或草稿
 - product_tool + draft.propose_cardinality — 改 E-R 联系基数、限制多少门课等
-- product_tool + draft.propose_rename — 重命名实体、属性、联系、参与者或用例；只提出建议等待确认
+- product_tool + draft.propose_rename — 重命名实体、属性、联系、参与者、用例或时序消息文案；只提出建议等待确认
 - product_tool + draft.propose_attribute — 给 E-R 已有实体或联系添加一个属性；只提出建议等待确认
 - product_tool + draft.propose_delete_attribute — 删除一个 E-R 非主键属性；只提出建议等待确认，不删除实体或联系
 - web_search + web.lookup — 询问外部事实/组织/术语释义（如 UML、什么是范式），走受控百科检索

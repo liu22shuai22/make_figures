@@ -7,12 +7,85 @@ import api
 import auth
 import request_limits
 from assistant import skill_store as skills
+from assistant import trace_store
 from assistant.plane import run_turn
 from assistant.types import TurnContext
 from request_scope import RequestScope, current_scope
 
 
 class SkillTests(unittest.TestCase):
+    def test_sequence_review_connection_failure_keeps_draft_and_allows_next_tool(self):
+        from copy import deepcopy
+        from er_generator import LLMConnectionClosedError, LLMTimeoutError
+        package = next(p for p in skills.builtin_packages() if p.id == 'uml-sequence-review')
+        skills.install('skill-owner', package.model_dump())
+        draft = {'participants': [{'name': '客户'}, {'name': '平台'}],
+                 'messages': [{'from': '客户', 'to': '平台', 'label': '查询'}]}
+        original = deepcopy(draft)
+        marker = current_scope.set(RequestScope('skill-owner'))
+        try:
+            for failure, reason in [(LLMConnectionClosedError('controlled disconnect'), 'connection_closed'),
+                                    (LLMTimeoutError('controlled timeout'), 'timeout')]:
+                with patch('er_generator.llm_settings', return_value=('openai', 'test', '', '')), \
+                     patch('er_generator.llm_chat', side_effect=failure):
+                    turn = run_turn('/skill uml-sequence-review', diagram_kind='sequence', spec=draft,
+                                    surface='workbench', authenticated=True)
+                self.assertEqual(turn.trace['failure_reason'], reason)
+                self.assertEqual(turn.actions, [])
+                self.assertEqual(draft, original)
+            retry = run_turn('把「客户」改名为「用户」', diagram_kind='sequence', spec=draft,
+                             surface='workbench', authenticated=True)
+            self.assertEqual(retry.edits[0]['choices'][0]['newName'], '用户')
+            self.assertEqual(draft, original)
+        finally:
+            current_scope.reset(marker)
+
+    def test_sequence_render_failure_releases_slot_and_real_retry_succeeds(self):
+        import json
+        import subprocess
+        draft = json.loads((Path(__file__).resolve().parents[1] / 'examples/login-sequence.json').read_text(encoding='utf8'))
+        payload = json.dumps(draft, ensure_ascii=False, sort_keys=True)
+        with patch('api.subprocess.run', side_effect=subprocess.TimeoutExpired('controlled worker timeout', 55)):
+            response = self.client.post('/api/render-sequence?format=svg', headers=self.headers, json=draft)
+        self.assertEqual(response.status_code, 504, response.text)
+        self.assertEqual(json.dumps(draft, ensure_ascii=False, sort_keys=True), payload)
+        retry = self.client.post('/api/render-sequence?format=svg', headers=self.headers, json=draft)
+        self.assertEqual(retry.status_code, 200, retry.text[:300])
+        self.assertTrue(retry.json()['overview']['url'].startswith('data:image/svg+xml'))
+
+    def test_sequence_review_install_trigger_and_kind_isolation(self):
+        url = '/api/assistant/skills'
+        catalog = self.client.get(url, headers=self.headers).json()['catalog']
+        package = next(p for p in catalog if p['id'] == 'uml-sequence-review')
+        self.assertEqual(self.client.post(url, headers=self.headers, json=package).status_code, 200)
+        marker = current_scope.set(RequestScope('skill-owner'))
+        draft = {'participants': [{'name': '客户'}], 'messages': []}
+        try:
+            for kind in ('er', 'usecase'):
+                ctx = TurnContext(message='/skill uml-sequence-review', diagram_kind=kind,
+                                  surface='workbench', authenticated=True)
+                self.assertIsNone(skills.select_skill(ctx))
+            turn = run_turn('/skill uml-sequence-review', diagram_kind='sequence', spec=draft,
+                            surface='workbench', authenticated=True, source_text='客户提交申请。')
+            self.assertEqual(turn.trace['tool'], 'skill.run')
+            self.assertEqual(turn.trace['status'], 'llm')  # no user channel in this session
+            self.assertEqual(turn.actions, [])
+        finally:
+            current_scope.reset(marker)
+
+    def test_sequence_turn_proposes_participant_and_ambiguous_message_renames(self):
+        draft = {'participants': [{'name': '客户'}, {'name': '平台'}],
+                 'messages': [{'from': '客户', 'to': '平台', 'label': '查询'}] * 2}
+        for old, new, targets in [('客户', '用户', ['participant:0']),
+                                  ('查询', '查看', ['message:0', 'message:1'])]:
+            response = self.client.post('/api/assistant/turn', headers=self.headers, json={
+                'surface': 'workbench', 'diagram_kind': 'sequence', 'spec': draft,
+                'message': f'把「{old}」改名为「{new}」'})
+            self.assertEqual(response.status_code, 200, response.text)
+            edit, = response.json()['edits']
+            self.assertEqual((edit['diagram_kind'], edit['operation']), ('sequence', 'rename'))
+            self.assertEqual([c['target'] for c in edit['choices']], targets)
+
     def test_review_stream_preview_never_publishes_partial_json_as_action(self):
         from assistant.streaming import sink, review_delta
         events = []
@@ -136,7 +209,7 @@ class SkillTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         root = Path(self.temp.name)
         self.patches = [patch.object(module, 'DB_PATH', root / name) for module, name in
-                        [(skills, 'skills.db'), (auth, 'auth.db'), (request_limits, 'limits.db')]]
+                        [(skills, 'skills.db'), (auth, 'auth.db'), (trace_store, 'traces.db'), (request_limits, 'limits.db')]]
         for p in self.patches:
             p.start()
         auth._init_table()

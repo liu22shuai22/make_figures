@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { reviewSpec, type ModelReview } from '../api'
 import { toJsonSpec, type Issue } from '../spec'
-import type { SpecDraft } from '../types'
+import type { SequenceSpecDraft, SpecDraft, UseCaseSpecDraft } from '../types'
 import type { EditDraft } from '../assistantEdits'
-import type { UseCaseSpecDraft } from '../types'
 import { useLocale } from '../LocaleContext'
 
 export interface AssistantDraft {
@@ -12,15 +11,17 @@ export interface AssistantDraft {
   useCaseCount?: number
   /** 时序图参与者数量；用于本地结构检查空态文案 */
   sequenceCount?: number
-  spec: SpecDraft
+  spec?: SpecDraft
   issues: Issue[]
   onLocate: (id: string) => void
   applyCardinality?: (source: SpecDraft, draft: SpecDraft) => Promise<boolean>
   useCaseSpec?: UseCaseSpecDraft
-  applyRename?: (source: EditDraft, draft: EditDraft, kind: 'er' | 'usecase') => Promise<boolean>
+  sequenceSpec?: SequenceSpecDraft
+  applyRename?: (source: EditDraft, draft: EditDraft, kind: 'er' | 'usecase' | 'sequence') => Promise<boolean>
 }
 
 interface Props extends AssistantDraft {
+  spec: SpecDraft
   token?: string
   checkRequest: number
 }

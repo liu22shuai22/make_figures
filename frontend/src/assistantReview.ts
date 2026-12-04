@@ -11,7 +11,7 @@ export interface SkillReport {
   skillId: string
   findings: SkillFinding[]
   source: EditDraft
-  kind: 'er' | 'usecase'
+  kind: 'er' | 'usecase' | 'sequence'
   sourceText: string
   token?: string
 }
@@ -27,6 +27,16 @@ export function reportIsCurrent(report: SkillReport, source: EditDraft | undefin
   return report.source === source && report.kind === kind && report.sourceText === sourceText && report.token === token
 }
 export function reviewTargets(source: EditDraft, name: string): Array<{ id: string; label: string }> {
+  if ('participants' in source) {
+    const result: Array<{ id: string; label: string }> = []
+    for (const node of source.participants) {
+      if (node.name === name) result.push({ id: node.id, label: `参与者：${node.name}` })
+    }
+    for (const [index, message] of source.messages.entries()) {
+      if (message.label === name) result.push({ id: message.id, label: `消息 ${index + 1}：${message.label}` })
+    }
+    return result
+  }
   const groups = 'entities' in source
     ? [{ items: source.entities, label: '实体' }, { items: source.relations, label: '联系' }]
     : [{ items: source.actors, label: '参与者' }, { items: source.useCases, label: '用例' }]

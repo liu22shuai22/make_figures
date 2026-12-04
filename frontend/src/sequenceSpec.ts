@@ -270,10 +270,15 @@ export function validateSequenceSpec(spec: SequenceSpecDraft): SequenceIssue[] {
     touched.add(message.fromId)
     touched.add(message.toId)
   }
+  const participantNames = new Set<string>()
   for (const participant of spec.participants) {
-    if (!participant.name.trim()) {
+    const name = participant.name.trim()
+    if (!name) {
       issues.push({ level: 'error', message: '参与者名称不能为空。', targetId: participant.id })
+    } else if (participantNames.has(name)) {
+      issues.push({ level: 'error', message: `参与者名称「${name}」重复。`, targetId: participant.id })
     }
+    participantNames.add(name)
     if (!touched.has(participant.id) && spec.messages.length) {
       issues.push({ level: 'error', message: `参与者「${participant.name || participant.id}」没有任何消息。`, targetId: participant.id })
     }

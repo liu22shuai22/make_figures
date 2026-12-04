@@ -3,16 +3,27 @@ import { useEffect, useMemo, useState } from 'react'
 import BrandMark from './components/BrandMark'
 import ProviderIcon from './components/ProviderIcon'
 import UsageFlatChart from './components/UsageFlatChart'
-import UsageMeter from './components/UsageMeter'
-import { buildSeries, clockTime, number, tokens, type Usage, type UsageChannel } from './usage'
+import {
+  buildSeries,
+  clockTime,
+  filterDailyByPeriod,
+  number,
+  periodDays,
+  sumDaily,
+  tokens,
+  USAGE_PERIODS,
+  type Counts,
+  type Usage,
+  type UsageChannel,
+  type UsageDay,
+  type UsagePeriod,
+} from './usage'
 import { useLocale } from './LocaleContext'
 import type { AppCopy } from './appLocale'
 
 interface Props {
   onBack: () => void
 }
-
-const WINDOW_DAYS = 30
 
 function splitPercent(input: number, output: number) {
   const whole = input + output
@@ -21,14 +32,27 @@ function splitPercent(input: number, output: number) {
   return { inputPct, outputPct: 100 - inputPct }
 }
 
-function usageStory(usage: Usage, series: ReturnType<typeof buildSeries>, u: AppCopy['usage']) {
-  const todayTotal = tokens(usage.today)
-  const all = tokens(usage.total)
-  if (all <= 0 || todayTotal <= 0) return null
-  const share = Math.max(1, Math.round((todayTotal / all) * 100))
-  const peak = Math.max(...series.map((day) => tokens(day)))
-  if (todayTotal >= peak) return u.peakStory(WINDOW_DAYS, share)
+function usageStory(
+  windowTokens: number,
+  lifetimeTokens: number,
+  series: ReturnType<typeof buildSeries>,
+  period: UsagePeriod,
+  u: AppCopy['usage'],
+) {
+  if (lifetimeTokens <= 0 || windowTokens <= 0) return null
+  const share = Math.max(1, Math.round((windowTokens / lifetimeTokens) * 100))
+  if (period === 'today') {
+    const peak = Math.max(...series.map((day) => tokens(day)), 0)
+    if (windowTokens >= peak && series.length > 1) return u.peakStory(series.length, share)
+  }
   return u.shareStory(share)
+}
+
+function periodLabel(period: UsagePeriod, u: AppCopy['usage']) {
+  if (period === 'today') return u.periodToday
+  if (period === '7d') return u.period7d
+  if (period === '30d') return u.period30d
+  return u.periodAll
 }
 
 const ICON_KEYWORDS: Array<[RegExp, string]> = [
@@ -78,6 +102,8 @@ export default function TokenUsage({ onBack }: Props) {
   const [error, setError] = useState(false)
   const [refresh, setRefresh] = useState(0)
   const [updatedAt, setUpdatedAt] = useState<Date>()
+  const [period, setPeriod] = useState<UsagePeriod>('30d')
+  const [inspectDay, setInspectDay] = useState<UsageDay | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -106,29 +132,75 @@ export default function TokenUsage({ onBack }: Props) {
     return () => controller.abort()
   }, [refresh])
 
+  useEffect(() => {
+    setInspectDay(null)
+  }, [period, usage])
+
+  const seriesDays = useMemo(() => {
+    if (!usage) return 30
+    if (period === 'all') {
+      const oldest = usage.daily[usage.daily.length - 1]?.day ?? usage.today.day
+      const span = Math.max(
+        7,
+        Math.min(
+          90,
+          Math.round(
+            (Date.parse(`${usage.today.day}T00:00:00Z`) - Date.parse(`${oldest}T00:00:00Z`)) / 86_400_000,
+          ) + 1,
+        ),
+      )
+      return span
+    }
+    return periodDays(period) ?? 30
+  }, [period, usage])
+
   const series = useMemo(
-    () => (usage ? buildSeries(usage.daily, usage.today.day, WINDOW_DAYS) : []),
-    [usage],
+    () => (usage ? buildSeries(usage.daily, usage.today.day, seriesDays) : []),
+    [usage, seriesDays],
   )
 
-  const unreported = usage?.total.unreported_calls ?? 0
-  const hasCalls = (usage?.total.calls ?? 0) > 0
-  const seriesUnreported = series.some((day) => day.unreported_calls > 0)
-  const todaySplit = usage ? splitPercent(usage.today.input_tokens, usage.today.output_tokens) : null
-  const story = usage ? usageStory(usage, series, u) : null
-  const peakTokens = series.length > 0 ? Math.max(...series.map((day) => tokens(day))) : 0
+  const windowDays = useMemo(
+    () => (usage ? filterDailyByPeriod(usage.daily, usage.today.day, period) : []),
+    [usage, period],
+  )
+
+  const windowCounts = useMemo(() => {
+    if (!usage) return null
+    if (period === 'today') return usage.today
+    if (period === 'all') return usage.total
+    return sumDaily(windowDays)
+  }, [usage, period, windowDays])
+
+  const focus: Counts = inspectDay ?? windowCounts ?? {
+    input_tokens: 0,
+    output_tokens: 0,
+    calls: 0,
+    unreported_calls: 0,
+  }
+  const focusSplit = splitPercent(focus.input_tokens, focus.output_tokens)
+  const unreported = focus.unreported_calls
+  const story = usage && windowCounts && !inspectDay
+    ? usageStory(tokens(windowCounts), tokens(usage.total), series, period, u)
+    : null
   const channels = [...(usage?.channels ?? [])].sort((a, b) => {
     const legacyRank = (id: string) => (id === '_legacy' ? 1 : 0)
     const rank = legacyRank(a.id) - legacyRank(b.id)
     if (rank !== 0) return rank
     return tokens(b) - tokens(a)
   })
-  const channelWindowTokens = channels.reduce((sum, item) => sum + tokens(item), 0)
+  const channelTotal = channels.reduce((sum, item) => sum + tokens(item), 0)
   const hasLegacy = channels.some((item) => item.id === '_legacy')
   const hasProviderSplit = channels.some((item) => item.id !== '_legacy')
+  const trendTitle = period === 'all' ? u.recentAll : u.recent(seriesDays)
+  const emptyTitle = period === 'all' ? u.emptyRecentAll : u.emptyRecent(seriesDays)
+  const focusLabel = inspectDay
+    ? inspectDay.isToday
+      ? u.today
+      : inspectDay.day
+    : u.windowConfirmed
 
   return (
-    <div className="app">
+    <div className="app usage-app">
       <header className="topbar usage-topbar">
         <div className="brand">
           <BrandMark />
@@ -144,8 +216,21 @@ export default function TokenUsage({ onBack }: Props) {
       </header>
 
       <main className="usage-page" aria-busy={loading}>
-        <div className="usage-bar">
-          <p className="usage-scope">{u.lead}</p>
+        <div className="usage-toolbar">
+          <nav className="usage-periods" role="group" aria-label={u.periodAria}>
+            {USAGE_PERIODS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={'usage-period' + (period === item ? ' is-active' : '')}
+                aria-pressed={period === item}
+                data-testid={`usage-period-${item}`}
+                onClick={() => setPeriod(item)}
+              >
+                {periodLabel(item, u)}
+              </button>
+            ))}
+          </nav>
           <div className="usage-actions">
             {updatedAt && <span className="usage-stamp">{u.updated(clockTime(updatedAt))}</span>}
             <button
@@ -159,6 +244,8 @@ export default function TokenUsage({ onBack }: Props) {
             </button>
           </div>
         </div>
+
+        <p className="usage-scope">{u.lead}</p>
 
         {error && usage && (
           <p className="usage-banner" role="alert" data-testid="usage-stale">
@@ -178,39 +265,130 @@ export default function TokenUsage({ onBack }: Props) {
           </div>
         )}
 
-        {usage && (
+        {usage && windowCounts && (
           <>
-            {story && (
-              <p className="usage-insight usage-insight-quiet" data-testid="usage-insight">
-                {story}
+            <section
+              className={'usage-ledger' + (inspectDay ? ' is-scrubbing' : '')}
+              data-testid="usage-stage"
+              aria-label={u.overview}
+            >
+              <p className="usage-ledger-kicker" data-testid="usage-hero">
+                {focusLabel}
+                {inspectDay ? <span className="usage-scrub-tag">{u.scrubbing}</span> : null}
               </p>
-            )}
+              <p className="usage-ledger-total" data-testid="usage-today">
+                <span className="usage-ledger-figure">{number(tokens(focus))}</span>
+                <span className="usage-ledger-unit">tokens</span>
+              </p>
 
-            <UsageMeter
-              todayInput={usage.today.input_tokens}
-              todayOutput={usage.today.output_tokens}
-              totalInput={usage.total.input_tokens}
-              totalOutput={usage.total.output_tokens}
-              todayCalls={usage.today.calls}
-              todayUnreported={usage.today.unreported_calls}
-              peakTokens={peakTokens}
-              surgeKey={refresh}
-              inputPct={todaySplit?.inputPct ?? null}
-              outputPct={todaySplit?.outputPct ?? null}
-            />
+              <p className="usage-ledger-line">
+                <span>
+                  {focus.calls > 0 ? u.calls(number(focus.calls)) : u.noCallsToday}
+                </span>
+                {focusSplit && (
+                  <>
+                    <i aria-hidden="true">·</i>
+                    <span>
+                      {u.input} {focusSplit.inputPct}%
+                    </span>
+                    <i aria-hidden="true">·</i>
+                    <span>
+                      {u.output} {focusSplit.outputPct}%
+                    </span>
+                  </>
+                )}
+                {unreported > 0 && (
+                  <>
+                    <i aria-hidden="true">·</i>
+                    <span className="is-warn">{u.unreportedCalls(number(unreported))}</span>
+                  </>
+                )}
+                {!inspectDay && (
+                  <>
+                    <i aria-hidden="true">·</i>
+                    <span>
+                      {u.lifetimeConfirmed} {number(tokens(usage.total))}
+                    </span>
+                  </>
+                )}
+              </p>
 
-            {unreported > 0 && <p className="usage-footnote">{u.note}</p>}
-
-            {hasCalls && (
-              <section
-                className={'usage-section usage-channel-section' + (hasProviderSplit ? ' is-split' : '')}
-                aria-labelledby="usage-channel-title"
+              {/* 创新：墨河 — 输入/输出连成一条纸上墨迹 */}
+              <div
+                className="usage-ink-river"
+                role="img"
+                aria-label={
+                  focusSplit
+                    ? `${u.input} ${focusSplit.inputPct}%, ${u.output} ${focusSplit.outputPct}%`
+                    : u.overview
+                }
+                data-testid="usage-ink-river"
               >
-                <div className="usage-section-head">
+                <span
+                  className="usage-ink-river-in"
+                  style={{ width: `${focusSplit?.inputPct ?? 50}%` }}
+                />
+                <span
+                  className="usage-ink-river-out"
+                  style={{ width: `${focusSplit?.outputPct ?? 50}%` }}
+                />
+              </div>
+              <div className="usage-ink-river-meta">
+                <span>
+                  <i className="usage-dot" aria-hidden="true" />
+                  {u.input} <b>{number(focus.input_tokens)}</b>
+                </span>
+                <span>
+                  <i className="usage-dot usage-dot-out" aria-hidden="true" />
+                  {u.output} <b>{number(focus.output_tokens)}</b>
+                </span>
+              </div>
+
+              {story && (
+                <p className="usage-insight" data-testid="usage-insight">
+                  {story}
+                </p>
+              )}
+              {series.some((d) => tokens(d) > 0) && (
+                <p className="usage-scrub-hint">{u.scrubHint}</p>
+              )}
+            </section>
+
+            {unreported > 0 && !inspectDay && <p className="usage-footnote">{u.note}</p>}
+
+            <section className="usage-block" aria-labelledby="usage-trend-title">
+              <div className="usage-block-head">
+                <div>
+                  <h2 id="usage-trend-title">{trendTitle}</h2>
+                </div>
+                <div className="usage-legend">
+                  <span>
+                    <i className="legend-swatch legend-in" aria-hidden="true" />
+                    {u.input}
+                  </span>
+                  <span>
+                    <i className="legend-swatch legend-out" aria-hidden="true" />
+                    {u.output}
+                  </span>
+                </div>
+              </div>
+              {tokens(windowCounts) > 0 || series.some((d) => tokens(d) > 0) ? (
+                <UsageFlatChart series={series} onInspect={setInspectDay} />
+              ) : (
+                <div className="usage-empty" data-testid="usage-empty">
+                  <strong>{emptyTitle}</strong>
+                  <p>{u.emptyHint}</p>
+                </div>
+              )}
+            </section>
+
+            {channels.length > 0 && channelTotal > 0 && (
+              <section className="usage-block" aria-labelledby="usage-channel-title">
+                <div className="usage-block-head">
                   <div>
                     <h2 id="usage-channel-title">{u.byChannel}</h2>
                     <p className="usage-story">
-                      {hasProviderSplit ? u.splitReady + ' · ' + u.byChannelHint : u.byChannelHint}
+                      {hasProviderSplit ? `${u.splitReady} · ${u.byChannelHint}` : u.byChannelHint}
                     </p>
                   </div>
                 </div>
@@ -219,15 +397,25 @@ export default function TokenUsage({ onBack }: Props) {
                     {u.legacyHint}
                   </p>
                 )}
-                <div
-                  className={'usage-channel-list' + (channels.length > 1 ? ' is-multi' : '')}
-                  data-testid="usage-channels"
-                >
+                <div className="usage-mix" aria-hidden="true">
+                  {channels.map((channel, index) => {
+                    const amount = tokens(channel)
+                    if (amount <= 0) return null
+                    return (
+                      <span
+                        key={channel.id}
+                        className={'usage-mix-slice tone-' + (index % 5)}
+                        style={{ flexGrow: Math.max((amount / channelTotal) * 100, 1.5) }}
+                      />
+                    )
+                  })}
+                </div>
+                <div className="usage-channel-list is-multi" data-testid="usage-channels">
                   {channels.map((channel) => (
-                    <ChannelBranch
+                    <ChannelRow
                       key={channel.id}
                       channel={channel}
-                      totalTokens={channelWindowTokens}
+                      totalTokens={channelTotal}
                       copy={u}
                     />
                   ))}
@@ -235,45 +423,9 @@ export default function TokenUsage({ onBack }: Props) {
               </section>
             )}
 
-            <section className="usage-section" aria-labelledby="usage-trend-title">
-              <div className="usage-section-head">
-                <div>
-                  <h2 id="usage-trend-title">{u.recent(WINDOW_DAYS)}</h2>
-                  <p className="usage-story">{u.story}</p>
-                </div>
-                {hasCalls && (
-                  <div className="usage-legend">
-                    <span>
-                      <i className="legend-swatch legend-in" aria-hidden="true" />
-                      {u.input}
-                    </span>
-                    <span>
-                      <i className="legend-swatch legend-out" aria-hidden="true" />
-                      {u.output}
-                    </span>
-                    {seriesUnreported && (
-                      <span>
-                        <i className="legend-swatch legend-missing" aria-hidden="true" />
-                        {u.missing}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {hasCalls ? (
-                <UsageFlatChart series={series} />
-              ) : (
-                <div className="usage-empty" data-testid="usage-empty">
-                  <strong>{u.emptyRecent(WINDOW_DAYS)}</strong>
-                  <p>{u.emptyHint}</p>
-                </div>
-              )}
-            </section>
-
-            {usage.daily.length > 0 && (
-              <section className="usage-section" aria-labelledby="usage-detail-title">
-                <div className="usage-section-head">
+            {windowDays.length > 0 && (
+              <section className="usage-block" aria-labelledby="usage-detail-title">
+                <div className="usage-block-head">
                   <h2 id="usage-detail-title">{u.daily}</h2>
                   <span className="usage-hint">
                     <span className="usage-hint-wide">{u.wideHint}</span>
@@ -293,8 +445,11 @@ export default function TokenUsage({ onBack }: Props) {
                       </tr>
                     </thead>
                     <tbody>
-                      {usage.daily.map((day) => (
-                        <tr key={day.day} className={day.day === usage.today.day ? 'is-today' : undefined}>
+                      {windowDays.map((day) => (
+                        <tr
+                          key={day.day}
+                          className={day.day === usage.today.day ? 'is-today' : undefined}
+                        >
                           <th scope="row">
                             {day.day}
                             {day.day === usage.today.day && (
@@ -322,7 +477,7 @@ export default function TokenUsage({ onBack }: Props) {
   )
 }
 
-function ChannelBranch({
+function ChannelRow({
   channel,
   totalTokens,
   copy,
@@ -337,53 +492,33 @@ function ChannelBranch({
     totalTokens <= 0 || amount <= 0
       ? ''
       : sharePct < 1
-        ? `<1% ${copy.channelShare}`
-        : `${Math.min(100, Math.round(sharePct))}% ${copy.channelShare}`
-  const barWidth = totalTokens > 0 ? Math.max(sharePct, amount > 0 ? 3 : 0) : 0
-  const inShareOfBar = amount > 0 ? (channel.input_tokens / amount) * 100 : 100
+        ? `<1%`
+        : `${Math.min(100, Math.round(sharePct))}%`
   const models = (channel.models ?? []).filter((item) => item.model || tokens(item) > 0 || item.calls > 0)
   const legacy = channel.id === '_legacy'
   const iconId = legacy ? 'custom' : inferProviderIconId(channel.id, channel.name)
 
   return (
-    <article className={'usage-channel-branch' + (legacy ? ' is-legacy' : '')}>
-      <header className="usage-channel-head">
-        <div className="usage-channel-identity">
-          <div className="usage-channel-badge" aria-hidden="true">
-            <ProviderIcon id={iconId} size={22} />
-          </div>
-          <div>
-            <p className="usage-label">{copy.channel}</p>
-            <strong>{legacy ? copy.legacyChannel : channel.name}</strong>
-            {!legacy && channel.id && channel.id !== channel.name && (
-              <span className="usage-channel-id">{channel.id}</span>
-            )}
-          </div>
+    <article className={'usage-channel-row' + (legacy ? ' is-legacy' : '')}>
+      <div className="usage-channel-identity">
+        <div className="usage-channel-badge" aria-hidden="true">
+          <ProviderIcon id={iconId} size={20} />
         </div>
-        <div className="usage-channel-stats">
-          <b>{number(amount)}</b>
-          <span>
-            {copy.calls(number(channel.calls))}
-            {shareLabel ? ` · ${shareLabel}` : ''}
-          </span>
+        <div>
+          <strong>{legacy ? copy.legacyChannel : channel.name}</strong>
+          {!legacy && channel.id && channel.id !== channel.name && (
+            <span className="usage-channel-id">{channel.id}</span>
+          )}
         </div>
-      </header>
-      <div className="usage-channel-pipe" aria-hidden="true">
-        <span className="usage-channel-pipe-fill" style={{ width: `${Math.min(100, barWidth)}%` }}>
-          <i className="is-in" style={{ width: `${inShareOfBar}%` }} />
-          <i className="is-out" style={{ width: `${100 - inShareOfBar}%` }} />
+      </div>
+      <div className="usage-channel-stats">
+        <b>{number(amount)}</b>
+        <span>
+          {shareLabel}
+          {shareLabel ? ' · ' : ''}
+          {copy.calls(number(channel.calls))}
         </span>
       </div>
-      <p className="usage-split">
-        <span>
-          <i className="usage-dot" aria-hidden="true" />
-          {copy.input} <b>{number(channel.input_tokens)}</b>
-        </span>
-        <span>
-          <i className="usage-dot usage-dot-out" aria-hidden="true" />
-          {copy.output} <b>{number(channel.output_tokens)}</b>
-        </span>
-      </p>
       {models.length > 0 && (
         <ul className="usage-channel-models">
           {models.map((item) => (
@@ -401,7 +536,7 @@ function ChannelBranch({
 function UsageSkeleton() {
   return (
     <div className="usage-skeleton" aria-hidden="true">
-      <div className="sk-meter" />
+      <div className="sk-ledger" />
       <div className="sk-block" />
     </div>
   )

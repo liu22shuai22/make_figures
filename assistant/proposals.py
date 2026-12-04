@@ -14,7 +14,7 @@ class EditChoice(BaseModel):
     target: str = Field(max_length=100)
     oldName: str = Field(min_length=1, max_length=24)
     newName: str = Field(max_length=24)
-    owner: str | None = Field(default=None, max_length=24)
+    owner: str | None = Field(default=None, max_length=56)
     kind: str | None = None
     pk: bool | None = None
     actorKind: Literal['primary', 'secondary'] | None = None
@@ -33,12 +33,17 @@ class EditSuggestion(BaseModel):
     id: str = Field(default_factory=lambda: uuid4().hex)
     operation: Operation
     draft_version: str
-    diagram_kind: Literal['er', 'usecase']
+    diagram_kind: Literal['er', 'usecase', 'sequence']
     choices: list[EditChoice | CardinalityChoice] = Field(min_length=1, max_length=200)
 
     @model_validator(mode='after')
     def validate_operation(self):
-        patterns = {'rename': r'(?:entity|relation|actor|usecase):\d+(?::attr:\d+)?',
+        rename_target = {'er': r'(?:entity|relation):\d+(?::attr:\d+)?',
+                         'usecase': r'(?:actor|usecase):\d+',
+                         'sequence': r'(?:participant|message):\d+'}[self.diagram_kind]
+        if self.diagram_kind == 'sequence' and self.operation != 'rename':
+            raise ValueError('Unsupported sequence operation')
+        patterns = {'rename': rename_target,
                     'add_attribute': r'(?:entity|relation):\d+',
                     'delete_attribute': r'(?:entity|relation):\d+:attr:\d+',
                     'usecase_link': r'link:(?:add|delete):\d+:\d+',

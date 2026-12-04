@@ -20,7 +20,11 @@ export default function SkillReviewCards({
   const { app } = useLocale()
   const a = app.assistant
   const kind = workbench?.diagramKind ?? 'er'
-  const current = kind === 'usecase' ? workbench?.useCaseSpec : workbench?.spec
+  const current = kind === 'usecase'
+    ? workbench?.useCaseSpec
+    : kind === 'sequence'
+      ? workbench?.sequenceSpec
+      : workbench?.spec
   const stale = !workbench || !reportIsCurrent(report, current, kind, workbench.sourceText ?? '', token)
 
   return (
