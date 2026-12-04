@@ -410,6 +410,7 @@
 /* 顶栏用户名胶囊：用根级 token，工作台/欢迎页都能取到值 */
 .account-menu {
   position: relative;
+  z-index: 50;
   flex: 0 0 auto;
 }
 
@@ -444,39 +445,46 @@
 
 .account-menu-panel {
   position: absolute;
-  z-index: 30;
+  z-index: 60;
   top: calc(100% + 8px);
   right: 0;
-  width: 248px;
-  padding: 8px;
+  width: 220px;
+  padding: 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--panel);
-  box-shadow: 0 18px 40px -22px rgba(16, 24, 40, 0.45);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--border) 70%, transparent),
+    0 16px 36px -20px color-mix(in srgb, var(--ink) 42%, transparent);
 }
 
 .account-card-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 6px 10px;
+  padding: 4px 4px 10px;
+  border-bottom: 1px solid var(--border);
 }
 
 .account-initial {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   flex: 0 0 auto;
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--accent-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
 }
 
 .account-id {
   min-width: 0;
+  display: grid;
+  gap: 1px;
 }
 
 .account-id strong,
@@ -489,26 +497,33 @@
 
 .account-id strong {
   color: var(--text);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 650;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 
 .account-id em {
   color: var(--text-soft);
   font-style: normal;
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.account-menu-list {
+  display: grid;
+  gap: 2px;
+  padding-top: 8px;
 }
 
 .account-menu-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   width: 100%;
-  padding: 7px 10px;
+  min-height: 34px;
+  padding: 7px 9px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -522,15 +537,31 @@
   background: var(--hover);
 }
 
-.account-menu-item svg {
-  flex: 0 0 auto;
-  color: #d97706;
+.account-menu-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
-.account-menu-item-muted {
-  margin-top: 4px;
+.account-menu-item svg {
+  flex: 0 0 auto;
   color: var(--text-soft);
-  font-weight: 500;
+}
+
+.account-menu-item:hover svg {
+  color: var(--text);
+}
+
+.account-menu-item-logout {
+  color: var(--text-soft);
+}
+
+.account-menu-item-logout:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.account-menu-item-logout:hover svg {
+  color: var(--danger);
 }
 
 @media (max-width: 760px) {

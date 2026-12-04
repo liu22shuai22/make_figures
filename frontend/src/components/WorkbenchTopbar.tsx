@@ -9,7 +9,6 @@ import type { DiagramKind } from '../types'
 
 interface WorkbenchTopbarProps {
   diagramKind: DiagramKind
-  isUseCase: boolean
   generating: boolean
   loading: boolean
   emptyDraft: boolean
@@ -30,7 +29,6 @@ interface WorkbenchTopbarProps {
 
 export default function WorkbenchTopbar({
   diagramKind,
-  isUseCase,
   generating,
   loading,
   emptyDraft,
@@ -65,7 +63,7 @@ export default function WorkbenchTopbar({
         <BrandMark />
         <div className="brand-text">
           <h1>{t.workbenchTitle}</h1>
-          <p>{isUseCase ? t.workbenchSubUc : t.workbenchSubEr}</p>
+          <p>{diagramKind === 'usecase' ? t.workbenchSubUc : diagramKind === 'sequence' ? t.workbenchSubSeq : t.workbenchSubEr}</p>
         </div>
       </a>
 

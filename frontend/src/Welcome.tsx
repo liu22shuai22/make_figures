@@ -17,8 +17,10 @@ interface WelcomeProps {
   onSample: () => void
   /** 进入工作台并载入用例图样例 */
   onUseCaseSample: () => void
+  /** 进入工作台并载入时序图样例 */
+  onSequenceSample: () => void
   /** 进入工作台并预填描述框（场景一键载入） */
-  onDescribe: (text: string, kind: 'er' | 'usecase') => void
+  onDescribe: (text: string, kind: 'er' | 'usecase' | 'sequence') => void
   /** 直接进入工作台，保留已有草稿 */
   onOpen: () => void
   /** 打开 API 平台（已登录时） */
@@ -152,13 +154,14 @@ function DemoSketch({
  */
 const TRY_SAMPLES: {
   id: string
-  labelKey: 'tryEr' | 'tryUsecase'
+  labelKey: 'tryEr' | 'tryUsecase' | 'trySequence'
   testId: string
   /** 对应 WelcomeProps 里的样例回调 */
-  action: 'er' | 'usecase'
+  action: 'er' | 'usecase' | 'sequence'
 }[] = [
   { id: 'er', labelKey: 'tryEr', testId: 'try-sample', action: 'er' },
   { id: 'usecase', labelKey: 'tryUsecase', testId: 'try-usecase-sample', action: 'usecase' },
+  { id: 'sequence', labelKey: 'trySequence', testId: 'try-sequence-sample', action: 'sequence' },
 ]
 
 type CapIcon = 'diagram' | 'layers' | 'sliders' | 'download'
@@ -188,28 +191,20 @@ const DEMO_FIGURES = [
     altKey: 'demoAltOverview' as const,
   },
   {
-    key: 'student' as const,
-    kind: 'er' as const,
-    src: '/sample-entity-1.png',
-    width: 707,
-    height: 528,
-    altKey: 'demoAltStudent' as const,
-  },
-  {
-    key: 'course' as const,
-    kind: 'er' as const,
-    src: '/sample-entity-2.png',
-    width: 737,
-    height: 533,
-    altKey: 'demoAltCourse' as const,
-  },
-  {
     key: 'usecase' as const,
     kind: 'usecase' as const,
     src: '/sample-usecase.png',
     width: 1005,
     height: 662,
     altKey: 'demoAltUsecase' as const,
+  },
+  {
+    key: 'sequence' as const,
+    kind: 'sequence' as const,
+    src: '/sample-sequence.png',
+    width: 1152,
+    height: 975,
+    altKey: 'demoAltSequence' as const,
   },
 ]
 
@@ -266,13 +261,18 @@ type NotationFig =
   | 'boundary'
   | 'association'
   | 'include'
+  | 'lifeline'
+  | 'sync'
+  | 'async'
+  | 'return'
+  | 'activation'
 
 function NotationGlyph({
   fig,
   labels,
 }: {
   fig: NotationFig
-  labels: { keySample: string; usecaseSample: string; systemSample: string }
+  labels: { keySample: string; usecaseSample: string; systemSample: string; messageSample: string }
 }) {
   const s = { stroke: 'currentColor', strokeWidth: 1.4, fill: 'none' as const }
   if (fig === 'entity') {
@@ -361,6 +361,49 @@ function NotationGlyph({
       </svg>
     )
   }
+  if (fig === 'lifeline') {
+    return (
+      <svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true">
+        <rect x="20" y="3" width="24" height="10" rx="1.5" {...s} />
+        <path d="M32 13v18" {...s} strokeDasharray="2.5 2" />
+      </svg>
+    )
+  }
+  if (fig === 'sync') {
+    return (
+      <svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true">
+        <path d="M8 17h40" {...s} />
+        <path d="M42 12.5 50 17 42 21.5" {...s} strokeLinejoin="round" />
+        <text x="28" y="12" textAnchor="middle" fontSize="7.5" fill="currentColor" stroke="none">
+          {labels.messageSample}
+        </text>
+      </svg>
+    )
+  }
+  if (fig === 'async') {
+    return (
+      <svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true">
+        <path d="M8 17h40" {...s} />
+        <path d="M44 13 50 17 44 21" {...s} strokeLinejoin="round" />
+      </svg>
+    )
+  }
+  if (fig === 'return') {
+    return (
+      <svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true">
+        <path d="M54 17H14" {...s} strokeDasharray="3 2" />
+        <path d="M20 12.5 12 17 20 21.5" {...s} strokeLinejoin="round" />
+      </svg>
+    )
+  }
+  if (fig === 'activation') {
+    return (
+      <svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true">
+        <path d="M32 3v28" {...s} strokeDasharray="2.5 2" />
+        <rect x="28" y="8" width="8" height="18" rx="1" {...s} />
+      </svg>
+    )
+  }
   return (
     <svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true">
       <ellipse cx="14" cy="17" rx="10" ry="7" {...s} />
@@ -378,6 +421,7 @@ export default function Welcome({
   onStart,
   onSample,
   onUseCaseSample,
+  onSequenceSample,
   onDescribe,
   onOpen,
   onOpenApiPlatform,
@@ -403,26 +447,26 @@ export default function Welcome({
     if (demoFigure.key === 'overview') {
       return { label: t.demoOverview, meta: t.demoMetaOverview, title: t.demoTitleCourse }
     }
-    if (demoFigure.key === 'student') {
-      return { label: t.demoStudent, meta: t.demoMetaStudent, title: t.demoTitleCourse }
-    }
-    if (demoFigure.key === 'course') {
-      return { label: t.demoCourse, meta: t.demoMetaCourse, title: t.demoTitleCourse }
+    if (demoFigure.key === 'sequence') {
+      return { label: t.demoSequence, meta: t.demoMetaSequence, title: t.demoTitleLogin }
     }
     return { label: t.demoUsecase, meta: t.demoMetaUsecase, title: t.demoTitleLibrary }
   })()
   const trySampleRun: Record<(typeof TRY_SAMPLES)[number]['action'], () => void> = {
     er: onSample,
     usecase: onUseCaseSample,
+    sequence: onSequenceSample,
   }
   const notationGroups = [
     { id: 'er', title: t.notationEr, items: t.notationItems.er },
     { id: 'usecase', title: t.notationUc, items: t.notationItems.usecase },
+    { id: 'sequence', title: t.notationSeq, items: t.notationItems.sequence },
   ]
   const notationLabels = {
     keySample: t.notationKeySample,
     usecaseSample: t.notationUcSample,
     systemSample: t.notationSystemSample,
+    messageSample: t.notationMsgSample,
   }
   const sketchLabels = {
     course: t.demoSketchCourse,
@@ -430,8 +474,18 @@ export default function Welcome({
     grade: t.demoSketchGrade,
     student: t.demoSketchStudent,
   }
-  const demoSentence = demoFigure.kind === 'usecase' ? t.demoUcSentence : t.demoErSentence
-  const demoMarks = demoFigure.kind === 'usecase' ? [...t.demoUcMarks] : [...t.demoErMarks]
+  const demoSentence =
+    demoFigure.kind === 'sequence'
+      ? t.demoSeqSentence
+      : demoFigure.kind === 'usecase'
+        ? t.demoUcSentence
+        : t.demoErSentence
+  const demoMarks =
+    demoFigure.kind === 'sequence'
+      ? [...t.demoSeqMarks]
+      : demoFigure.kind === 'usecase'
+        ? [...t.demoUcMarks]
+        : [...t.demoErMarks]
 
   useEffect(() => () => {
     if (copyTimer.current) window.clearTimeout(copyTimer.current)
@@ -628,6 +682,19 @@ export default function Welcome({
             {t.glyphActor}
           </span>
           <span className="hero-glyph hero-glyph-usecase">{t.glyphUsecase}</span>
+          <span className="hero-glyph hero-glyph-sequence" title={t.glyphSequence}>
+            <svg width="46" height="28" viewBox="0 0 46 28" fill="none" aria-hidden="true">
+              <rect x="2" y="2" width="12" height="7" rx="1.2" stroke="currentColor" strokeWidth="1.3" />
+              <rect x="17" y="2" width="12" height="7" rx="1.2" stroke="currentColor" strokeWidth="1.3" />
+              <rect x="32" y="2" width="12" height="7" rx="1.2" stroke="currentColor" strokeWidth="1.3" />
+              <path d="M8 9v17M23 9v17M38 9v17" stroke="currentColor" strokeWidth="1.2" strokeDasharray="2 1.5" />
+              <path d="M8 14h15" stroke="currentColor" strokeWidth="1.3" />
+              <path d="M20 11.5 23 14 20 16.5" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+              <path d="M23 20h15" stroke="currentColor" strokeWidth="1.3" strokeDasharray="2.5 1.5" />
+              <path d="M26 17.5 23 20 26 22.5" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+            </svg>
+            {t.glyphSequence}
+          </span>
           <span className="hero-glyph hero-glyph-card">
             <b />
             <b />
@@ -730,7 +797,7 @@ export default function Welcome({
           </div>
           <div className="demo-input">
             <DemoSentence
-              key={`${locale}-${demoView === 'figure' && demoFigure.kind === 'usecase' ? 'uc' : 'er'}`}
+              key={`${locale}-${demoView === 'figure' ? demoFigure.kind : 'er'}`}
               live={play === 'write' && demoView === 'figure' && demoFigure.kind === 'er'}
               text={demoView === 'figure' ? demoSentence : t.demoErSentence}
               marks={demoView === 'figure' ? demoMarks : [...t.demoErMarks]}
@@ -859,25 +926,21 @@ export default function Welcome({
               </div>
             </div>
           </div>
-          {/* 图索引：E-R 三张 + 用例图；「规格」页仍是选课 E-R 的另一面 */}
+          {/* 图索引：E-R 三张 + 用例 + 时序；「规格」页仍是选课 E-R 的另一面 */}
           <div className="demo-files" role="group" aria-label={t.demoFilesAria}>
             {DEMO_FIGURES.map((fig, i) => {
               const label =
                 fig.key === 'overview'
                   ? t.demoOverview
-                  : fig.key === 'student'
-                    ? t.demoStudent
-                    : fig.key === 'course'
-                      ? t.demoCourse
-                      : t.demoUsecase
+                  : fig.key === 'sequence'
+                    ? t.demoSequence
+                    : t.demoUsecase
               const meta =
                 fig.key === 'overview'
                   ? t.demoMetaOverview
-                  : fig.key === 'student'
-                    ? t.demoMetaStudent
-                    : fig.key === 'course'
-                      ? t.demoMetaCourse
-                      : t.demoMetaUsecase
+                  : fig.key === 'sequence'
+                    ? t.demoMetaSequence
+                    : t.demoMetaUsecase
               return (
               <button
                 type="button"
@@ -944,11 +1007,15 @@ export default function Welcome({
         <ul className="scene-grid">
           {t.scenes.map((scene) => {
             const isUseCase = scene.kind === 'usecase'
+            const isSequence = scene.kind === 'sequence'
+            const kindLabel = isSequence ? t.trySequence : isUseCase ? t.tryUsecase : t.tryEr
+            const leftLabel = isSequence ? t.glyphParticipant : isUseCase ? t.glyphActor : t.heroSpecEntity
+            const rightLabel = isSequence ? t.glyphMessage : isUseCase ? t.glyphUsecase : t.heroSpecRelation
             return (
             <li key={scene.id} className="scene-card">
               <div className="scene-top">
                 <div className="scene-title-row">
-                  <span className="scene-kind">{isUseCase ? t.tryUsecase : t.tryEr}</span>
+                  <span className="scene-kind">{kindLabel}</span>
                   <h3>{scene.name}</h3>
                 </div>
                 <span className="scene-count">
@@ -958,7 +1025,7 @@ export default function Welcome({
               <p className="scene-brief">{scene.brief}</p>
               <dl className="scene-spec">
                 <div>
-                  <dt>{isUseCase ? t.glyphActor : t.heroSpecEntity}</dt>
+                  <dt>{leftLabel}</dt>
                   <dd>
                     {scene.entities.map((entity) => (
                       <span key={entity} className="scene-chip">
@@ -968,7 +1035,7 @@ export default function Welcome({
                   </dd>
                 </div>
                 <div>
-                  <dt>{isUseCase ? t.glyphUsecase : t.heroSpecRelation}</dt>
+                  <dt>{rightLabel}</dt>
                   <dd>
                     {scene.relations.map((relation) => (
                       <span key={relation} className="scene-chip is-rel">

@@ -2,6 +2,7 @@ import DescribeBox from './DescribeBox'
 import SpecSearch from './SpecSearch'
 import UseCaseReviewPanel from './UseCaseReviewPanel'
 import WorkbenchErEditor from './WorkbenchErEditor'
+import WorkbenchSequenceEditor from './WorkbenchSequenceEditor'
 import WorkbenchUcEditor from './WorkbenchUcEditor'
 import { useLocale } from '../LocaleContext'
 import type { ProviderPublic } from '../providersApi'
@@ -11,6 +12,10 @@ import type {
   DiagramKind,
   EntityDraft,
   RelationDraft,
+  SequenceMessageDraft,
+  SequenceParticipantDraft,
+  SequenceParticipantKind,
+  SequenceSpecDraft,
   SpecDraft,
   UseCaseDepDraft,
   UseCaseDraft,
@@ -21,15 +26,19 @@ import type { DraftReview } from '../workbenchTypes'
 
 interface WorkbenchEditorPanelProps {
   isUseCase: boolean
+  isSequence: boolean
   diagramKind: DiagramKind
   emptyDraft: boolean
   activeManualOpen: boolean
   spec: SpecDraft
   ucSpec: UseCaseSpecDraft
+  seqSpec: SequenceSpecDraft
   describe: string
   ucDescribe: string
+  seqDescribe: string
   describeError: string | null
   ucDescribeError: string | null
+  seqDescribeError: string | null
   generating: boolean
   loading: boolean
   ratio: CanvasRatio
@@ -74,21 +83,32 @@ interface WorkbenchEditorPanelProps {
   onDepChange: (dep: UseCaseDepDraft) => void
   onDepRemove: (dep: UseCaseDepDraft) => void
   onDepAdd: () => void
+  onSeqTitleChange: (title: string) => void
+  onSeqParticipantChange: (participant: SequenceParticipantDraft) => void
+  onSeqParticipantRemove: (participant: SequenceParticipantDraft) => void
+  onSeqParticipantAdd: (kind: SequenceParticipantKind) => void
+  onSeqMessageChange: (message: SequenceMessageDraft) => void
+  onSeqMessageRemove: (message: SequenceMessageDraft) => void
+  onSeqMessageAdd: () => void
 }
 
 export default function WorkbenchEditorPanel(props: WorkbenchEditorPanelProps) {
   const { app: t } = useLocale()
   const {
     isUseCase,
+    isSequence,
     diagramKind,
     emptyDraft,
     activeManualOpen,
     spec,
     ucSpec,
+    seqSpec,
     describe,
     ucDescribe,
+    seqDescribe,
     describeError,
     ucDescribeError,
+    seqDescribeError,
     generating,
     loading,
     ratio,
@@ -133,21 +153,31 @@ export default function WorkbenchEditorPanel(props: WorkbenchEditorPanelProps) {
     onDepChange,
     onDepRemove,
     onDepAdd,
+    onSeqTitleChange,
+    onSeqParticipantChange,
+    onSeqParticipantRemove,
+    onSeqParticipantAdd,
+    onSeqMessageChange,
+    onSeqMessageRemove,
+    onSeqMessageAdd,
   } = props
 
   const cold = emptyDraft && !activeManualOpen
+  const describeText = isSequence ? seqDescribe : isUseCase ? ucDescribe : describe
+  const describeErr = isSequence ? seqDescribeError : isUseCase ? ucDescribeError : describeError
+  const sampleLabel = isSequence ? t.sampleSeq : isUseCase ? t.sampleUc : t.sampleEr
+  const openManual = isSequence ? t.openManualSeq : isUseCase ? t.openManualUc : t.openManualEr
+  const countLabel = isSequence
+    ? t.countSeq(seqSpec.participants.length, seqSpec.messages.length)
+    : isUseCase
+      ? t.countUc(ucSpec.actors.length, ucSpec.useCases.length, ucSpec.links.length)
+      : t.countEr(spec.entities.length, spec.relations.length)
 
   return (
     <section className={`panel editor${cold ? ' is-cold' : ''}`}>
       <div className="panel-head">
         <h2>{cold ? t.panelStart : t.panelSpec}</h2>
-        {!cold && (
-          <span className="muted">
-            {isUseCase
-              ? t.countUc(ucSpec.actors.length, ucSpec.useCases.length, ucSpec.links.length)
-              : t.countEr(spec.entities.length, spec.relations.length)}
-          </span>
-        )}
+        {!cold && <span className="muted">{countLabel}</span>}
         <div className="panel-tools">
           <button
             type="button"
@@ -191,7 +221,7 @@ export default function WorkbenchEditorPanel(props: WorkbenchEditorPanelProps) {
                   ) : null}
                 </>
               ) : null}
-              {!isUseCase && <SpecSearch spec={spec} onSelect={onLocate} />}
+              {!isUseCase && !isSequence && <SpecSearch spec={spec} onSelect={onLocate} />}
             </>
           )}
         </div>
@@ -199,7 +229,7 @@ export default function WorkbenchEditorPanel(props: WorkbenchEditorPanelProps) {
 
       <div className="panel-body">
         <DescribeBox
-          text={isUseCase ? ucDescribe : describe}
+          text={describeText}
           onTextChange={onDescribeChange}
           onGenerate={onGenerate}
           generating={generating}
@@ -207,9 +237,9 @@ export default function WorkbenchEditorPanel(props: WorkbenchEditorPanelProps) {
           replacing={!emptyDraft}
           ratio={ratio}
           onRatioChange={onRatioChange}
-          error={isUseCase ? ucDescribeError : describeError}
+          error={describeErr}
           channelLabel={
-            isUseCase
+            isUseCase || isSequence
               ? null
               : activeChannel?.ready
                 ? t.channelGenReady(activeChannel.name)
@@ -219,7 +249,7 @@ export default function WorkbenchEditorPanel(props: WorkbenchEditorPanelProps) {
           }
           onOpenChannel={onOpenChannel}
           onLoadSample={onLoadSample}
-          sampleLabel={isUseCase ? t.sampleUc : t.sampleEr}
+          sampleLabel={sampleLabel}
           loggedIn={loggedIn}
           onLogin={onLogin}
           diagramKind={diagramKind}
@@ -242,9 +272,21 @@ export default function WorkbenchEditorPanel(props: WorkbenchEditorPanelProps) {
               onClick={onOpenManual}
               data-testid="open-manual-edit"
             >
-              {isUseCase ? t.openManualUc : t.openManualEr}
+              {openManual}
             </button>
           </div>
+        ) : isSequence ? (
+          <WorkbenchSequenceEditor
+            spec={seqSpec}
+            locatedId={locatedId}
+            onTitleChange={onSeqTitleChange}
+            onParticipantChange={onSeqParticipantChange}
+            onParticipantRemove={onSeqParticipantRemove}
+            onParticipantAdd={onSeqParticipantAdd}
+            onMessageChange={onSeqMessageChange}
+            onMessageRemove={onSeqMessageRemove}
+            onMessageAdd={onSeqMessageAdd}
+          />
         ) : isUseCase ? (
           <WorkbenchUcEditor
             spec={ucSpec}

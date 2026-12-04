@@ -9,11 +9,20 @@ import {
 } from './workbenchDraft'
 
 describe('workbenchDraft emptiness', () => {
-  it('treats blank ER / usecase specs as empty', () => {
+  it('treats blank ER / usecase / sequence specs as empty', () => {
     const blank = emptyWorkbenchSnapshot('er')
     expect(isEmptyErSpec(blank.er.spec)).toBe(true)
     expect(isEmptyUcSpec(blank.usecase.spec)).toBe(true)
+    expect(blank.sequence.spec.participants).toHaveLength(0)
     expect(isEmptyWorkbenchSnapshot(blank)).toBe(true)
+  })
+
+  it('accepts sequence diagramKind drafts', () => {
+    const snapshot = emptyWorkbenchSnapshot('sequence')
+    snapshot.sequence.describe = '登录交互'
+    const parsed = parseWorkbenchDraft(JSON.stringify(snapshot))
+    expect(parsed?.diagramKind).toBe('sequence')
+    expect(parsed?.sequence.describe).toBe('登录交互')
   })
 
   it('marks snapshot non-empty when describe has text', () => {

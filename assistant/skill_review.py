@@ -23,6 +23,19 @@ class ReviewReport(BaseModel):
 def structural_findings(spec, kind):
     """Checks provable from draft data alone, without guessing business semantics."""
     findings = []
+    if kind == 'sequence':
+        seen = set()
+        for item in spec.get('participants', []):
+            if not isinstance(item, dict):
+                continue
+            name = item.get('name')
+            if not isinstance(name, str):
+                continue
+            if name in seen:
+                findings.append(ReviewFinding(disposition='issue', object=name,
+                    message='同一类对象存在重复名称。', evidence=f'participants 中名称「{name}」重复。'))
+            seen.add(name)
+        return findings[:6]
     groups = ('actors', 'useCases') if kind == 'usecase' else ('entities',)
     for group in groups:
         seen = set()

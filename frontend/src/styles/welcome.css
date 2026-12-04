@@ -505,8 +505,10 @@
   --rx: 14deg;
   --ry: 16deg;
   --spin: -8deg;
-  top: 58%;
-  right: 8%;
+  /* 演示卡左下外沿：与「属性」错开，避免被演示卡盖住 */
+  top: auto;
+  bottom: 8%;
+  right: 54%;
   width: 72px;
   height: 78px;
   gap: 4px;
@@ -521,14 +523,44 @@
   color: var(--ink-soft);
 }
 
+.hero-glyph-sequence {
+  --depth-x: 18px;
+  --depth-y: 22px;
+  --rx: 12deg;
+  --ry: -14deg;
+  --spin: -4deg;
+  /* 演示卡左缘中段：在「用例」和「属性」之间，不被演示卡盖住 */
+  top: 48%;
+  right: 48%;
+  bottom: auto;
+  left: auto;
+  width: 118px;
+  padding: 8px 10px 7px;
+  border-radius: 12px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--ink-soft);
+  animation-delay: -2.6s;
+}
+
+.hero-glyph-sequence svg {
+  display: block;
+  color: var(--ink-soft);
+}
+
 .hero-glyph-usecase {
   --depth-x: 26px;
   --depth-y: 14px;
   --rx: 20deg;
   --ry: -20deg;
   --spin: 6deg;
-  top: 28%;
-  right: 28%;
+  /* 演示卡左上外沿：在「实体」下方，不被演示卡盖住 */
+  top: 30%;
+  right: 54%;
   width: 100px;
   height: 46px;
   border-radius: 999px;
@@ -632,7 +664,8 @@
 }
 
 [data-theme='dark'] .hero-glyph-actor,
-[data-theme='dark'] .hero-glyph-usecase {
+[data-theme='dark'] .hero-glyph-usecase,
+[data-theme='dark'] .hero-glyph-sequence {
   background: var(--paper-sunk);
   border-color: var(--paper-line-strong);
 }

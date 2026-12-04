@@ -21,6 +21,7 @@ interface UseWorkbenchDraftArgs {
   setNotice: (notice: Notice | null) => void
   erRenderedAt?: number
   ucRenderedAt?: number
+  seqRenderedAt?: number
 }
 
 export function useWorkbenchDraft({
@@ -34,6 +35,7 @@ export function useWorkbenchDraft({
   setNotice,
   erRenderedAt,
   ucRenderedAt,
+  seqRenderedAt,
 }: UseWorkbenchDraftArgs) {
   const [draftHint, setDraftHint] = useState<string | null>(null)
   const draftSaveEnabled = useRef(false)
@@ -122,9 +124,9 @@ export function useWorkbenchDraft({
 
   useEffect(() => {
     if (!username || !draftSaveEnabled.current) return
-    if (!erRenderedAt && !ucRenderedAt) return
+    if (!erRenderedAt && !ucRenderedAt && !seqRenderedAt) return
     persistDraftRef.current()
-  }, [erRenderedAt, ucRenderedAt, username])
+  }, [erRenderedAt, ucRenderedAt, seqRenderedAt, username])
 
   const handleClearLocalDraft = useCallback(() => {
     if (!username) return

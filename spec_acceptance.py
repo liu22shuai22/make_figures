@@ -5,6 +5,7 @@ it does not prove arbitrary prose coverage or unique business correctness.
 """
 from assistant.skill_review import declared_omissions, structural_findings
 from er_generator import SpecError, normalize_spec
+from sequence_generator import normalize_sequence_spec, public_sequence_spec, validate_sequence_workflow
 from usecase_generator import normalize_usecase_spec, public_usecase_spec, validate_usecase_workflow
 
 
@@ -12,7 +13,7 @@ SCOPE = "仅检查结构与原文明示对象列表；不代表全部业务需�
 
 
 def accept_spec(text: str, spec: dict, kind: str = "er") -> dict:
-    if kind not in {"er", "usecase"}:
+    if kind not in {"er", "usecase", "sequence"}:
         raise ValueError("unsupported diagram kind")
     findings = []
     rejected = False
@@ -21,6 +22,10 @@ def accept_spec(text: str, spec: dict, kind: str = "er") -> dict:
             model = normalize_usecase_spec(spec)
             validate_usecase_workflow(model)
             public = public_usecase_spec(model)
+        elif kind == "sequence":
+            model = normalize_sequence_spec(spec)
+            validate_sequence_workflow(model)
+            public = public_sequence_spec(model)
         else:
             model = normalize_spec(spec, report_isolated=False)
             names = [entity["name"] for entity in model["ents"]]
@@ -48,7 +53,7 @@ def accept_spec(text: str, spec: dict, kind: str = "er") -> dict:
         findings.append({"disposition": "issue", "category": "structure", "object": "规格",
                          "message": "规格未通过本地结构校验。", "evidence": str(error),
                          "evidence_source": "draft"})
-    if public is not None:
+    if public is not None and kind != "sequence":
         findings.extend(f.model_dump() for f in declared_omissions(public, kind, text))
     return {"status": "rejected_structure" if rejected else "needs_confirm" if findings else "accepted",
             "findings": findings, "scope": SCOPE}

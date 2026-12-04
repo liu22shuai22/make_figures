@@ -2,9 +2,11 @@ import { ApiError, reviewUseCaseSpec } from './api'
 import type { UseCaseReviewOutcome } from './components/UseCaseReviewPanel'
 import { SAMPLE_JSON } from './sample'
 import { parseSpec } from './spec'
+import { EMPTY_SEQUENCE_SPEC, parseSequenceSpec } from './sequenceSpec'
+import { SEQUENCE_SAMPLE_JSON } from './sequenceSample'
 import { EMPTY_USECASE_SPEC, parseUseCaseSpec, toUseCaseJson } from './usecaseSpec'
 import { USECASE_SAMPLE_JSON } from './usecaseSample'
-import type { SpecDraft, UseCaseSpecDraft } from './types'
+import type { SequenceSpecDraft, SpecDraft, UseCaseSpecDraft } from './types'
 
 export interface Notice {
   title: string
@@ -53,4 +55,10 @@ export function readUseCaseSample(): { spec: UseCaseSpecDraft; notices: string[]
   const parsed = parseUseCaseSpec(USECASE_SAMPLE_JSON)
   if (parsed.ok) return { spec: parsed.spec, notices: parsed.notices }
   return { spec: EMPTY_USECASE_SPEC, notices: [] }
+}
+
+export function readSequenceSample(): { spec: SequenceSpecDraft; notices: string[] } {
+  const parsed = parseSequenceSpec(SEQUENCE_SAMPLE_JSON)
+  if (parsed.ok) return { spec: parsed.spec, notices: parsed.notices }
+  return { spec: EMPTY_SEQUENCE_SPEC, notices: [] }
 }

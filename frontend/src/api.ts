@@ -9,6 +9,7 @@ import type {
   JsonSpec,
   RenderedEntityImage,
   RenderedImage,
+  SequenceJsonSpec,
   UseCaseJsonSpec,
 } from './types'
 import type { CardinalityChoice } from './assistantCardinality'
@@ -590,6 +591,86 @@ export async function renderUseCaseSpec(
       (result.status === 500 && detail ? detail : messageForRenderFailure(result.status, detailOf(result.data), result.rawBody))
         .replace('实体或联系', '参与者或用例')
         .replace('E-R', '用例'),
+      'http',
+      result.status,
+    )
+    error.layoutQuality = readLayoutQuality((result.data as { layoutQuality?: unknown } | null)?.layoutQuality)
+    if (hasLayoutConflicts(error.layoutQuality)) error.message = `排版未完成：${detailToText(detailOf(result.data)) || '仍有连线或标签冲突。'}`
+    throw error
+  }
+
+  const body = result.data as Partial<RenderResponse> | null
+  if (!body || typeof body !== 'object' || !body.overview?.url) {
+    throw new ApiError('后端返回的数据不完整（缺少 overview）。请检查后端版本。', 'shape')
+  }
+
+  return {
+    overview: { filename: body.overview.filename, url: body.overview.url },
+    layout: body.layout,
+    layoutQuality: readLayoutQuality(body.layoutQuality),
+    entities: Array.isArray(body.entities)
+      ? body.entities
+          .filter((item) => item && item.url)
+          .map((item) => ({ entity: item.entity, filename: item.filename, url: item.url, frame: item.frame }))
+      : [],
+  }
+}
+
+/** POST /api/generate-sequence → { spec } */
+export async function generateSequenceSpec(text: string, token: string, signal?: AbortSignal): Promise<{ spec: unknown; acceptance?: Acceptance }> {
+  const result = await postJson(
+    '/api/generate-sequence',
+    { text },
+    {
+      signal,
+      token,
+      timeoutMs: GENERATE_TIMEOUT_MS,
+      timeoutMessage: '等待模型响应超过 135 秒，请稍后重试。',
+    },
+  )
+
+  if (!isOk(result.status)) {
+    throw new ApiError(
+      (result.status === 404 ? '后端缺少「生成时序图」接口，请检查当前后端版本。' :
+        messageForGenerateFailure(result.status, detailOf(result.data), result.rawBody)).replace(
+        'E-R 图',
+        '时序图',
+      ),
+      'http',
+      result.status,
+    )
+  }
+
+  const spec = result.data && typeof result.data === 'object' ? (result.data as { spec?: unknown }).spec : undefined
+  if (!spec || typeof spec !== 'object') {
+    throw new ApiError('后端返回的数据里没有时序图 spec。请检查后端版本。', 'shape')
+  }
+  return { spec, acceptance: readAcceptance((result.data as { acceptance?: unknown }).acceptance) }
+}
+
+/** POST /api/render-sequence */
+export async function renderSequenceSpec(
+  payload: SequenceJsonSpec,
+  format: ImageFormat | 'pdf',
+  ratio: CanvasRatio,
+  token: string,
+  style?: RenderStyle,
+  signal?: AbortSignal,
+): Promise<RenderResponse> {
+  const query = new URLSearchParams({ format, aspect: ratio })
+  const result = await postJson(`/api/render-sequence?${query}`, { ...payload, renderStyle: style }, {
+    signal,
+    token,
+    timeoutMs: RENDER_TIMEOUT_MS,
+    timeoutMessage: '请求超时（90 秒），后端可能正忙，请稍后重试。',
+  })
+
+  if (!isOk(result.status)) {
+    const detail = detailToText(detailOf(result.data))
+    const error = new ApiError(
+      (result.status === 500 && detail ? detail : messageForRenderFailure(result.status, detailOf(result.data), result.rawBody))
+        .replace('实体或联系', '参与者或消息')
+        .replace('E-R', '时序'),
       'http',
       result.status,
     )

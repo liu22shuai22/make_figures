@@ -21,6 +21,40 @@ function PersonIcon() {
   )
 }
 
+function ApiPlatformIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M7 8.5h10M7 12h10M7 15.5h6"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <rect x="3.5" y="4.5" width="17" height="15" rx="3" stroke="currentColor" strokeWidth="1.7" />
+    </svg>
+  )
+}
+
+function LogoutIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M10 7.5V6.2A2.2 2.2 0 0 1 12.2 4h5.6A2.2 2.2 0 0 1 20 6.2v11.6A2.2 2.2 0 0 1 17.8 20h-5.6A2.2 2.2 0 0 1 10 17.8v-1.3"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M4 12h10.5M11.5 8.5 15 12l-3.5 3.5"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 /** 已登录顶栏的账户卡片。 */
 export default function AccountMenu({
   username,
@@ -77,34 +111,39 @@ export default function AccountMenu({
             </span>
             <span className="account-id">
               <strong>{username}</strong>
+              <em>{signedInLabel}</em>
             </span>
           </div>
-          {onOpenApiPlatform && (
+          <div className="account-menu-list">
+            {onOpenApiPlatform && (
+              <button
+                type="button"
+                role="menuitem"
+                className="account-menu-item"
+                data-testid="account-api-platform"
+                onClick={() => {
+                  setOpen(false)
+                  onOpenApiPlatform()
+                }}
+              >
+                <ApiPlatformIcon />
+                <span>{apiPlatformLabel}</span>
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"
-              className="account-menu-item"
-              data-testid="account-api-platform"
+              className="account-menu-item account-menu-item-logout"
+              data-testid="logout"
               onClick={() => {
                 setOpen(false)
-                onOpenApiPlatform()
+                onLogout()
               }}
             >
-              {apiPlatformLabel}
+              <LogoutIcon />
+              <span>{logoutLabel}</span>
             </button>
-          )}
-          <button
-            type="button"
-            role="menuitem"
-            className="account-menu-item account-menu-item-muted"
-            data-testid="logout"
-            onClick={() => {
-              setOpen(false)
-              onLogout()
-            }}
-          >
-            {logoutLabel}
-          </button>
+          </div>
         </div>
       )}
     </div>

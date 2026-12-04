@@ -7,11 +7,13 @@ interface DragOverlayProps {
   layout: DiagramLayout
   onMove: (entity: string, x: number, y: number) => void
   onMoveRelation: (index: number, x: number, y: number) => void
+  /** 时序图只允许左右拖参与者列 */
+  lockAxis?: 'x' | 'y'
 }
 
 type DragBox = EntityBox & { relationIndex?: number }
 
-export default function DragOverlay({ layout, onMove, onMoveRelation }: DragOverlayProps) {
+export default function DragOverlay({ layout, onMove, onMoveRelation, lockAxis }: DragOverlayProps) {
   const { app } = useLocale()
   const p = app.preview
   const overlay = useRef<HTMLDivElement>(null)
@@ -48,10 +50,9 @@ export default function DragOverlay({ layout, onMove, onMoveRelation }: DragOver
     const dx = event.clientX - active.clientX
     const dy = event.clientY - active.clientY
     if (Math.hypot(dx, dy) < 3) return active.box
-    return withinFrame(active.box,
-      active.box.x + dx * layout.width / frame.width,
-      active.box.y + dy * layout.height / frame.height,
-    )
+    const nextX = lockAxis === 'y' ? active.box.x : active.box.x + dx * layout.width / frame.width
+    const nextY = lockAxis === 'x' ? active.box.y : active.box.y + dy * layout.height / frame.height
+    return withinFrame(active.box, nextX, nextY)
   }
 
   const cancel = (event: PointerEvent<HTMLButtonElement>) => {
@@ -96,8 +97,10 @@ export default function DragOverlay({ layout, onMove, onMoveRelation }: DragOver
             onPointerCancel={cancel}
             onLostPointerCapture={cancel}
             onKeyDown={(event) => {
-              const dx = (Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft')) * 0.15
-              const dy = (Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp')) * 0.15
+              let dx = (Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft')) * 0.15
+              let dy = (Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp')) * 0.15
+              if (lockAxis === 'x') dy = 0
+              if (lockAxis === 'y') dx = 0
               if (!dx && !dy) return
               event.preventDefault()
               const next = withinFrame(box, box.x + dx, box.y + dy)

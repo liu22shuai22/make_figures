@@ -1,7 +1,30 @@
 /** 实体、联系、属性的可编辑草稿模型。id 只在前端内部使用，提交给后端时统一换成名称。 */
 
-/** 工作台图种：E-R 与 UML 用例图共用一页，靠顶栏切换 */
-export type DiagramKind = 'er' | 'usecase'
+/** 工作台图种：E-R / UML 用例图 / 时序图共用一页，靠顶栏切换 */
+export type DiagramKind = 'er' | 'usecase' | 'sequence'
+
+export type SequenceParticipantKind = 'actor' | 'object'
+export type SequenceMessageType = 'sync' | 'async' | 'return'
+
+export interface SequenceParticipantDraft {
+  id: string
+  name: string
+  kind: SequenceParticipantKind
+}
+
+export interface SequenceMessageDraft {
+  id: string
+  fromId: string
+  toId: string
+  label: string
+  type: SequenceMessageType
+}
+
+export interface SequenceSpecDraft {
+  title: string
+  participants: SequenceParticipantDraft[]
+  messages: SequenceMessageDraft[]
+}
 
 export type ActorKind = 'primary' | 'secondary'
 
@@ -178,13 +201,23 @@ export interface DiagramLayout extends ImageFrame {
   }
 }
 
+/** 提交 / 导出用的时序图 JSON */
+export interface SequenceJsonSpec {
+  kind: 'sequence'
+  title: string
+  participants: { id: string; name: string; kind: SequenceParticipantKind }[]
+  messages: { from: string; to: string; label: string; type: SequenceMessageType }[]
+  /** 参与者名 → [x, y]，手动拖拽微调后回传 */
+  positions?: DiagramPositions
+}
+
 /** 欢迎页跳到工作台时携带的一次性指令 */
 export interface WorkbenchCommand {
-  type: 'focus' | 'sample' | 'usecase-sample' | 'describe'
+  type: 'focus' | 'sample' | 'usecase-sample' | 'sequence-sample' | 'describe'
   nonce: number
   /** describe：预填描述框 */
   text?: string
-  diagramKind?: 'er' | 'usecase'
+  diagramKind?: DiagramKind
 }
 
 export interface RenderResult {

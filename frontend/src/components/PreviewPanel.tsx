@@ -84,14 +84,16 @@ export default function PreviewPanel({
   const [adjusting, setAdjusting] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const isUseCase = diagramKind === 'usecase'
+  const isSequence = diagramKind === 'sequence'
+  const overviewLabel = isSequence ? p.overviewSeq : isUseCase ? p.overviewUc : p.overviewEr
 
   const entityResults = result?.entities ?? []
   const tabs = result
     ? [
-        { key: 'overview', label: isUseCase ? p.overviewUc : p.overviewEr },
+        { key: 'overview', label: overviewLabel },
         ...entityResults.map((entry) => ({ key: entry.entity, label: p.attrOf(entry.entity) })),
       ]
-    : [{ key: 'overview', label: isUseCase ? p.overviewUc : p.overviewEr }]
+    : [{ key: 'overview', label: overviewLabel }]
 
   const activeKey = tabs.some((entry) => entry.key === tab) ? tab : 'overview'
   const active =
@@ -102,7 +104,7 @@ export default function PreviewPanel({
   const layout: DiagramLayout | undefined = result?.layout
   const layoutEntities = layout?.entities ?? []
   const canExpand =
-    activeKey === 'overview' && !!layout &&
+    activeKey === 'overview' && !!layout && !isSequence &&
     (isUseCase || layoutEntities.length > 15 || layout.width > 12 || layout.height > 9)
   const zoomed = expanded && canExpand
   const quality = layout?.quality
@@ -215,7 +217,7 @@ export default function PreviewPanel({
                 className="btn btn-sm"
                 aria-pressed={adjustingOverview}
                 disabled={!canAdjust}
-                title={stale || !layout ? p.needRenderFirst : isUseCase ? p.dragUc : p.dragEr}
+                title={stale || !layout ? p.needRenderFirst : isSequence ? p.dragSeq : isUseCase ? p.dragUc : p.dragEr}
                 onClick={() => {
                   onTabChange('overview')
                   setAdjusting(!adjustingOverview)
@@ -243,7 +245,11 @@ export default function PreviewPanel({
         </div>
       </div>
 
-      {showOverlay && <p className="layout-hint">{isUseCase ? p.dragHintUc : p.dragHintEr}</p>}
+      {showOverlay && (
+        <p className="layout-hint">
+          {isSequence ? p.dragHintSeq : isUseCase ? p.dragHintUc : p.dragHintEr}
+        </p>
+      )}
       <div
         className={`stage${zoomed ? ' is-zoomed' : ''}${active ? '' : ' is-empty'}${loading || generating ? ' is-busy' : ''}`}
         aria-busy={loading || generating}
@@ -269,12 +275,19 @@ export default function PreviewPanel({
                   setLoaded(active.url)
                 }}
               />
-              {showOverlay && layout && <DragOverlay layout={layout} onMove={onMoveEntity} onMoveRelation={onMoveRelation} />}
+              {showOverlay && layout && (
+                <DragOverlay
+                  layout={layout}
+                  onMove={onMoveEntity}
+                  onMoveRelation={onMoveRelation}
+                  lockAxis={isSequence ? 'x' : undefined}
+                />
+              )}
             </div>
           )
         ) : (
           <div className={`empty${emptyDraft ? ' is-cold' : ''}`} data-testid="preview-empty">
-            {emptyDraft && !isUseCase && (
+            {emptyDraft && !isUseCase && !isSequence && (
               <svg className="empty-sketch" viewBox="0 0 360 132" aria-hidden="true">
                 <line className="sketch-line" x1="78" y1="28" x2="78" y2="52" />
                 <line className="sketch-line" x1="118" y1="78" x2="156" y2="78" />
@@ -325,12 +338,28 @@ export default function PreviewPanel({
                 </text>
               </svg>
             )}
+            {emptyDraft && isSequence && (
+              <svg className="empty-sketch" viewBox="0 0 360 132" aria-hidden="true">
+                <rect x="40" y="16" width="56" height="20" rx="2" />
+                <text x="68" y="30">用户</text>
+                <line className="sketch-line" x1="68" y1="36" x2="68" y2="118" />
+                <rect x="152" y="16" width="56" height="20" rx="2" />
+                <text x="180" y="30">前端</text>
+                <line className="sketch-line" x1="180" y1="36" x2="180" y2="118" />
+                <rect x="264" y="16" width="56" height="20" rx="2" />
+                <text x="292" y="30">服务</text>
+                <line className="sketch-line" x1="292" y1="36" x2="292" y2="118" />
+                <line className="sketch-line" x1="68" y1="58" x2="180" y2="58" />
+                <line className="sketch-line" x1="180" y1="82" x2="292" y2="82" />
+                <line className="sketch-line" x1="292" y1="106" x2="180" y2="106" />
+              </svg>
+            )}
             <p className="empty-title">
               {emptyDraft ? p.emptyStart : p.emptyNone}
             </p>
             {emptyDraft ? (
               <>
-                <p className="hint">{isUseCase ? p.emptyHintUc : p.emptyHintEr}</p>
+                <p className="hint">{isSequence ? p.emptyHintSeq : isUseCase ? p.emptyHintUc : p.emptyHintEr}</p>
                 {onLoadSample && (
                   <button
                     type="button"
@@ -339,7 +368,7 @@ export default function PreviewPanel({
                     disabled={loading || generating}
                     data-testid="preview-load-sample"
                   >
-                    {sampleLabel || (isUseCase ? app.loadSampleUc : app.loadSampleEr)}
+                    {sampleLabel || (isSequence ? app.loadSampleSeq : isUseCase ? app.loadSampleUc : app.loadSampleEr)}
                   </button>
                 )}
               </>
@@ -379,7 +408,13 @@ export default function PreviewPanel({
               <div className="stage-loading-copy">
                 <strong>{loading ? p.busyLayout : p.busyGen}</strong>
                 <span>
-                  {loading ? (isUseCase ? p.soonUc : p.soonEr) : isUseCase ? p.modelUc : p.modelEr}
+                  {loading
+                    ? (isSequence ? p.soonSeq : isUseCase ? p.soonUc : p.soonEr)
+                    : isSequence
+                      ? p.modelSeq
+                      : isUseCase
+                        ? p.modelUc
+                        : p.modelEr}
                 </span>
               </div>
               <div className="stage-loading-bar" aria-hidden="true">

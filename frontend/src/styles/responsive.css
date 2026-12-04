@@ -187,10 +187,11 @@
     margin-top: 26px;
   }
 
-  /* 竖排时精简漂浮符，避免压住标题；留一枚用例符呼应双图种 */
+  /* 竖排时精简漂浮符，避免压住标题；留用例符呼应多图种 */
   .hero-glyph-attr,
   .hero-glyph-card,
   .hero-glyph-actor,
+  .hero-glyph-sequence,
   .hero-orb-b {
     display: none;
   }

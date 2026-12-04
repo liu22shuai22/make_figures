@@ -164,6 +164,7 @@ function Root() {
           onStart={() => go(WORKBENCH, 'focus')}
           onSample={() => go(WORKBENCH, 'sample')}
           onUseCaseSample={() => go(WORKBENCH, 'usecase-sample')}
+          onSequenceSample={() => go(WORKBENCH, 'sequence-sample')}
           onDescribe={(text, diagramKind) =>
             go(WORKBENCH, { type: 'describe', text, diagramKind })
           }

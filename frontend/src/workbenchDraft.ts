@@ -1,6 +1,7 @@
 /** 工作台草稿：按登录账号写入 localStorage，刷新后恢复。不含渠道密钥。 */
 
-import { CANVAS_RATIOS, DEFAULT_RENDER_STYLE, type CanvasRatio, type DiagramKind, type DiagramPositions, type ImageFormat, type RenderStyle, type SpecDraft, type UseCaseSpecDraft } from './types'
+import { CANVAS_RATIOS, DEFAULT_RENDER_STYLE, type CanvasRatio, type DiagramKind, type DiagramPositions, type ImageFormat, type RenderStyle, type SequenceSpecDraft, type SpecDraft, type UseCaseSpecDraft } from './types'
+import { EMPTY_SEQUENCE_SPEC } from './sequenceSpec'
 import { EMPTY_USECASE_SPEC } from './usecaseSpec'
 
 export const WORKBENCH_DRAFT_VERSION = 1
@@ -23,6 +24,12 @@ export interface WorkbenchDraftSnapshot {
     sourceText?: string
     positionsById?: DiagramPositions
     labelPositionsById?: DiagramPositions
+  }
+  sequence: {
+    spec: SequenceSpecDraft
+    describe: string
+    sourceText?: string
+    positionsById?: DiagramPositions
   }
   renderStyle: RenderStyle
   format: ImageFormat
@@ -117,6 +124,25 @@ function parseUcSpec(value: unknown): UseCaseSpecDraft | null {
   return draft
 }
 
+function parseSeqSpec(value: unknown): SequenceSpecDraft | null {
+  if (!value || typeof value !== 'object') return null
+  const draft = value as SequenceSpecDraft
+  if (typeof draft.title !== 'string') return null
+  if (!Array.isArray(draft.participants) || !Array.isArray(draft.messages)) return null
+  for (const participant of draft.participants) {
+    if (!participant || typeof participant.id !== 'string' || typeof participant.name !== 'string') return null
+    if (participant.kind !== 'actor' && participant.kind !== 'object') return null
+  }
+  for (const message of draft.messages) {
+    if (!message || typeof message.id !== 'string') return null
+    if (typeof message.fromId !== 'string' || typeof message.toId !== 'string' || typeof message.label !== 'string') {
+      return null
+    }
+    if (message.type !== 'sync' && message.type !== 'async' && message.type !== 'return') return null
+  }
+  return draft
+}
+
 function parseRenderStyle(value: unknown): RenderStyle {
   if (!value || typeof value !== 'object') return { ...DEFAULT_RENDER_STYLE }
   const font = (value as { font?: unknown }).font
@@ -143,11 +169,17 @@ export function isEmptyUcSpec(spec: UseCaseSpecDraft): boolean {
     && !spec.dependencies.length
 }
 
+export function isEmptySeqSpec(spec: SequenceSpecDraft): boolean {
+  return !spec.title.trim() && !spec.participants.length && !spec.messages.length
+}
+
 export function isEmptyWorkbenchSnapshot(snapshot: WorkbenchDraftSnapshot): boolean {
   return isEmptyErSpec(snapshot.er.spec)
     && isEmptyUcSpec(snapshot.usecase.spec)
+    && isEmptySeqSpec(snapshot.sequence.spec)
     && !snapshot.er.describe.trim()
     && !snapshot.usecase.describe.trim()
+    && !snapshot.sequence.describe.trim()
 }
 
 export function parseWorkbenchDraft(raw: string): WorkbenchDraftSnapshot | null {
@@ -157,13 +189,29 @@ export function parseWorkbenchDraft(raw: string): WorkbenchDraftSnapshot | null 
     const version = (data as { version?: unknown }).version
     if (version !== WORKBENCH_DRAFT_VERSION) return null
     const diagramKind = (data as { diagramKind?: unknown }).diagramKind
-    if (diagramKind !== 'er' && diagramKind !== 'usecase') return null
+    if (diagramKind !== 'er' && diagramKind !== 'usecase' && diagramKind !== 'sequence') return null
     const er = (data as { er?: unknown }).er
     const usecase = (data as { usecase?: unknown }).usecase
+    const sequence = (data as { sequence?: unknown }).sequence
     if (!er || typeof er !== 'object' || !usecase || typeof usecase !== 'object') return null
     const erSpec = parseErSpec((er as { spec?: unknown }).spec)
     const ucSpec = parseUcSpec((usecase as { spec?: unknown }).spec)
     if (!erSpec || !ucSpec) return null
+    // 旧草稿可能没有 sequence 分支，缺省为空时序图
+    let seqSpec: SequenceSpecDraft = structuredClone(EMPTY_SEQUENCE_SPEC)
+    let seqDescribe = ''
+    let seqSource: string | undefined
+    let seqPositionsById: DiagramPositions | undefined
+    if (sequence && typeof sequence === 'object') {
+      const parsedSeq = parseSeqSpec((sequence as { spec?: unknown }).spec)
+      if (!parsedSeq) return null
+      const describeValue = (sequence as { describe?: unknown }).describe
+      if (typeof describeValue !== 'string') return null
+      seqSpec = parsedSeq
+      seqDescribe = describeValue
+      seqSource = parseSource((sequence as { sourceText?: unknown }).sourceText)
+      seqPositionsById = parsePositions((sequence as { positionsById?: unknown }).positionsById)
+    }
     const erDescribe = (er as { describe?: unknown }).describe
     const ucDescribe = (usecase as { describe?: unknown }).describe
     if (typeof erDescribe !== 'string' || typeof ucDescribe !== 'string') return null
@@ -188,6 +236,12 @@ export function parseWorkbenchDraft(raw: string): WorkbenchDraftSnapshot | null 
         sourceText: parseSource((usecase as { sourceText?: unknown }).sourceText),
         positionsById: parsePositions((usecase as { positionsById?: unknown }).positionsById),
         labelPositionsById: parsePositions((usecase as { labelPositionsById?: unknown }).labelPositionsById),
+      },
+      sequence: {
+        spec: seqSpec,
+        describe: seqDescribe,
+        sourceText: seqSource,
+        positionsById: seqPositionsById,
       },
       renderStyle: parseRenderStyle((data as { renderStyle?: unknown }).renderStyle),
       format: format === 'svg' || format === 'png' ? format : 'png',
@@ -236,6 +290,12 @@ export function saveWorkbenchDraft(username: string, snapshot: WorkbenchDraftSna
         positionsById: snapshot.usecase.positionsById,
         labelPositionsById: snapshot.usecase.labelPositionsById,
       },
+      sequence: {
+        spec: snapshot.sequence.spec,
+        describe: snapshot.sequence.describe,
+        sourceText: parseSource(snapshot.sequence.sourceText),
+        positionsById: snapshot.sequence.positionsById,
+      },
       renderStyle: {
         font: snapshot.renderStyle.font,
         fontSize: snapshot.renderStyle.fontSize,
@@ -266,6 +326,7 @@ export function emptyWorkbenchSnapshot(diagramKind: DiagramKind = 'er'): Workben
     diagramKind,
     er: { spec: EMPTY_ER, describe: '' },
     usecase: { spec: structuredClone(EMPTY_USECASE_SPEC), describe: '' },
+    sequence: { spec: structuredClone(EMPTY_SEQUENCE_SPEC), describe: '' },
     renderStyle: { ...DEFAULT_RENDER_STYLE },
     format: 'png',
     ratio: 'auto',

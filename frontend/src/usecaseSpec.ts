@@ -107,7 +107,8 @@ type ParseOutcome =
 
 export function detectDiagramKind(raw: unknown): DiagramKind | undefined {
   if (!isObject(raw)) return undefined
-  if (raw.kind === 'usecase' || raw.kind === 'er') return raw.kind
+  if (raw.kind === 'usecase' || raw.kind === 'er' || raw.kind === 'sequence') return raw.kind as DiagramKind
+  if (Array.isArray(raw.participants) && Array.isArray(raw.messages)) return 'sequence'
   if (Array.isArray(raw.entities)) return 'er'
   if (Array.isArray(raw.useCases) || Array.isArray(raw.use_cases) || Array.isArray(raw.actors)) return 'usecase'
   return undefined

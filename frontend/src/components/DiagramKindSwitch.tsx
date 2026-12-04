@@ -12,6 +12,7 @@ export default function DiagramKindSwitch({ value, onChange, disabled }: Props) 
   const options: { id: DiagramKind; label: string }[] = [
     { id: 'er', label: 'E-R' },
     { id: 'usecase', label: t.kindUsecase },
+    { id: 'sequence', label: t.kindSequence },
   ]
 
   return (

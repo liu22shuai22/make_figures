@@ -118,7 +118,7 @@ async def isolate_user_requests(request: Request, call_next):
             except (ValueError, UnicodeError, binascii.Error, RecursionError):
                 return JSONResponse({"detail": "渠道配置格式无效"}, status_code=422)
         path = request.url.path
-        kind = ("render" if path in {"/api/render", "/api/render-usecase"} else
+        kind = ("render" if path in {"/api/render", "/api/render-usecase", "/api/render-sequence"} else
                 "auth" if path in {"/api/auth/login", "/api/auth/register", "/api/auth/email-code"} else
                 "probe" if path in {"/api/providers/probe-gateway", "/api/providers/list-models"} else
                 "assistant" if path == "/api/assistant/turn" or path.startswith('/api/assistant/skills') else None)
@@ -142,7 +142,7 @@ async def isolate_user_requests(request: Request, call_next):
 @app.exception_handler(StarletteHTTPException)
 async def http_error_with_layout_quality(request: Request, error: StarletteHTTPException):
     payload = {'detail': error.detail}
-    if request.url.path in {'/api/render', '/api/render-usecase'}:
+    if request.url.path in {'/api/render', '/api/render-usecase', '/api/render-sequence'}:
         payload['layoutQuality'] = getattr(error, 'layout_quality', layout_quality())
     return JSONResponse(payload, status_code=error.status_code, headers=error.headers)
 
@@ -153,7 +153,7 @@ async def safe_validation_error(request: Request, error: RequestValidationError)
     details = [{key: item[key] for key in ("loc", "msg", "type") if key in item}
                for item in error.errors()]
     payload = {"detail": details}
-    if request.url.path in {'/api/render', '/api/render-usecase'}:
+    if request.url.path in {'/api/render', '/api/render-usecase', '/api/render-sequence'}:
         payload['layoutQuality'] = layout_quality()
     return JSONResponse(payload, status_code=422)
 
@@ -163,7 +163,7 @@ async def protect_response_headers(request: Request, call_next):
     # Outer layer also covers early 401/413/422/429 returns from admission.
     response = await call_next(request)
     # Admission/body-limit failures happen outside route handlers; still expose unknown quality.
-    if response.status_code >= 400 and request.url.path in {'/api/render', '/api/render-usecase'}:
+    if response.status_code >= 400 and request.url.path in {'/api/render', '/api/render-usecase', '/api/render-sequence'}:
         response.headers['X-Layout-Quality'] = json.dumps(layout_quality(), separators=(',', ':'))
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -692,6 +692,38 @@ def generate_usecase(request: GenerateRequest):
     return {"spec": public, "acceptance": accept_spec(request.text, public, "usecase")}
 
 
+@app.post("/api/generate-sequence", dependencies=[Depends(require_render_account)])
+def generate_sequence(request: GenerateRequest):
+    from er_generator import LLMConfigurationError, LLMError, LLMTimeoutError, SpecError, SpecSizeError
+    from llm_providers import apply_active_to_environ
+    from sequence_generator import SEQUENCE_WEB_RULES, sequence_from_text
+
+    apply_active_to_environ()
+    try:
+        _, public = sequence_from_text(
+            request.text,
+            timeout=MODEL_REQUEST_TIMEOUT,
+            total_timeout=MODEL_GENERATION_BUDGET,
+            on_usage=record_usage,
+            generation_rules=SEQUENCE_WEB_RULES,
+        )
+        if len(json.dumps({"spec": public}, ensure_ascii=False).encode("utf-8")) > RENDER_REQUEST_LIMIT:
+            raise SpecSizeError("JSON 规格太大，请减少参与者或消息")
+    except LLMConfigurationError:
+        raise HTTPException(status_code=503, detail="未配置可用的大模型，请到 API 平台接入并启用渠道") from None
+    except LLMTimeoutError as error:
+        logger.warning("Sequence generation timed out: %s", error)
+        raise HTTPException(status_code=504, detail=str(error)) from None
+    except (SpecError, SpecSizeError) as error:
+        logger.warning("Sequence generation rejected: %s", error)
+        raise HTTPException(status_code=502, detail=f"模型规格未通过校验：{error}") from None
+    except LLMError as error:
+        logger.warning("Sequence generation failed: %s", error)
+        raise HTTPException(status_code=502, detail=str(error)) from None
+    from spec_acceptance import accept_spec
+    return {"spec": public, "acceptance": accept_spec(request.text, public, "sequence")}
+
+
 @app.post("/api/render")
 def render(spec: dict, username: Annotated[str, Depends(require_render_account)],
            format: Literal["png", "svg", "pdf"] = "png",
@@ -766,6 +798,50 @@ def render_usecase(spec: dict, username: Annotated[str, Depends(require_render_a
         if not payload.get("overview", {}).get("url"):
             logger.error("Use-case render worker did not produce overview")
             raise HTTPException(status_code=500, detail="用例图出图结果不完整，请重新排版")
+        return payload
+    finally:
+        render_slot.release()
+
+
+@app.post("/api/render-sequence")
+def render_sequence(spec: dict, username: Annotated[str, Depends(require_render_account)],
+                    format: Literal["png", "svg", "pdf"] = "png",
+                    aspect: Literal["auto", "16:9", "4:3", "1:1", "9:16"] = "auto"):
+    request = render_request_body(spec, format, aspect, kind="sequence")
+    if len(request) > RENDER_REQUEST_LIMIT:
+        raise HTTPException(status_code=413, detail="JSON 规格太大")
+    if not render_slot.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="正在为另一份规格出图，请稍后重试", headers={"Retry-After": "5"})
+    try:
+        try:
+            result = subprocess.run(
+                [sys.executable, "-B", "-X", "utf8", str(worker_script)],
+                input=request, capture_output=True, timeout=RENDER_WORKER_TIMEOUT,
+            )
+        except subprocess.TimeoutExpired:
+            raise HTTPException(status_code=504, detail="时序图排版超时，请减少参与者或消息后重试") from None
+        if result.returncode:
+            failure_id = uuid4().hex[:12]
+            logger.error("Sequence render worker failed: id=%s exit_code=%s format=%s aspect=%s\n%s",
+                         failure_id, result.returncode, format, aspect,
+                         result.stderr[-6000:].decode("utf-8", errors="replace"))
+            raise HTTPException(status_code=500, detail=f"时序图渲染进程异常（诊断编号 {failure_id}）")
+        try:
+            payload = json.loads(result.stdout)
+            if not isinstance(payload, dict):
+                raise ValueError("render worker returned a non-object payload")
+        except (ValueError, UnicodeError) as error:
+            failure_id = uuid4().hex[:12]
+            logger.error("Sequence render worker failed: id=%s invalid response: %s", failure_id, error)
+            raise HTTPException(status_code=500, detail=f"时序图渲染返回异常（诊断编号 {failure_id}）") from None
+        if "error" in payload:
+            logger.warning("Sequence render rejected (%s): %s", format, payload["error"])
+            error = HTTPException(status_code=422, detail=payload["error"])
+            error.layout_quality = payload.get('layoutQuality', layout_quality())
+            raise error
+        if not payload.get("overview", {}).get("url"):
+            logger.error("Sequence render worker did not produce overview")
+            raise HTTPException(status_code=500, detail="时序图出图结果不完整，请重新排版")
         return payload
     finally:
         render_slot.release()
@@ -1100,11 +1176,45 @@ def render_usecase_in_worker(request):
             "layoutQuality": layout_quality((layout or {}).get('useCaseQuality'))}
 
 
+def render_sequence_in_worker(request):
+    from er_generator import SpecError, SpecSizeError, matplotlib
+    from sequence_generator import normalize_sequence_spec, read_sequence_positions, render_sequence_spec
+
+    image_format = request["format"]
+    mime_type = {"png": "image/png", "svg": "image/svg+xml", "pdf": "application/pdf"}[image_format]
+    try:
+        spec = request["spec"]
+        font = read_render_style(spec)
+        model = normalize_sequence_spec(spec)
+        positions = read_sequence_positions(spec, model)
+        aspect = request.get("aspect", "auto")
+        canvas_ratio = None if aspect == "auto" else tuple(map(int, aspect.split(":")))
+        with matplotlib.rc_context({"text.parse_math": False, "text.usetex": False, "svg.fonttype": "path", "pdf.fonttype": 42}):
+            diagrams = render_sequence_spec(
+                model, image_format=image_format, font=font, canvas_ratio=canvas_ratio,
+                positions=positions,
+            )
+    except (SpecError, SpecSizeError) as error:
+        return {"error": str(error), "layoutQuality": layout_quality(getattr(error, 'layout_quality', None))}
+    overview = None
+    layout = None
+    for diagram in diagrams:
+        data = base64.b64encode(diagram["content"]).decode("ascii")
+        overview = {"filename": diagram["filename"], "url": f"data:{mime_type};base64,{data}"}
+        layout = diagram.get("layout")
+    if overview is None:
+        return {"error": "时序图没有生成任何图片"}
+    return {"overview": overview, "entities": [], "layout": layout,
+            "layoutQuality": layout_quality((layout or {}).get('sequenceQuality'))}
+
+
 if __name__ == "__main__":
     with redirect_stdout(sys.stderr):
         inbound = json.load(sys.stdin)
         if inbound.get("kind") == "usecase":
             payload = render_usecase_in_worker(inbound)
+        elif inbound.get("kind") == "sequence":
+            payload = render_sequence_in_worker(inbound)
         else:
             payload = render_in_worker(inbound)
     json.dump(payload, sys.stdout)

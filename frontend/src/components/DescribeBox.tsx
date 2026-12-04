@@ -19,6 +19,12 @@ const USECASE_STARTER_TEXTS: Record<string, string> = {
   campus: '选课系统里，学生可以查询课程、选课和退课；教务员可以发布课程并审核容量调整。',
 }
 
+const SEQUENCE_STARTER_TEXTS: Record<string, string> = {
+  login: '用户在前端输入账号密码并登录；前端把登录请求发给后端，后端查询数据库校验用户后返回令牌，前端再提示登录成功。',
+  borrow: '读者在柜台借书：前台系统向馆藏服务查询是否可借，馆藏服务查库后返回结果，前台再创建借阅记录并告知读者。',
+  pay: '用户提交订单支付：客户端请求支付网关，网关通知商户后端入账，后端写库后返回支付成功。',
+}
+
 interface DescribeBoxProps {
   text: string
   onTextChange: (value: string) => void
@@ -28,19 +34,14 @@ interface DescribeBoxProps {
   replacing: boolean
   ratio: CanvasRatio
   onRatioChange: (ratio: CanvasRatio) => void
-  /** 本地校验错误（为空、超过字数等） */
   error: string | null
-  /** 当前接通渠道短提示；点开 API 平台 */
   channelLabel?: string | null
   onOpenChannel?: () => void
-  /** 空态快捷载入样例 */
   onLoadSample?: () => void
   sampleLabel?: string
-  /** 是否已登录；未登录时露出登录引导 */
   loggedIn?: boolean
   onLogin?: () => void
   diagramKind?: DiagramKind
-  /** 用例图等后端未通时：生成按钮可点，由上层给出提示 */
   generateDisabledReason?: string | null
 }
 
@@ -69,26 +70,74 @@ export default function DescribeBox({
   const empty = length === 0
   const overLimit = length > DESCRIBE_LIMIT
   const isUseCase = diagramKind === 'usecase'
-  const starters = isUseCase
+  const isSequence = diagramKind === 'sequence'
+  const starters = isSequence
     ? [
-        { id: 'library', label: d.starterLib, text: USECASE_STARTER_TEXTS.library },
-        { id: 'ticket', label: d.starterTicket, text: USECASE_STARTER_TEXTS.ticket },
-        { id: 'campus', label: d.starterCampus, text: USECASE_STARTER_TEXTS.campus },
+        { id: 'login', label: d.starterLogin, text: SEQUENCE_STARTER_TEXTS.login },
+        { id: 'borrow', label: d.starterLib, text: SEQUENCE_STARTER_TEXTS.borrow },
+        { id: 'pay', label: d.starterShop, text: SEQUENCE_STARTER_TEXTS.pay },
       ]
-    : [
-        { id: 'library', label: d.starterLib, text: ER_STARTER_TEXTS.library },
-        { id: 'shop', label: d.starterShop, text: ER_STARTER_TEXTS.shop },
-        { id: 'hr', label: d.starterHr, text: ER_STARTER_TEXTS.hr },
-      ]
+    : isUseCase
+      ? [
+          { id: 'library', label: d.starterLib, text: USECASE_STARTER_TEXTS.library },
+          { id: 'ticket', label: d.starterTicket, text: USECASE_STARTER_TEXTS.ticket },
+          { id: 'campus', label: d.starterCampus, text: USECASE_STARTER_TEXTS.campus },
+        ]
+      : [
+          { id: 'library', label: d.starterLib, text: ER_STARTER_TEXTS.library },
+          { id: 'shop', label: d.starterShop, text: ER_STARTER_TEXTS.shop },
+          { id: 'hr', label: d.starterHr, text: ER_STARTER_TEXTS.hr },
+        ]
 
   const busy = generating || rendering
   const phaseLabel = rendering ? d.phaseLayout : generating ? d.phaseGen : null
   const generateBlocked = Boolean(generateDisabledReason)
+  const title = isSequence ? d.titleSeq : isUseCase ? d.titleUc : d.titleEr
+  const placeholder = replacing
+    ? isSequence
+      ? d.phNextSeq
+      : isUseCase
+        ? d.phNextUc
+        : d.phNextEr
+    : isSequence
+      ? d.phSeq
+      : isUseCase
+        ? d.phUc
+        : d.phEr
+  const sample = sampleLabel || (isSequence ? app.sampleSeq : isUseCase ? app.sampleUc : app.sampleEr)
+  const genTitle = empty
+    ? d.writeFirst
+    : overLimit
+      ? d.overLimit
+      : generateDisabledReason
+        ? generateDisabledReason
+        : !loggedIn
+          ? d.loginToGen
+          : replacing
+            ? d.replaceDraft
+            : isSequence
+              ? d.genSeqSpec
+              : isUseCase
+                ? d.genUcSpec
+                : d.genErAuto
+  const genLabel = !loggedIn && !generateBlocked
+    ? d.loginThenGen
+    : replacing
+      ? isSequence
+        ? d.genReplaceSeq
+        : isUseCase
+          ? d.genReplaceUc
+          : d.genReplaceEr
+      : isSequence
+        ? d.genSeq
+        : isUseCase
+          ? d.genUc
+          : d.genEr
 
   return (
     <section className={`describe${busy ? ' is-busy' : ''}`} aria-labelledby="describe-title" aria-busy={busy}>
       <div className="describe-head">
-        <h3 id="describe-title">{isUseCase ? d.titleUc : d.titleEr}</h3>
+        <h3 id="describe-title">{title}</h3>
         {phaseLabel ? (
           <span className="describe-status" data-testid="describe-status">
             <span className="spinner spinner-sm spinner-accent" aria-hidden="true" />
@@ -115,9 +164,7 @@ export default function DescribeBox({
         className="textarea"
         rows={5}
         value={text}
-        placeholder={
-          replacing ? (isUseCase ? d.phNextUc : d.phNextEr) : isUseCase ? d.phUc : d.phEr
-        }
+        placeholder={placeholder}
         onChange={(event: ChangeEvent<HTMLTextAreaElement>) => onTextChange(event.target.value)}
         aria-describedby="describe-counter"
         data-testid="describe-input"
@@ -146,7 +193,7 @@ export default function DescribeBox({
               disabled={generating || rendering}
               data-testid="load-sample"
             >
-              {sampleLabel || (isUseCase ? app.sampleUc : app.sampleEr)}
+              {sample}
             </button>
           )}
         </div>
@@ -166,21 +213,7 @@ export default function DescribeBox({
           className={busy ? 'btn btn-primary is-busy' : replacing ? 'btn btn-generate' : 'btn btn-primary'}
           onClick={onGenerate}
           disabled={busy || empty || overLimit}
-          title={
-            empty
-              ? d.writeFirst
-              : overLimit
-                ? d.overLimit
-                : generateDisabledReason
-                  ? generateDisabledReason
-                  : !loggedIn
-                    ? d.loginToGen
-                    : replacing
-                      ? d.replaceDraft
-                      : isUseCase
-                        ? d.genUcSpec
-                        : d.genErAuto
-          }
+          title={genTitle}
           data-testid="generate"
           aria-busy={busy}
         >
@@ -189,14 +222,8 @@ export default function DescribeBox({
               <span className="spinner spinner-sm" aria-hidden="true" />
               {rendering ? app.busyLayoutEllipsis : app.busyGenerateEllipsis}
             </>
-          ) : !loggedIn && !generateBlocked ? (
-            d.loginThenGen
-          ) : replacing ? (
-            isUseCase ? d.genReplaceUc : d.genReplaceEr
-          ) : isUseCase ? (
-            d.genUc
           ) : (
-            d.genEr
+            genLabel
           )}
         </button>
       </div>
