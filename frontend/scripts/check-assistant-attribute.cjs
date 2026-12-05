@@ -69,7 +69,7 @@ assert.equal(removeRelation.draft.relations[0].attrs.length, 0)
 assert.equal(removeRelation.source.relations[0].attrs[0].name, 'Grade')
 console.log('Delete attribute checks passed: exact target, primary-key protection, preserved IDs/references, immutable source and undo snapshot.')
 
-const { buildRenamePlan } = load('assistantRename')
+const { buildRenamePlan } = load('assistantEdits')
 const renamedOwner = buildRenamePlan(p.draft, { target: 'entity:0', oldName: 'Student', newName: 'Learner' }, 'er')
 assert.ok(renamedOwner)
 assert.equal(buildDeleteAttributePlan(renamedOwner.draft, deleteChoice), null)
