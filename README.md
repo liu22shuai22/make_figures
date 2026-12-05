@@ -6,7 +6,7 @@
 
 **Turn natural language into editable structure**
 
-A self-hostable workbench for E-R diagrams and UML use-case diagrams: describe a system → generate a draft → refine the layout → export images.
+A self-hostable workbench for E-R, UML use-case, and sequence diagrams: describe a system → generate a draft → refine the layout → export images.
 
 [Testing feedback](docs/testing-feedback.md) · [Assistant guide](docs/assistant-user-guide.md) · [Docs index](docs/README.md)
 
@@ -28,7 +28,7 @@ A self-hostable workbench for E-R diagrams and UML use-case diagrams: describe a
 
 ## About
 
-Semantic Sand is a self-hosted diagram workbench: describe a system or scenario in natural language, generate an editable E-R / use-case draft, adjust the model and drag the layout in the browser, then export PNG / SVG / PDF / JSON.
+Semantic Sand is a self-hosted diagram workbench: describe a system or scenario in natural language, generate an editable E-R / use-case / sequence draft, adjust the model and drag the layout in the browser, then export PNG / SVG / PDF / JSON.
 
 It includes multi-provider model channels, per-account token usage, and the Semantic Sand assistant (Q&A, structure checks, confirm-before-apply draft edits). The public brand is Semantic Sand; storage keys and protocol fields such as `X-ERFlow-Providers` still use the historical ERFlow name so existing clients keep working.
 
@@ -45,30 +45,30 @@ UI data comes from a local demo environment; channel and usage numbers vary by a
 | Welcome | E-R workbench |
 | :---: | :---: |
 | <img src="docs/images/welcome.jpg" width="420" alt="Welcome page" /> | <img src="docs/images/workbench-er.png" width="420" alt="E-R workbench" /> |
-| Brand landing and 3D sample preview | Describe-to-generate, sample load, and canvas tools |
+| Brand landing with E-R / use-case / sequence entry | Kind switch, sample load, form edit, and canvas tools |
 
-| Use case + assistant | API platform |
+| Use case | Sequence |
 | :---: | :---: |
-| <img src="docs/images/workbench-usecase.png" width="420" alt="Use-case workbench and assistant" /> | <img src="docs/images/api-platform.png" width="420" alt="API platform" /> |
-| Use-case editing and diagram assistant | Channel presets, get-key links, and wiring |
+| <img src="docs/images/workbench-usecase.png" width="420" alt="Use-case workbench" /> | <img src="docs/images/workbench-sequence.png" width="420" alt="Sequence workbench" /> |
+| Actors, use cases, include·extend | Participants, messages, and sequence preview |
 
-<p align="center">
-  <strong>Token usage</strong><br />
-  <img src="docs/images/token-usage.png" width="720" alt="Token usage" />
-</p>
+| API platform | Token usage |
+| :---: | :---: |
+| <img src="docs/images/api-platform.png" width="420" alt="API platform" /> | <img src="docs/images/token-usage.png" width="420" alt="Token usage" /> |
+| Channel presets, get-key links, and wiring | Per-account token ledger and breakdowns |
 
 ---
 
 ## Features
 
-- Natural-language generation of E-R and UML use-case drafts
-- Visual editing of entities / relations / actors / use cases / include·extend·generalization
+- Natural-language generation of E-R, UML use-case, and sequence drafts
+- Visual editing of entities / relations / actors / use cases / include·extend·generalization / participants·messages
 - Auto layout with drag fine-tuning; canvas ratio, font, and line width are adjustable
-- Spec JSON import/export; E-R can persist entity and relation positions
+- Spec JSON import/export; layout pins can be kept with the draft (by diagram kind)
 - Multi-provider channels (SiliconFlow, DeepSeek, TokenMore, New API, Ollama, and more); the API platform can open vendor sites to obtain keys
 - Account login and email verification codes; per-account token usage
 - Semantic Sand assistant: rename, attribute add/remove, cardinality suggestions, use-case links and nodes (changes apply only after confirm)
-- Installable Skills: read-only E-R / use-case review packs, per-account install and toggle; findings show as issue cards with jump-to-object
+- Installable Skills: read-only E-R / use-case / sequence review packs, per-account install and toggle; findings show as issue cards with jump-to-object
 - After login, workbench drafts auto-save in the browser (`localStorage`); refresh restores the spec and layout, then re-renders the preview
 
 The welcome page supports Chinese / English and light / dark themes.
@@ -79,10 +79,10 @@ The welcome page supports Chinese / English and light / dark themes.
 
 | Area | What you can do |
 | --- | --- |
-| Diagrams | Generate E-R / use-case drafts from text; retry and recover on failure |
+| Diagrams | Generate E-R / use-case / sequence drafts from text; retry and recover on failure |
 | Editing | Form-based specs; drag layout; import/export JSON |
 | Model channels | Import OpenAI-compatible / Anthropic channels in the API platform; probe gateways and list models |
-| Usage | Per-account token trends and breakdowns (retries and continuations counted) |
+| Usage | Per-account token ledger and breakdowns (retries and continuations counted) |
 | Assistant | FAQ, review entry points, guarded knowledge; confirmable rename / attributes / cardinality / use-case links and nodes; installable read-only review Skills |
 | Deploy | Local SQLite; Nginx HTTPS reverse-proxy example; configurable fonts and concurrency |
 

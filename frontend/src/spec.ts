@@ -10,6 +10,8 @@ import type {
 } from './types'
 import { charLength, isObject, toText, uniqueName } from './draftHelpers'
 
+export { uniqueName } from './draftHelpers'
+
 /** 与后端 api.py / er_generator.py 的限制保持一致，便于在本地提前拦下会被 422 拒绝的规格 */
 export const LIMITS = {
   entities: 24,
@@ -21,8 +23,6 @@ export const LIMITS = {
 
 let seq = 0
 const uid = (prefix: string) => `${prefix}-${++seq}`
-
-export { uniqueName }
 
 const CARDINALITIES = new Set<string>(['1', 'm', 'n', 'p'])
 
