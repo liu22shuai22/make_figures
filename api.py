@@ -17,6 +17,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from er_web_spec import WEB_MAX_ENTITIES, WEB_MAX_RELATIONS, public_spec, validate_web_spec
 from layout_quality import layout_quality
 from starlette.concurrency import run_in_threadpool
 from fastapi.concurrency import contextmanager_in_threadpool
@@ -64,8 +65,6 @@ RENDER_WORKER_TIMEOUT = 55
 MODEL_REQUEST_TIMEOUT = 90
 MODEL_GENERATION_BUDGET = 120
 WEB_TARGET_ENTITIES = 20
-WEB_MAX_ENTITIES = 24
-WEB_MAX_RELATIONS = 40
 WEB_GENERATION_RULES = f"""网页绘图的硬性约束优先于上面的通用设计规则：
 - 实体通常控制在 {WEB_TARGET_ENTITIES} 个以内。确有业务需要时可保留到 {WEB_MAX_ENTITIES} 个，整份 JSON 最多 {WEB_MAX_RELATIONS} 条联系。输出前检查两个数组的数量。
 - 优先保留用户明确要求的核心实体和业务联系。状态、类型和描述性信息在语义合适时用属性表达。
@@ -182,11 +181,6 @@ class ReviewRequest(BaseModel):
 
 
 class UseCaseReviewRequest(GenerateRequest):
-    spec: dict
-
-
-class CardinalityRequest(BaseModel):
-    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     spec: dict
 
 
@@ -324,7 +318,6 @@ class GatewayProbeRequest(BaseModel):
 
 
 # 兼容旧前端字段名
-MagpieProbeRequest = GatewayProbeRequest
 
 
 class ModelsProbeRequest(BaseModel):
@@ -601,39 +594,6 @@ def assistant_review_usecase(body: UseCaseReviewRequest):
         usecase_review_slot.release()
 
 
-@app.post("/api/assistant/cardinality", dependencies=[Depends(require_render_account)])
-def assistant_cardinality(body: CardinalityRequest):
-    from pydantic import ValidationError
-    from assistant_edit import propose_cardinality
-    from er_generator import LLMConfigurationError, LLMError, LLMTimeoutError, SpecError, normalize_spec
-    from llm_providers import apply_active_to_environ
-
-    if len(render_request_body(body.spec, "png")) > RENDER_REQUEST_LIMIT:
-        raise HTTPException(413, "规格太大")
-    try:
-        model = normalize_spec(body.spec, report_isolated=False)
-        validate_web_spec(model)
-    except SpecError as error:
-        raise HTTPException(422, str(error)) from None
-    relations = [{key: relation[key] for key in ("name", "entities", "card")}
-                 for relation in public_spec(model)["relations"]]
-    if not any(len(relation["entities"]) == 2 and len(set(relation["entities"])) == 2 for relation in relations):
-        raise HTTPException(422, "请先添加一条连接两个不同实体的二元联系")
-    try:
-        apply_active_to_environ()
-        return propose_cardinality(body.text, relations)
-    except LLMConfigurationError:
-        raise HTTPException(503, "未配置可用的大模型，请检查 API 平台") from None
-    except LLMTimeoutError:
-        raise HTTPException(504, "理解修改要求超时，请稍后重试") from None
-    except LLMError as error:
-        logger.warning("Cardinality model request failed: %s", error)
-        raise HTTPException(502, f"模型调用失败：{error}") from None
-    except (SpecError, ValidationError) as error:
-        logger.warning("Cardinality suggestion unavailable: %s", type(error).__name__)
-        raise HTTPException(502, "模型已返回，但基数修改建议的格式无效") from None
-
-
 @app.post("/api/generate", dependencies=[Depends(require_render_account)])
 def generate(request: GenerateRequest):
     from er_generator import LLMConfigurationError, LLMError, LLMTimeoutError, spec_from_text
@@ -660,68 +620,46 @@ def generate(request: GenerateRequest):
     return {"spec": public, "acceptance": accept_spec(request.text, public)}
 
 
-@app.post("/api/generate-usecase", dependencies=[Depends(require_render_account)])
-def generate_usecase(request: GenerateRequest):
+def generate_interaction(request, kind, generator, rules):
+    """Shared HTTP contract for interaction diagrams; generators retain their own retries."""
     from er_generator import LLMConfigurationError, LLMError, LLMTimeoutError, SpecError, SpecSizeError
     from llm_providers import apply_active_to_environ
-    from usecase_generator import USECASE_WEB_RULES, usecase_from_text
+    from spec_acceptance import accept_spec
 
+    label = "参与者或用例" if kind == "usecase" else "参与者或消息"
     apply_active_to_environ()
     try:
-        _, public = usecase_from_text(
-            request.text,
-            timeout=MODEL_REQUEST_TIMEOUT,
-            total_timeout=MODEL_GENERATION_BUDGET,
-            on_usage=record_usage,
-            generation_rules=USECASE_WEB_RULES,
+        _, public = generator(
+            request.text, timeout=MODEL_REQUEST_TIMEOUT,
+            total_timeout=MODEL_GENERATION_BUDGET, on_usage=record_usage,
+            generation_rules=rules,
         )
         if len(json.dumps({"spec": public}, ensure_ascii=False).encode("utf-8")) > RENDER_REQUEST_LIMIT:
-            raise SpecSizeError("JSON 规格太大，请减少参与者或用例")
+            raise SpecSizeError(f"JSON 规格太大，请减少{label}")
     except LLMConfigurationError:
-        raise HTTPException(status_code=503, detail="未配置可用的大模型，请到 API 平台接入并启用渠道") from None
+        raise HTTPException(503, "未配置可用的大模型，请到 API 平台接入并启用渠道") from None
     except LLMTimeoutError as error:
-        logger.warning("Use-case generation timed out: %s", error)
-        raise HTTPException(status_code=504, detail=str(error)) from None
-    except (SpecError, SpecSizeError) as error:
-        logger.warning("Use-case generation rejected: %s", error)
-        raise HTTPException(status_code=502, detail=f"模型规格未通过校验：{error}") from None
+        logger.warning("%s generation timed out: %s", kind, error)
+        raise HTTPException(504, str(error)) from None
+    except SpecError as error:
+        logger.warning("%s generation rejected: %s", kind, error)
+        raise HTTPException(502, f"模型规格未通过校验：{error}") from None
     except LLMError as error:
-        logger.warning("Use-case generation failed: %s", error)
-        raise HTTPException(status_code=502, detail=str(error)) from None
-    from spec_acceptance import accept_spec
-    return {"spec": public, "acceptance": accept_spec(request.text, public, "usecase")}
+        logger.warning("%s generation failed: %s", kind, error)
+        raise HTTPException(502, str(error)) from None
+    return {"spec": public, "acceptance": accept_spec(request.text, public, kind)}
+
+
+@app.post("/api/generate-usecase", dependencies=[Depends(require_render_account)])
+def generate_usecase(request: GenerateRequest):
+    from usecase_generator import USECASE_WEB_RULES, usecase_from_text
+    return generate_interaction(request, "usecase", usecase_from_text, USECASE_WEB_RULES)
 
 
 @app.post("/api/generate-sequence", dependencies=[Depends(require_render_account)])
 def generate_sequence(request: GenerateRequest):
-    from er_generator import LLMConfigurationError, LLMError, LLMTimeoutError, SpecError, SpecSizeError
-    from llm_providers import apply_active_to_environ
     from sequence_generator import SEQUENCE_WEB_RULES, sequence_from_text
-
-    apply_active_to_environ()
-    try:
-        _, public = sequence_from_text(
-            request.text,
-            timeout=MODEL_REQUEST_TIMEOUT,
-            total_timeout=MODEL_GENERATION_BUDGET,
-            on_usage=record_usage,
-            generation_rules=SEQUENCE_WEB_RULES,
-        )
-        if len(json.dumps({"spec": public}, ensure_ascii=False).encode("utf-8")) > RENDER_REQUEST_LIMIT:
-            raise SpecSizeError("JSON 规格太大，请减少参与者或消息")
-    except LLMConfigurationError:
-        raise HTTPException(status_code=503, detail="未配置可用的大模型，请到 API 平台接入并启用渠道") from None
-    except LLMTimeoutError as error:
-        logger.warning("Sequence generation timed out: %s", error)
-        raise HTTPException(status_code=504, detail=str(error)) from None
-    except (SpecError, SpecSizeError) as error:
-        logger.warning("Sequence generation rejected: %s", error)
-        raise HTTPException(status_code=502, detail=f"模型规格未通过校验：{error}") from None
-    except LLMError as error:
-        logger.warning("Sequence generation failed: %s", error)
-        raise HTTPException(status_code=502, detail=str(error)) from None
-    from spec_acceptance import accept_spec
-    return {"spec": public, "acceptance": accept_spec(request.text, public, "sequence")}
+    return generate_interaction(request, "sequence", sequence_from_text, SEQUENCE_WEB_RULES)
 
 
 @app.post("/api/render")
@@ -763,51 +701,20 @@ def render(spec: dict, username: Annotated[str, Depends(require_render_account)]
 def render_usecase(spec: dict, username: Annotated[str, Depends(require_render_account)],
                    format: Literal["png", "svg", "pdf"] = "png",
                    aspect: Literal["auto", "16:9", "4:3", "1:1", "9:16"] = "auto"):
-    request = render_request_body(spec, format, aspect, kind="usecase")
-    if len(request) > RENDER_REQUEST_LIMIT:
-        raise HTTPException(status_code=413, detail="JSON 规格太大")
-    if not render_slot.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="正在为另一份规格出图，请稍后重试", headers={"Retry-After": "5"})
-    try:
-        try:
-            result = subprocess.run(
-                [sys.executable, "-B", "-X", "utf8", str(worker_script)],
-                input=request, capture_output=True, timeout=RENDER_WORKER_TIMEOUT,
-            )
-        except subprocess.TimeoutExpired:
-            raise HTTPException(status_code=504, detail="用例图排版超时，请减少参与者或用例后重试") from None
-        if result.returncode:
-            failure_id = uuid4().hex[:12]
-            logger.error("Use-case render worker failed: id=%s exit_code=%s format=%s aspect=%s\n%s",
-                         failure_id, result.returncode, format, aspect,
-                         result.stderr[-6000:].decode("utf-8", errors="replace"))
-            raise HTTPException(status_code=500, detail=f"用例图渲染进程异常（诊断编号 {failure_id}）")
-        try:
-            payload = json.loads(result.stdout)
-            if not isinstance(payload, dict):
-                raise ValueError("render worker returned a non-object payload")
-        except (ValueError, UnicodeError) as error:
-            failure_id = uuid4().hex[:12]
-            logger.error("Use-case render worker failed: id=%s invalid response: %s", failure_id, error)
-            raise HTTPException(status_code=500, detail=f"用例图渲染返回异常（诊断编号 {failure_id}）") from None
-        if "error" in payload:
-            logger.warning("Use-case render rejected (%s): %s", format, payload["error"])
-            error = HTTPException(status_code=422, detail=payload["error"])
-            error.layout_quality = payload.get('layoutQuality', layout_quality())
-            raise error
-        if not payload.get("overview", {}).get("url"):
-            logger.error("Use-case render worker did not produce overview")
-            raise HTTPException(status_code=500, detail="用例图出图结果不完整，请重新排版")
-        return payload
-    finally:
-        render_slot.release()
+    return render_interaction(spec, format, aspect, "usecase")
 
 
 @app.post("/api/render-sequence")
 def render_sequence(spec: dict, username: Annotated[str, Depends(require_render_account)],
                     format: Literal["png", "svg", "pdf"] = "png",
                     aspect: Literal["auto", "16:9", "4:3", "1:1", "9:16"] = "auto"):
-    request = render_request_body(spec, format, aspect, kind="sequence")
+    return render_interaction(spec, format, aspect, "sequence")
+
+
+def render_interaction(spec, format, aspect, kind):
+    """Run the shared worker protocol without merging diagram layout engines."""
+    label, objects = ("用例图", "参与者或用例") if kind == "usecase" else ("时序图", "参与者或消息")
+    request = render_request_body(spec, format, aspect, kind=kind)
     if len(request) > RENDER_REQUEST_LIMIT:
         raise HTTPException(status_code=413, detail="JSON 规格太大")
     if not render_slot.acquire(blocking=False):
@@ -819,29 +726,29 @@ def render_sequence(spec: dict, username: Annotated[str, Depends(require_render_
                 input=request, capture_output=True, timeout=RENDER_WORKER_TIMEOUT,
             )
         except subprocess.TimeoutExpired:
-            raise HTTPException(status_code=504, detail="时序图排版超时，请减少参与者或消息后重试") from None
+            raise HTTPException(status_code=504, detail=f"{label}排版超时，请减少{objects}后重试") from None
         if result.returncode:
             failure_id = uuid4().hex[:12]
-            logger.error("Sequence render worker failed: id=%s exit_code=%s format=%s aspect=%s\n%s",
+            logger.error("%s render worker failed: id=%s exit_code=%s format=%s aspect=%s\n%s", kind,
                          failure_id, result.returncode, format, aspect,
                          result.stderr[-6000:].decode("utf-8", errors="replace"))
-            raise HTTPException(status_code=500, detail=f"时序图渲染进程异常（诊断编号 {failure_id}）")
+            raise HTTPException(status_code=500, detail=f"{label}渲染进程异常（诊断编号 {failure_id}）")
         try:
             payload = json.loads(result.stdout)
             if not isinstance(payload, dict):
                 raise ValueError("render worker returned a non-object payload")
         except (ValueError, UnicodeError) as error:
             failure_id = uuid4().hex[:12]
-            logger.error("Sequence render worker failed: id=%s invalid response: %s", failure_id, error)
-            raise HTTPException(status_code=500, detail=f"时序图渲染返回异常（诊断编号 {failure_id}）") from None
+            logger.error("%s render worker failed: id=%s invalid response: %s", kind, failure_id, error)
+            raise HTTPException(status_code=500, detail=f"{label}渲染返回异常（诊断编号 {failure_id}）") from None
         if "error" in payload:
-            logger.warning("Sequence render rejected (%s): %s", format, payload["error"])
+            logger.warning("%s render rejected (%s): %s", kind, format, payload["error"])
             error = HTTPException(status_code=422, detail=payload["error"])
             error.layout_quality = payload.get('layoutQuality', layout_quality())
             raise error
         if not payload.get("overview", {}).get("url"):
-            logger.error("Sequence render worker did not produce overview")
-            raise HTTPException(status_code=500, detail="时序图出图结果不完整，请重新排版")
+            logger.error("%s render worker did not produce overview", kind)
+            raise HTTPException(status_code=500, detail=f"{label}出图结果不完整，请重新排版")
         return payload
     finally:
         render_slot.release()
@@ -850,42 +757,6 @@ def render_sequence(spec: dict, username: Annotated[str, Depends(require_render_
 def render_request_body(spec, image_format, aspect="auto", kind="er"):
     return json.dumps({"kind": kind, "spec": spec, "format": image_format, "aspect": aspect},
                       ensure_ascii=False).encode("utf-8", "backslashreplace")
-
-
-def validate_web_spec(model):
-    from er_generator import SpecError, SpecSizeError
-
-    entities, relations = model["ents"], model["rels"]
-    if len(entities) > WEB_MAX_ENTITIES or len(relations) > WEB_MAX_RELATIONS:
-        raise SpecSizeError(f"一次最多绘制 {WEB_MAX_ENTITIES} 个实体和 {WEB_MAX_RELATIONS} 条联系"
-                            f"（实际生成 {len(entities)} 个实体和 {len(relations)} 条联系）")
-    named_attributes = [(entity["name"], [name for name, _ in entity["attrs"]]) for entity in entities]
-    named_attributes.extend((relation["name"], relation["attrs"]) for relation in relations)
-    for name, attrs in named_attributes:
-        if len(attrs) > 12:
-            raise SpecError(f"「{name}」有 {len(attrs)} 个属性，最多可有 12 个（含主键）")
-        for label in [name, *attrs]:
-            if len(label) > 24 or not label.isprintable():
-                raise SpecError("实体、联系及属性名称须为 1–24 个可显示字符")
-    for relation in relations:
-        if any(card not in {"1", "m", "n", "p"} for _, card in relation["ends"]):
-            raise SpecError(f"联系“{relation['name']}”的基数须为 1、m、n 或 p")
-
-
-def public_spec(model):
-    names = [entity["name"] for entity in model["ents"]]
-    return {
-        "title": model["title"],
-        "entities": [
-            {"name": entity["name"], "attrs": [{"name": name, "pk": pk} for name, pk in entity["attrs"]]}
-            for entity in model["ents"]
-        ],
-        "relations": [
-            {"name": relation["name"], "entities": [names[index] for index, _ in relation["ends"]],
-             "card": [card for _, card in relation["ends"]], "attrs": relation["attrs"]}
-            for relation in model["rels"]
-        ],
-    }
 
 
 def validate_generated_spec(model):

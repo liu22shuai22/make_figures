@@ -33,7 +33,7 @@ def propose_cardinality(ctx: TurnContext) -> TurnResult:
     from llm_providers import apply_active_to_environ
     from pydantic import ValidationError
 
-    from api import public_spec, validate_web_spec
+    from er_web_spec import public_spec, validate_web_spec
 
     try:
         apply_active_to_environ()
