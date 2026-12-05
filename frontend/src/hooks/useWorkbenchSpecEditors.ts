@@ -57,35 +57,22 @@ export function useWorkbenchSpecEditors({
   copy,
   busy,
 }: Args) {
-  const replaceEntity = (next: EntityDraft) =>
-    setSpec((current) => ({
+  const replaceById = <T extends { id: string }, S extends Record<K, T[]>, K extends keyof S>(
+    setter: Dispatch<SetStateAction<S>>,
+    key: K,
+    next: T,
+  ) => {
+    setter((current) => ({
       ...current,
-      entities: current.entities.map((entity) => (entity.id === next.id ? next : entity)),
+      [key]: (current[key] as T[]).map((item) => (item.id === next.id ? next : item)),
     }))
+  }
 
-  const replaceRelation = (next: RelationDraft) =>
-    setSpec((current) => ({
-      ...current,
-      relations: current.relations.map((relation) => (relation.id === next.id ? next : relation)),
-    }))
-
-  const replaceActor = (next: ActorDraft) =>
-    setUcSpec((current) => ({
-      ...current,
-      actors: current.actors.map((actor) => (actor.id === next.id ? next : actor)),
-    }))
-
-  const replaceUseCase = (next: UseCaseDraft) =>
-    setUcSpec((current) => ({
-      ...current,
-      useCases: current.useCases.map((item) => (item.id === next.id ? next : item)),
-    }))
-
-  const replaceUseCaseLink = (next: UseCaseLinkDraft) =>
-    setUcSpec((current) => ({
-      ...current,
-      links: current.links.map((link) => (link.id === next.id ? next : link)),
-    }))
+  const replaceEntity = (next: EntityDraft) => replaceById(setSpec, 'entities', next)
+  const replaceRelation = (next: RelationDraft) => replaceById(setSpec, 'relations', next)
+  const replaceActor = (next: ActorDraft) => replaceById(setUcSpec, 'actors', next)
+  const replaceUseCase = (next: UseCaseDraft) => replaceById(setUcSpec, 'useCases', next)
+  const replaceUseCaseLink = (next: UseCaseLinkDraft) => replaceById(setUcSpec, 'links', next)
 
   const addActor = () =>
     setUcSpec((current) => ({
@@ -222,16 +209,10 @@ export function useWorkbenchSpecEditors({
     setSpec((current) => ({ ...current, relations: current.relations.filter((relation) => relation.id !== target.id) }))
 
   const replaceSeqParticipant = (next: SequenceParticipantDraft) =>
-    setSeqSpec((current) => ({
-      ...current,
-      participants: current.participants.map((participant) => (participant.id === next.id ? next : participant)),
-    }))
+    replaceById(setSeqSpec, 'participants', next)
 
   const replaceSeqMessage = (next: SequenceMessageDraft) =>
-    setSeqSpec((current) => ({
-      ...current,
-      messages: current.messages.map((message) => (message.id === next.id ? next : message)),
-    }))
+    replaceById(setSeqSpec, 'messages', next)
 
   const addSeqParticipant = (kind: SequenceParticipantKind) =>
     setSeqSpec((current) => ({

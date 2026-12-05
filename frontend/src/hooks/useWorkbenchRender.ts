@@ -152,6 +152,62 @@ export function useWorkbenchRender(args: Args) {
     activeDiagram.current = isSequence ? 'sequence' : isUseCase ? 'usecase' : 'er'
   }, [isSequence, isUseCase])
 
+  /** 三种图共用：登录检查、busy 锁、layoutFeedback、统一 catch/finally */
+  const withRenderLock = useCallback(async (
+    kind: DiagramKind,
+    loginDetail: string,
+    failTitle: string,
+    options: RenderOptions | undefined,
+    run: (targets: {
+      targetFormat: ImageFormat
+      targetRatio: CanvasRatio
+      targetStyle: RenderStyle
+    }) => Promise<boolean>,
+    opts?: {
+      onStart?: () => void
+      /** 时序图并发出图：仅最新一代清理 busy */
+      shouldFinish?: () => boolean
+      ignoreError?: () => boolean
+    },
+  ) => {
+    if (busy.submitting.current) return false
+    if (!token) {
+      setError({ title: copy.current.needLogin, detail: loginDetail, action: 'login' })
+      return false
+    }
+    const targetFormat = options?.format ?? format
+    const targetRatio = options?.ratio ?? ratio
+    const targetStyle = options?.renderStyle ?? renderStyle
+    opts?.onStart?.()
+    busy.submitting.current = true
+    setLoading(true)
+    setError(null)
+    setLayoutFeedback((current) => ({ ...current, [kind]: undefined }))
+    try {
+      return await run({ targetFormat, targetRatio, targetStyle })
+    } catch (caught) {
+      if (options?.signal?.aborted || opts?.ignoreError?.()) return false
+      setLayoutFeedback((current) => ({
+        ...current,
+        [kind]: caught instanceof ApiError ? caught.layoutQuality : undefined,
+      }))
+      const detail = caught instanceof ApiError ? caught.message : ((caught as Error)?.message ?? copy.current.unknownError)
+      const needLogin = caught instanceof ApiError && caught.status === 401
+      setError({
+        title: needLogin ? copy.current.needLogin : failTitle,
+        detail,
+        action: needLogin ? 'login' : undefined,
+        keptPreview: true,
+      })
+      return false
+    } finally {
+      if (!opts?.shouldFinish || opts.shouldFinish()) {
+        busy.submitting.current = false
+        setLoading(false)
+      }
+    }
+  }, [busy, copy, format, ratio, renderStyle, setError, setLayoutFeedback, setLoading, token])
+
   const renderDraft = useCallback(async (
     snapshot: SpecDraft,
     positions?: DiagramPositions,
@@ -160,95 +216,66 @@ export function useWorkbenchRender(args: Args) {
     attributePositions?: [number, number][][],
     options?: RenderOptions,
   ) => {
-    if (busy.submitting.current) return false
-    if (!token) {
-      setError({ title: copy.current.needLogin, detail: copy.current.needLoginRender, action: 'login' })
-      return false
-    }
     if (validateSpec(snapshot).some((issue) => issue.level === 'error')) return false
-    const targetFormat = options?.format ?? format
-    const targetRatio = options?.ratio ?? ratio
-    const targetStyle = options?.renderStyle ?? renderStyle
-    busy.submitting.current = true
-    setLoading(true)
-    setError(null)
-    setLayoutFeedback((current) => ({ ...current, er: undefined }))
-    try {
-      const payload = toJsonSpec(snapshot, positions, relationPositions)
-      if (positions && attributePositions) payload.attributePositions = attributePositions
-      const response = await renderSpec(payload, targetFormat, targetRatio, token, targetStyle, options?.signal)
-      options?.signal?.throwIfAborted()
-      if (commit && !commit()) return false
-      setLayoutFeedback((current) => ({ ...current, er: response.layoutQuality }))
-      const nextPositions = positions && Object.fromEntries(
-        snapshot.entities.map(({ id, name }) => [id, positions[name.trim()]]),
-      )
-      setPositionsById((current) => (current === positionsById ? nextPositions : current))
-      const nextRelationPositions = positions && relationPositions?.some(Boolean)
-        ? Object.fromEntries(snapshot.relations.flatMap(({ id }, index) => {
-            const point = relationPositions[index]
-            return point ? [[id, point]] : []
-          }))
-        : undefined
-      setRelationPositionsById((current) => (current === relationPositionsById ? nextRelationPositions : current))
-      setAttributePositionsById(positions && attributePositions
-        ? Object.fromEntries(
-            snapshot.relations.flatMap((r, i) => r.attrs.map((a, j) => [a.id, attributePositions[i][j]])),
-          )
-        : undefined)
-      const nextResult: RenderResult = {
-        style: { ...targetStyle },
-        format: targetFormat,
-        ratio: targetRatio,
-        signature: `${signatureOf(snapshot, positions, relationPositions, attributePositions)}|${targetFormat}`,
-        renderedAt: Date.now(),
-        overview: response.overview,
-        entities: response.entities,
-        layout: response.layout,
-      }
-      originalResult.current = nextResult
-      setResult(nextResult)
-      setTab((previous) =>
-        previous === 'overview' || response.entities.some((entry) => entry.entity === previous) ? previous : 'overview',
-      )
-      return true
-    } catch (caught) {
-      if (options?.signal?.aborted) return false
-      setLayoutFeedback((current) => ({
-        ...current,
-        er: caught instanceof ApiError ? caught.layoutQuality : undefined,
-      }))
-      const detail = caught instanceof ApiError ? caught.message : ((caught as Error)?.message ?? copy.current.unknownError)
-      const needLogin = caught instanceof ApiError && caught.status === 401
-      setError({
-        title: needLogin ? copy.current.needLogin : copy.current.layoutFailed,
-        detail,
-        action: needLogin ? 'login' : undefined,
-        keptPreview: true,
-      })
-      return false
-    } finally {
-      busy.submitting.current = false
-      setLoading(false)
-    }
+    return withRenderLock(
+      'er',
+      copy.current.needLoginRender,
+      copy.current.layoutFailed,
+      options,
+      async ({ targetFormat, targetRatio, targetStyle }) => {
+        const payload = toJsonSpec(snapshot, positions, relationPositions)
+        if (positions && attributePositions) payload.attributePositions = attributePositions
+        const response = await renderSpec(payload, targetFormat, targetRatio, token!, targetStyle, options?.signal)
+        options?.signal?.throwIfAborted()
+        if (commit && !commit()) return false
+        setLayoutFeedback((current) => ({ ...current, er: response.layoutQuality }))
+        const nextPositions = positions && Object.fromEntries(
+          snapshot.entities.map(({ id, name }) => [id, positions[name.trim()]]),
+        )
+        setPositionsById((current) => (current === positionsById ? nextPositions : current))
+        const nextRelationPositions = positions && relationPositions?.some(Boolean)
+          ? Object.fromEntries(snapshot.relations.flatMap(({ id }, index) => {
+              const point = relationPositions[index]
+              return point ? [[id, point]] : []
+            }))
+          : undefined
+        setRelationPositionsById((current) => (current === relationPositionsById ? nextRelationPositions : current))
+        setAttributePositionsById(positions && attributePositions
+          ? Object.fromEntries(
+              snapshot.relations.flatMap((r, i) => r.attrs.map((a, j) => [a.id, attributePositions[i][j]])),
+            )
+          : undefined)
+        const nextResult: RenderResult = {
+          style: { ...targetStyle },
+          format: targetFormat,
+          ratio: targetRatio,
+          signature: `${signatureOf(snapshot, positions, relationPositions, attributePositions)}|${targetFormat}`,
+          renderedAt: Date.now(),
+          overview: response.overview,
+          entities: response.entities,
+          layout: response.layout,
+        }
+        originalResult.current = nextResult
+        setResult(nextResult)
+        setTab((previous) =>
+          previous === 'overview' || response.entities.some((entry) => entry.entity === previous) ? previous : 'overview',
+        )
+        return true
+      },
+    )
   }, [
-    busy,
     copy,
-    format,
     positionsById,
-    ratio,
     relationPositionsById,
-    renderStyle,
     setAttributePositionsById,
-    setError,
     setLayoutFeedback,
-    setLoading,
     setPositionsById,
     setRelationPositionsById,
     setResult,
     setTab,
     token,
     originalResult,
+    withRenderLock,
   ])
 
   const applyCardinality = useCallback(async (source: SpecDraft, draft: SpecDraft) => {
@@ -297,88 +324,58 @@ export function useWorkbenchRender(args: Args) {
     labelPositions?: RelationPositions,
     options?: RenderOptions,
   ) => {
-    if (busy.submitting.current) return false
-    if (!token) {
-      setError({ title: copy.current.needLogin, detail: copy.current.needLoginUcRender, action: 'login' })
-      return false
-    }
     if (validateUseCaseSpec(snapshot).some((issue) => issue.level === 'error')) return false
-    const targetFormat = options?.format ?? format
-    const targetRatio = options?.ratio ?? ratio
-    const targetStyle = options?.renderStyle ?? renderStyle
-    busy.submitting.current = true
-    setLoading(true)
-    setError(null)
-    setLayoutFeedback((current) => ({ ...current, usecase: undefined }))
-    try {
-      const response = await renderUseCaseSpec(
-        toUseCaseJson(snapshot, positions, labelPositions),
-        targetFormat,
-        targetRatio,
-        token,
-        targetStyle,
-        options?.signal,
-      )
-      options?.signal?.throwIfAborted()
-      if (commit && !commit()) return false
-      setLayoutFeedback((current) => ({ ...current, usecase: response.layoutQuality }))
-      const nodes = [
-        ...snapshot.actors.map(({ id, name }) => ({ id, name })),
-        ...snapshot.useCases.map(({ id, name }) => ({ id, name })),
-      ]
-      const nextPositions = positions && Object.fromEntries(
-        nodes.map(({ id, name }) => [id, positions[name.trim()]]),
-      )
-      setUcPositionsById((current) => (current === ucPositionsById ? nextPositions : current))
-      const nextLabels = labelPositions?.some(Boolean)
-        ? Object.fromEntries(snapshot.dependencies.flatMap(({ id }, index) => {
-            const point = labelPositions[index]
-            return point ? [[id, point]] : []
-          }))
-        : undefined
-      setUcLabelPositionsById((current) => (current === ucLabelPositionsById ? nextLabels : current))
-      const nextResult: RenderResult = {
-        style: { ...targetStyle },
-        format: targetFormat,
-        ratio: targetRatio,
-        signature: `${signatureOfUseCase(snapshot, positions, labelPositions)}|${targetFormat}`,
-        renderedAt: Date.now(),
-        overview: response.overview,
-        entities: response.entities,
-        layout: response.layout,
-      }
-      originalUcResult.current = nextResult
-      setUcResult(nextResult)
-      setTab('overview')
-      return true
-    } catch (caught) {
-      if (options?.signal?.aborted) return false
-      setLayoutFeedback((current) => ({
-        ...current,
-        usecase: caught instanceof ApiError ? caught.layoutQuality : undefined,
-      }))
-      const detail = caught instanceof ApiError ? caught.message : ((caught as Error)?.message ?? copy.current.unknownError)
-      const needLogin = caught instanceof ApiError && caught.status === 401
-      setError({
-        title: needLogin ? copy.current.needLogin : copy.current.ucLayoutFailed,
-        detail,
-        action: needLogin ? 'login' : undefined,
-        keptPreview: true,
-      })
-      return false
-    } finally {
-      busy.submitting.current = false
-      setLoading(false)
-    }
+    return withRenderLock(
+      'usecase',
+      copy.current.needLoginUcRender,
+      copy.current.ucLayoutFailed,
+      options,
+      async ({ targetFormat, targetRatio, targetStyle }) => {
+        const response = await renderUseCaseSpec(
+          toUseCaseJson(snapshot, positions, labelPositions),
+          targetFormat,
+          targetRatio,
+          token!,
+          targetStyle,
+          options?.signal,
+        )
+        options?.signal?.throwIfAborted()
+        if (commit && !commit()) return false
+        setLayoutFeedback((current) => ({ ...current, usecase: response.layoutQuality }))
+        const nodes = [
+          ...snapshot.actors.map(({ id, name }) => ({ id, name })),
+          ...snapshot.useCases.map(({ id, name }) => ({ id, name })),
+        ]
+        const nextPositions = positions && Object.fromEntries(
+          nodes.map(({ id, name }) => [id, positions[name.trim()]]),
+        )
+        setUcPositionsById((current) => (current === ucPositionsById ? nextPositions : current))
+        const nextLabels = labelPositions?.some(Boolean)
+          ? Object.fromEntries(snapshot.dependencies.flatMap(({ id }, index) => {
+              const point = labelPositions[index]
+              return point ? [[id, point]] : []
+            }))
+          : undefined
+        setUcLabelPositionsById((current) => (current === ucLabelPositionsById ? nextLabels : current))
+        const nextResult: RenderResult = {
+          style: { ...targetStyle },
+          format: targetFormat,
+          ratio: targetRatio,
+          signature: `${signatureOfUseCase(snapshot, positions, labelPositions)}|${targetFormat}`,
+          renderedAt: Date.now(),
+          overview: response.overview,
+          entities: response.entities,
+          layout: response.layout,
+        }
+        originalUcResult.current = nextResult
+        setUcResult(nextResult)
+        setTab('overview')
+        return true
+      },
+    )
   }, [
-    busy,
     copy,
-    format,
-    ratio,
-    renderStyle,
-    setError,
     setLayoutFeedback,
-    setLoading,
     setTab,
     setUcLabelPositionsById,
     setUcPositionsById,
@@ -387,6 +384,7 @@ export function useWorkbenchRender(args: Args) {
     ucLabelPositionsById,
     ucPositionsById,
     originalUcResult,
+    withRenderLock,
   ])
 
   const renderSequenceDraft = useCallback(async (
@@ -395,86 +393,60 @@ export function useWorkbenchRender(args: Args) {
     commit?: () => boolean,
     options?: RenderOptions,
   ) => {
-    if (busy.submitting.current) return false
-    if (!token) {
-      setError({ title: copy.current.needLogin, detail: copy.current.needLoginSeqRender, action: 'login' })
-      return false
-    }
     if (validateSequenceSpec(snapshot).some((issue) => issue.level === 'error')) return false
-    const targetFormat = options?.format ?? format
-    const targetRatio = options?.ratio ?? ratio
-    const targetStyle = options?.renderStyle ?? renderStyle
-    const renderGen = ++seqRenderGen.current
-    busy.submitting.current = true
-    setLoading(true)
-    setError(null)
-    setLayoutFeedback((current) => ({ ...current, sequence: undefined }))
-    try {
-      const response = await renderSequenceSpec(
-        toSequenceJson(snapshot, positions),
-        targetFormat,
-        targetRatio,
-        token,
-        targetStyle,
-        options?.signal,
-      )
-      options?.signal?.throwIfAborted()
-      if (renderGen !== seqRenderGen.current) return false
-      if (commit && !commit()) return false
-      setLayoutFeedback((current) => ({ ...current, sequence: response.layoutQuality }))
-      const nextPositions = positions && Object.fromEntries(
-        snapshot.participants.map(({ id, name }) => [id, positions[name.trim()]]),
-      )
-      setSeqPositionsById(nextPositions)
-      const nextResult: RenderResult = {
-        style: { ...targetStyle },
-        format: targetFormat,
-        ratio: targetRatio,
-        signature: `${signatureOfSequence(snapshot, positions)}|${targetFormat}`,
-        renderedAt: Date.now(),
-        overview: response.overview,
-        entities: response.entities,
-        layout: response.layout,
-      }
-      originalSeqResult.current = nextResult
-      setSeqResult(nextResult)
-      setTab('overview')
-      return true
-    } catch (caught) {
-      if (options?.signal?.aborted || renderGen !== seqRenderGen.current) return false
-      setLayoutFeedback((current) => ({
-        ...current,
-        sequence: caught instanceof ApiError ? caught.layoutQuality : undefined,
-      }))
-      const detail = caught instanceof ApiError ? caught.message : ((caught as Error)?.message ?? copy.current.unknownError)
-      const needLogin = caught instanceof ApiError && caught.status === 401
-      setError({
-        title: needLogin ? copy.current.needLogin : copy.current.seqLayoutFailed,
-        detail,
-        action: needLogin ? 'login' : undefined,
-        keptPreview: true,
-      })
-      return false
-    } finally {
-      if (renderGen === seqRenderGen.current) {
-        busy.submitting.current = false
-        setLoading(false)
-      }
-    }
+    let renderGen = 0
+    return withRenderLock(
+      'sequence',
+      copy.current.needLoginSeqRender,
+      copy.current.seqLayoutFailed,
+      options,
+      async ({ targetFormat, targetRatio, targetStyle }) => {
+        const response = await renderSequenceSpec(
+          toSequenceJson(snapshot, positions),
+          targetFormat,
+          targetRatio,
+          token!,
+          targetStyle,
+          options?.signal,
+        )
+        options?.signal?.throwIfAborted()
+        if (renderGen !== seqRenderGen.current) return false
+        if (commit && !commit()) return false
+        setLayoutFeedback((current) => ({ ...current, sequence: response.layoutQuality }))
+        const nextPositions = positions && Object.fromEntries(
+          snapshot.participants.map(({ id, name }) => [id, positions[name.trim()]]),
+        )
+        setSeqPositionsById(nextPositions)
+        const nextResult: RenderResult = {
+          style: { ...targetStyle },
+          format: targetFormat,
+          ratio: targetRatio,
+          signature: `${signatureOfSequence(snapshot, positions)}|${targetFormat}`,
+          renderedAt: Date.now(),
+          overview: response.overview,
+          entities: response.entities,
+          layout: response.layout,
+        }
+        originalSeqResult.current = nextResult
+        setSeqResult(nextResult)
+        setTab('overview')
+        return true
+      },
+      {
+        onStart: () => { renderGen = ++seqRenderGen.current },
+        shouldFinish: () => renderGen === seqRenderGen.current,
+        ignoreError: () => renderGen !== seqRenderGen.current,
+      },
+    )
   }, [
-    busy,
     copy,
-    format,
-    ratio,
-    renderStyle,
-    setError,
     setLayoutFeedback,
-    setLoading,
     setSeqPositionsById,
     setSeqResult,
     setTab,
     token,
     originalSeqResult,
+    withRenderLock,
   ])
 
   const applyRename = useCallback(async (source: EditDraft, draft: EditDraft, kind: 'er' | 'usecase' | 'sequence') => {

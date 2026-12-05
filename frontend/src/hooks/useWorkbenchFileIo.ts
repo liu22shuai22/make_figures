@@ -22,7 +22,7 @@ import type {
   UseCaseSpecDraft,
 } from '../types'
 import type { DraftReview, Notice, WorkbenchError } from '../workbenchTypes'
-import { scrollToPreview } from '../workbenchUi'
+import { loadKindDraft, scrollToPreview } from '../workbenchUi'
 
 type SpecSetter<T> = Dispatch<SetStateAction<T>>
 type PositionsSetter = Dispatch<SetStateAction<DiagramPositions | undefined>>
@@ -184,40 +184,47 @@ export function useWorkbenchFileIo(args: Args) {
         })
         return
       }
-      setDiagramKind('usecase')
-      setUcSpec(parsed.spec)
-      setUcSource('')
-      setUcReview(null)
-      setUcPositionsById(parsed.positionsById)
-      setUcLabelPositionsById(parsed.labelPositionsById)
-      setUcManualOpen(true)
-      setError(null)
-      setTab('overview')
-      lastGeneratedUcSpec.current = parsed.spec
       const nodes = [...parsed.spec.actors, ...parsed.spec.useCases]
       const positions = positionsByName(nodes, parsed.positionsById)
       const canRender = !validateUseCaseSpec(parsed.spec).some((issue) => issue.level === 'error')
       const labels = parsed.spec.dependencies.map(({ id }) => parsed.labelPositionsById?.[id] ?? null)
-      const rendered = token && canRender
-        ? await render.renderUseCaseDraft(parsed.spec, positions, undefined, labels)
-        : false
-      setNotice({
-        title: copy.current.importedUc(
-          file.name,
-          rendered,
-          parsed.spec.actors.length,
-          parsed.spec.useCases.length,
-        ),
-        items: rendered
-          ? parsed.notices
-          : [
-              !canRender ? copy.current.fixLeftFirst :
-                token ? copy.current.specReadyRelayout : copy.current.specReadyLogin,
-              ...parsed.notices,
-            ],
-        action: rendered
-          ? { label: copy.current.viewPreview, run: scrollToPreview }
-          : !token && canRender ? { label: copy.current.goLogin, run: onLogin } : undefined,
+      await loadKindDraft({
+        busy,
+        empty: true,
+        apply: () => {
+          setDiagramKind('usecase')
+          setUcSpec(parsed.spec)
+          setUcSource('')
+          setUcReview(null)
+          setUcPositionsById(parsed.positionsById)
+          setUcLabelPositionsById(parsed.labelPositionsById)
+          setUcManualOpen(true)
+          setError(null)
+          setTab('overview')
+          lastGeneratedUcSpec.current = parsed.spec
+        },
+        render: token && canRender
+          ? () => render.renderUseCaseDraft(parsed.spec, positions, undefined, labels)
+          : undefined,
+        notice: (rendered) => ({
+          title: copy.current.importedUc(
+            file.name,
+            rendered,
+            parsed.spec.actors.length,
+            parsed.spec.useCases.length,
+          ),
+          items: rendered
+            ? parsed.notices
+            : [
+                !canRender ? copy.current.fixLeftFirst :
+                  token ? copy.current.specReadyRelayout : copy.current.specReadyLogin,
+                ...parsed.notices,
+              ],
+          action: rendered
+            ? { label: copy.current.viewPreview, run: scrollToPreview }
+            : !token && canRender ? { label: copy.current.goLogin, run: onLogin } : undefined,
+        }),
+        setNotice,
       })
       return
     }
@@ -232,36 +239,43 @@ export function useWorkbenchFileIo(args: Args) {
         })
         return
       }
-      setDiagramKind('sequence')
-      setSeqSpec(parsed.spec)
-      setSeqSource('')
-      setSeqPositionsById(parsed.positionsById)
-      setSeqManualOpen(true)
-      setError(null)
-      setTab('overview')
-      lastGeneratedSeqSpec.current = parsed.spec
       const canRender = !validateSequenceSpec(parsed.spec).some((issue) => issue.level === 'error')
       const namedPositions = positionsByName(parsed.spec.participants, parsed.positionsById)
-      const rendered = token && canRender
-        ? await render.renderSequenceDraft(parsed.spec, namedPositions)
-        : false
-      setNotice({
-        title: copy.current.importedSeq(
-          file.name,
-          rendered,
-          parsed.spec.participants.length,
-          parsed.spec.messages.length,
-        ),
-        items: rendered
-          ? parsed.notices
-          : [
-              !canRender ? copy.current.fixLeftFirst :
-                token ? copy.current.specReadyRelayout : copy.current.specReadyLogin,
-              ...parsed.notices,
-            ],
-        action: rendered
-          ? { label: copy.current.viewPreview, run: scrollToPreview }
-          : !token && canRender ? { label: copy.current.goLogin, run: onLogin } : undefined,
+      await loadKindDraft({
+        busy,
+        empty: true,
+        apply: () => {
+          setDiagramKind('sequence')
+          setSeqSpec(parsed.spec)
+          setSeqSource('')
+          setSeqPositionsById(parsed.positionsById)
+          setSeqManualOpen(true)
+          setError(null)
+          setTab('overview')
+          lastGeneratedSeqSpec.current = parsed.spec
+        },
+        render: token && canRender
+          ? () => render.renderSequenceDraft(parsed.spec, namedPositions)
+          : undefined,
+        notice: (rendered) => ({
+          title: copy.current.importedSeq(
+            file.name,
+            rendered,
+            parsed.spec.participants.length,
+            parsed.spec.messages.length,
+          ),
+          items: rendered
+            ? parsed.notices
+            : [
+                !canRender ? copy.current.fixLeftFirst :
+                  token ? copy.current.specReadyRelayout : copy.current.specReadyLogin,
+                ...parsed.notices,
+              ],
+          action: rendered
+            ? { label: copy.current.viewPreview, run: scrollToPreview }
+            : !token && canRender ? { label: copy.current.goLogin, run: onLogin } : undefined,
+        }),
+        setNotice,
       })
       return
     }
@@ -275,42 +289,49 @@ export function useWorkbenchFileIo(args: Args) {
       })
       return
     }
-    setDiagramKind('er')
-    setSpec(parsed.spec)
-    setErSource('')
-    setPositionsById(parsed.positionsById)
-    setRelationPositionsById(parsed.relationPositionsById)
-    setAttributePositionsById(parsed.attributePositionsById)
-    setError(null)
-    setTab('overview')
-    lastGeneratedSpec.current = parsed.spec
     const namedPositions = positionsByName(parsed.spec.entities, parsed.positionsById)
     const relationPositions = parsed.spec.relations.map(({ id }) => parsed.relationPositionsById?.[id] ?? null)
-    const rendered = token
-      ? await render.renderDraft(
-          parsed.spec,
-          namedPositions,
-          undefined,
-          relationPositions,
-          attributePoints(parsed.spec, parsed.attributePositionsById),
-        )
-      : false
-    setNotice({
-      title: copy.current.imported(
-        file.name,
-        rendered,
-        parsed.spec.entities.length,
-        parsed.spec.relations.length,
-      ),
-      items: rendered
-        ? parsed.notices
-        : [
-            token ? copy.current.specReadyRender : copy.current.specReadyLogin,
-            ...parsed.notices,
-          ],
-      action: token
-        ? { label: copy.current.viewPreview, run: scrollToPreview }
-        : { label: copy.current.goLogin, run: onLogin },
+    await loadKindDraft({
+      busy,
+      empty: true,
+      apply: () => {
+        setDiagramKind('er')
+        setSpec(parsed.spec)
+        setErSource('')
+        setPositionsById(parsed.positionsById)
+        setRelationPositionsById(parsed.relationPositionsById)
+        setAttributePositionsById(parsed.attributePositionsById)
+        setError(null)
+        setTab('overview')
+        lastGeneratedSpec.current = parsed.spec
+      },
+      render: token
+        ? () => render.renderDraft(
+            parsed.spec,
+            namedPositions,
+            undefined,
+            relationPositions,
+            attributePoints(parsed.spec, parsed.attributePositionsById),
+          )
+        : undefined,
+      notice: (rendered) => ({
+        title: copy.current.imported(
+          file.name,
+          rendered,
+          parsed.spec.entities.length,
+          parsed.spec.relations.length,
+        ),
+        items: rendered
+          ? parsed.notices
+          : [
+              token ? copy.current.specReadyRender : copy.current.specReadyLogin,
+              ...parsed.notices,
+            ],
+        action: token
+          ? { label: copy.current.viewPreview, run: scrollToPreview }
+          : { label: copy.current.goLogin, run: onLogin },
+      }),
+      setNotice,
     })
   }
 

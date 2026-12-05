@@ -473,72 +473,62 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     return renderDraft(snapshot.er.spec, positions, undefined, relationPositions, attributePoints(snapshot.er.spec, snapshot.er.attributePositionsById), snapshot)
   }, [renderDraft, renderUseCaseDraft, renderSequenceDraft, token])
 
-  const applyHydratedSnapshot = useCallback((snapshot: WorkbenchDraftSnapshot) => {
-    setDiagramKind(snapshot.diagramKind)
+  const writeWorkbenchDraftFields = useCallback((
+    snapshot: WorkbenchDraftSnapshot,
+    mode: 'hydrate' | 'blank',
+  ) => {
+    if (mode === 'hydrate') setDiagramKind(snapshot.diagramKind)
     setSpec(snapshot.er.spec)
-    setErSource(snapshot.er.sourceText ?? '')
-    setDescribe(snapshot.er.describe)
-    setPositionsById(snapshot.er.positionsById)
-    setRelationPositionsById(snapshot.er.relationPositionsById)
-    setAttributePositionsById(snapshot.er.attributePositionsById)
+    setErSource(mode === 'hydrate' ? (snapshot.er.sourceText ?? '') : '')
+    setDescribe(mode === 'hydrate' ? snapshot.er.describe : '')
+    setPositionsById(mode === 'hydrate' ? snapshot.er.positionsById : undefined)
+    setRelationPositionsById(mode === 'hydrate' ? snapshot.er.relationPositionsById : undefined)
+    setAttributePositionsById(mode === 'hydrate' ? snapshot.er.attributePositionsById : undefined)
     setUcSpec(snapshot.usecase.spec)
-    setUcSource(snapshot.usecase.sourceText ?? '')
-    setUcDescribe(snapshot.usecase.describe)
-    setUcPositionsById(snapshot.usecase.positionsById)
-    setUcLabelPositionsById(snapshot.usecase.labelPositionsById)
+    setUcSource(mode === 'hydrate' ? (snapshot.usecase.sourceText ?? '') : '')
+    setUcDescribe(mode === 'hydrate' ? snapshot.usecase.describe : '')
+    setUcPositionsById(mode === 'hydrate' ? snapshot.usecase.positionsById : undefined)
+    setUcLabelPositionsById(mode === 'hydrate' ? snapshot.usecase.labelPositionsById : undefined)
     setSeqSpec(snapshot.sequence.spec)
-    setSeqSource(snapshot.sequence.sourceText ?? '')
-    setSeqDescribe(snapshot.sequence.describe)
-    setSeqPositionsById(snapshot.sequence.positionsById)
-    setRenderStyle(snapshot.renderStyle)
-    setFormat(snapshot.format)
-    setRatio(snapshot.ratio)
+    setSeqSource(mode === 'hydrate' ? (snapshot.sequence.sourceText ?? '') : '')
+    setSeqDescribe(mode === 'hydrate' ? snapshot.sequence.describe : '')
+    setSeqPositionsById(mode === 'hydrate' ? snapshot.sequence.positionsById : undefined)
+    if (mode === 'hydrate') {
+      setRenderStyle(snapshot.renderStyle)
+      setFormat(snapshot.format)
+      setRatio(snapshot.ratio)
+      setTab('overview')
+      setManualOpen(!isEmptyErSpec(snapshot.er.spec))
+      setUcManualOpen(!isEmptyUcSpec(snapshot.usecase.spec))
+      setSeqManualOpen(!isEmptySeqSpec(snapshot.sequence.spec))
+      lastGeneratedSpec.current = snapshot.er.spec
+      lastGeneratedUcSpec.current = snapshot.usecase.spec
+      lastGeneratedSeqSpec.current = snapshot.sequence.spec
+    } else {
+      setManualOpen(false)
+      setUcManualOpen(false)
+      setSeqManualOpen(false)
+      lastGeneratedSpec.current = null
+      lastGeneratedUcSpec.current = null
+      lastGeneratedSeqSpec.current = null
+      originalResult.current = null
+      originalUcResult.current = null
+      originalSeqResult.current = null
+    }
     setResult(null)
     setUcResult(null)
     setSeqResult(null)
     setUcReview(null)
     setError(null)
-    setTab('overview')
-    setManualOpen(!isEmptyErSpec(snapshot.er.spec))
-    setUcManualOpen(!isEmptyUcSpec(snapshot.usecase.spec))
-    setSeqManualOpen(!isEmptySeqSpec(snapshot.sequence.spec))
-    lastGeneratedSpec.current = snapshot.er.spec
-    lastGeneratedUcSpec.current = snapshot.usecase.spec
-    lastGeneratedSeqSpec.current = snapshot.sequence.spec
   }, [])
 
+  const applyHydratedSnapshot = useCallback((snapshot: WorkbenchDraftSnapshot) => {
+    writeWorkbenchDraftFields(snapshot, 'hydrate')
+  }, [writeWorkbenchDraftFields])
+
   const resetBlankDraft = useCallback(() => {
-    const blank = emptyWorkbenchSnapshot(diagramKind)
-    setSpec(blank.er.spec)
-    setErSource('')
-    setDescribe('')
-    setPositionsById(undefined)
-    setRelationPositionsById(undefined)
-    setAttributePositionsById(undefined)
-    setUcSpec(blank.usecase.spec)
-    setUcSource('')
-    setUcDescribe('')
-    setUcPositionsById(undefined)
-    setUcLabelPositionsById(undefined)
-    setSeqSpec(blank.sequence.spec)
-    setSeqSource('')
-    setSeqDescribe('')
-    setSeqPositionsById(undefined)
-    setResult(null)
-    setUcResult(null)
-    setSeqResult(null)
-    setUcReview(null)
-    setError(null)
-    setManualOpen(false)
-    setUcManualOpen(false)
-    setSeqManualOpen(false)
-    lastGeneratedSpec.current = null
-    lastGeneratedUcSpec.current = null
-    lastGeneratedSeqSpec.current = null
-    originalResult.current = null
-    originalUcResult.current = null
-    originalSeqResult.current = null
-  }, [diagramKind])
+    writeWorkbenchDraftFields(emptyWorkbenchSnapshot(diagramKind), 'blank')
+  }, [diagramKind, writeWorkbenchDraftFields])
 
   const { draftHint, handleClearLocalDraft } = useWorkbenchDraft({
     username,

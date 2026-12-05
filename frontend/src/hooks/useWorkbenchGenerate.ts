@@ -36,7 +36,7 @@ import {
   type Notice,
   type WorkbenchError,
 } from '../workbenchTypes'
-import { scrollToPreview } from '../workbenchUi'
+import { loadKindDraft, scrollToPreview } from '../workbenchUi'
 
 type Setter<T> = Dispatch<SetStateAction<T>>
 type PositionsSetter = Dispatch<SetStateAction<DiagramPositions | undefined>>
@@ -141,6 +141,9 @@ interface Args {
   ) => void
 }
 
+type ParsedOk<T> = { ok: true; spec: T; notices: string[] }
+type ParsedFail = { ok: false; error: string }
+
 /** 自然语言生成与样例载入 */
 export function useWorkbenchGenerate(args: Args) {
   const {
@@ -208,355 +211,118 @@ export function useWorkbenchGenerate(args: Args) {
 
   const { renderDraft, renderUseCaseDraft, renderSequenceDraft } = render
   const generationController = useRef<AbortController | null>(null)
+  const renderOpts = (): RenderOptions => ({ format, ratio, renderStyle })
 
-  const handleGenerate = useCallback(async () => {
-    if (busy.generatingRef.current || busy.submitting.current) return
-
-    if (diagramKind === 'usecase') {
-      if (!token) {
-        setUcDescribeError(null)
-        setError({ title: copy.current.needLogin, detail: copy.current.needLoginUcGen, action: 'login' })
-        return
-      }
-      const text = ucDescribe.trim()
-      const submittedVersion = descriptionVersion.current
-      const length = Array.from(text).length
-      if (length === 0) {
-        setUcDescribeError(copy.current.describeEmptyUc)
-        return
-      }
-      if (length > DESCRIBE_LIMIT) {
-        setUcDescribeError(copy.current.describeOver(DESCRIBE_LIMIT, length))
-        return
-      }
-      if (!emptyUcDraft && ucSpec !== lastGeneratedUcSpec.current) {
-        const summary = copy.current.summaryUc(ucSpec.actors.length, ucSpec.useCases.length)
-        const confirmed = window.confirm(copy.current.confirmReplaceUc(summary))
-        if (!confirmed) {
-          setNotice({ title: copy.current.cancelledKeep, items: [] })
-          return
-        }
-      }
-
-      const controller = new AbortController()
-      generationController.current = controller
-      busy.generatingRef.current = true
-      setGenerating(true)
-      setUcDescribeError(null)
-      setError(null)
-      setNotice(null)
-      try {
-        const { spec: rawSpec, reviewNotes, acceptance } = await generateUseCaseSpec(text, token, controller.signal)
-        controller.signal.throwIfAborted()
-        const parsed = parseUseCaseSpec(rawSpec)
-        if (!parsed.ok) {
-          setError({
-            title: copy.current.modelSpecBad,
-            detail: parsed.error || copy.current.adjustRetry,
-            action: 'channel',
-            keptPreview: true,
-          })
-          return
-        }
-        const review = requestUseCaseReview(text, parsed.spec, token, copy.current.reviewUnavailable)
-        let cancelled = false
-        const adoptSpec = () => {
-          setUcSpec(parsed.spec)
-          setUcSource(text)
-          retainAcceptance('usecase', acceptance, parsed.spec, text)
-          attachUseCaseReview(text, parsed.spec, review)
-          lastGeneratedUcSpec.current = parsed.spec
-          setUcPositionsById(undefined)
-          setUcLabelPositionsById(undefined)
-          setUcManualOpen(true)
-          setTab('overview')
-        }
-        if (acceptance?.status === 'rejected_structure') {
-          setError({ title: copy.current.modelSpecBad, detail: acceptance.findings.map((f) => f.message).join('；'), keptPreview: true })
-        }
-        const rendered = acceptance?.status === 'rejected_structure' ? false : await renderUseCaseDraft(parsed.spec, undefined, () => {
-          controller.signal.throwIfAborted()
-          if (
-            currentUcSpec.current !== ucSpec &&
-            !window.confirm(copy.current.confirmReplaceWhileWaiting)
-          ) {
-            cancelled = true
-            return false
-          }
-          adoptSpec()
-          return true
-        }, undefined, { format, ratio, renderStyle, signal: controller.signal })
-        controller.signal.throwIfAborted()
-        if (cancelled) {
-          setNotice({ title: copy.current.cancelledKeepDraft, items: [] })
-          return
-        }
-        const needsRestore = !rendered && (!emptyUcDraft || currentUcSpec.current !== ucSpec)
-        if (!rendered && !needsRestore) adoptSpec()
-        if (rendered && descriptionVersion.current === submittedVersion) setUcDescribe('')
-        setNotice({
-          title: copy.current.genUcDone(rendered, parsed.spec.actors.length, parsed.spec.useCases.length),
-          items: [
-            rendered
-              ? copy.current.nextScene
-              : needsRestore
-                ? copy.current.newSpecNotRendered
-                : copy.current.specInForm,
-            ...reviewNotes.map((note) => copy.current.pendingConfirm(note)),
-            ...parsed.notices,
-          ],
-          action: rendered
-            ? {
-                label: copy.current.viewResult,
-                run: scrollToPreview,
-              }
-            : needsRestore ? {
-                label: copy.current.loadGenerated,
-                run: () => {
-                  if (busy.submitting.current || busy.generatingRef.current || !window.confirm(copy.current.confirmLoadGenerated)) return
-                  adoptSpec()
-                  setNotice({ title: copy.current.loadedUcSpec, items: [...reviewNotes.map((note) => copy.current.pendingConfirm(note)), ...parsed.notices] })
-                },
-              } : undefined,
-        })
-      } catch (caught) {
-        if (controller.signal.aborted) {
-          setNotice({ title: copy.current.generationStopped, items: [copy.current.generationStopHint] })
-          return
-        }
-        const detail = caught instanceof ApiError ? caught.message : ((caught as Error)?.message ?? copy.current.unknownError)
-        const needLogin = caught instanceof ApiError && caught.status === 401
-        setError({
-          title: needLogin ? copy.current.needLogin : copy.current.genFailed,
-          detail,
-          action: needLogin ? 'login' : 'channel',
-          keptPreview: true,
-        })
-      } finally {
-        generationController.current = null
-        busy.generatingRef.current = false
-        setGenerating(false)
-      }
-      return
-    }
-
-    if (diagramKind === 'sequence') {
-      if (!token) {
-        setSeqDescribeError(null)
-        setError({ title: copy.current.needLogin, detail: copy.current.needLoginSeqGen, action: 'login' })
-        return
-      }
-      const text = seqDescribe.trim()
-      const submittedVersion = descriptionVersion.current
-      const length = Array.from(text).length
-      if (length === 0) {
-        setSeqDescribeError(copy.current.describeEmptySeq)
-        return
-      }
-      if (length > DESCRIBE_LIMIT) {
-        setSeqDescribeError(copy.current.describeOver(DESCRIBE_LIMIT, length))
-        return
-      }
-      if (!emptySeqDraft && seqSpec !== lastGeneratedSeqSpec.current) {
-        const summary = copy.current.summarySeq(seqSpec.participants.length, seqSpec.messages.length)
-        const confirmed = window.confirm(copy.current.confirmReplaceSeq(summary))
-        if (!confirmed) {
-          setNotice({ title: copy.current.cancelledKeep, items: [] })
-          return
-        }
-      }
-
-      const controller = new AbortController()
-      generationController.current = controller
-      busy.generatingRef.current = true
-      setGenerating(true)
-      setSeqDescribeError(null)
-      setError(null)
-      setNotice(null)
-      try {
-        const { spec: rawSpec, acceptance } = await generateSequenceSpec(text, token, controller.signal)
-        controller.signal.throwIfAborted()
-        const parsed = parseSequenceSpec(rawSpec)
-        if (!parsed.ok) {
-          setError({
-            title: copy.current.modelSpecBad,
-            detail: parsed.error || copy.current.adjustRetry,
-            action: 'channel',
-            keptPreview: true,
-          })
-          return
-        }
-        let cancelled = false
-        const adoptSpec = () => {
-          setSeqSpec(parsed.spec)
-          setSeqSource(text)
-          lastGeneratedSeqSpec.current = parsed.spec
-          setSeqManualOpen(true)
-          setTab('overview')
-        }
-        if (acceptance?.status === 'rejected_structure') {
-          setError({ title: copy.current.modelSpecBad, detail: acceptance.findings.map((f) => f.message).join('；'), keptPreview: true })
-        }
-        const rendered = acceptance?.status === 'rejected_structure' ? false : await renderSequenceDraft(parsed.spec, undefined, () => {
-          controller.signal.throwIfAborted()
-          if (
-            currentSeqSpec.current !== seqSpec &&
-            !window.confirm(copy.current.confirmReplaceWhileWaiting)
-          ) {
-            cancelled = true
-            return false
-          }
-          setSeqPositionsById(undefined)
-          adoptSpec()
-          return true
-        }, { format, ratio, renderStyle, signal: controller.signal })
-        controller.signal.throwIfAborted()
-        if (cancelled) {
-          setNotice({ title: copy.current.cancelledKeepDraft, items: [] })
-          return
-        }
-        const needsRestore = !rendered && (!emptySeqDraft || currentSeqSpec.current !== seqSpec)
-        if (!rendered && !needsRestore) adoptSpec()
-        if (rendered && descriptionVersion.current === submittedVersion) setSeqDescribe('')
-        setNotice({
-          title: copy.current.genSeqDone(rendered, parsed.spec.participants.length, parsed.spec.messages.length),
-          items: [
-            rendered
-              ? copy.current.nextSeq
-              : needsRestore
-                ? copy.current.newSpecNotRendered
-                : copy.current.specInForm,
-            ...parsed.notices,
-          ],
-          action: rendered
-            ? {
-                label: copy.current.viewResult,
-                run: scrollToPreview,
-              }
-            : needsRestore ? {
-                label: copy.current.loadGenerated,
-                run: () => {
-                  if (busy.submitting.current || busy.generatingRef.current || !window.confirm(copy.current.confirmLoadGenerated)) return
-                  adoptSpec()
-                  setNotice({ title: copy.current.loadedSeqSpec, items: [...parsed.notices] })
-                },
-              } : undefined,
-        })
-      } catch (caught) {
-        if (controller.signal.aborted) {
-          setNotice({ title: copy.current.generationStopped, items: [copy.current.generationStopHint] })
-          return
-        }
-        const detail = caught instanceof ApiError ? caught.message : ((caught as Error)?.message ?? copy.current.unknownError)
-        const needLogin = caught instanceof ApiError && caught.status === 401
-        setError({
-          title: needLogin ? copy.current.needLogin : copy.current.genFailed,
-          detail,
-          action: needLogin ? 'login' : 'channel',
-          keptPreview: true,
-        })
-      } finally {
-        generationController.current = null
-        busy.generatingRef.current = false
-        setGenerating(false)
-      }
-      return
-    }
-
+  const runGenerate = useCallback(async <T,>(cfg: {
+    setDescribeError: Setter<string | null>
+    loginDetail: string
+    text: string
+    emptyMsg: string
+    shouldConfirmReplace: boolean
+    confirmReplace: () => boolean
+    request: (signal: AbortSignal) => Promise<{
+      rawSpec: unknown
+      reviewNotes?: string[]
+      acceptance?: Acceptance
+    }>
+    parse: (raw: unknown) => ParsedOk<T> | ParsedFail
+    formatParseError?: (error: string) => string
+    prepare?: (parsed: ParsedOk<T>, text: string) => void
+    adopt: (parsed: ParsedOk<T>, text: string, acceptance: Acceptance | undefined) => void
+    /** 提交前额外副作用（如清 positions） */
+    beforeAdoptInCommit?: () => void
+    /** commit 成功后额外副作用（如记 lastGenerated） */
+    afterAdoptInCommit?: (parsed: ParsedOk<T>) => void
+    renderWithCommit: (
+      spec: T,
+      commit: () => boolean,
+      signal: AbortSignal,
+    ) => Promise<boolean>
+    isDraftUnchanged: () => boolean
+    emptyForRestore: boolean
+    clearDescribe: () => void
+    buildNotice: (args: {
+      rendered: boolean
+      needsRestore: boolean
+      parsed: ParsedOk<T>
+      reviewNotes: string[]
+      adopt: () => void
+    }) => Notice
+  }) => {
     if (!token) {
-      setDescribeError(null)
-      setError({ title: copy.current.needLogin, detail: copy.current.needLoginErGen, action: 'login' })
+      cfg.setDescribeError(null)
+      setError({ title: copy.current.needLogin, detail: cfg.loginDetail, action: 'login' })
       return
     }
-
-    const text = describe.trim()
+    const text = cfg.text.trim()
     const submittedVersion = descriptionVersion.current
     const length = Array.from(text).length
     if (length === 0) {
-      setDescribeError(copy.current.describeEmptyEr)
+      cfg.setDescribeError(cfg.emptyMsg)
       return
     }
     if (length > DESCRIBE_LIMIT) {
-      setDescribeError(copy.current.describeOver(DESCRIBE_LIMIT, length))
+      cfg.setDescribeError(copy.current.describeOver(DESCRIBE_LIMIT, length))
       return
     }
-    if (!emptyDraft && (spec !== lastGeneratedSpec.current || savedPositions)) {
-      const summary = copy.current.summaryEr(spec.entities.length, spec.relations.length)
-      const confirmed = window.confirm(copy.current.confirmReplaceEr(summary))
-      if (!confirmed) {
-        setNotice({ title: copy.current.cancelledKeep, items: [] })
-        return
-      }
+    if (cfg.shouldConfirmReplace && !cfg.confirmReplace()) {
+      setNotice({ title: copy.current.cancelledKeep, items: [] })
+      return
     }
 
     const controller = new AbortController()
     generationController.current = controller
     busy.generatingRef.current = true
     setGenerating(true)
-    setDescribeError(null)
+    cfg.setDescribeError(null)
     setError(null)
     setNotice(null)
     try {
-      const { spec: rawSpec, acceptance } = await generateSpec(text, token, controller.signal)
+      const { rawSpec, reviewNotes = [], acceptance } = await cfg.request(controller.signal)
       controller.signal.throwIfAborted()
-      const parsed = parseSpec(rawSpec)
+      const parsed = cfg.parse(rawSpec)
       if (!parsed.ok) {
+        const detail = (cfg.formatParseError?.(parsed.error) ?? parsed.error) || copy.current.adjustRetry
         setError({
           title: copy.current.modelSpecBad,
-          detail: parsed.error.replace(/\s*当前草稿和预览都已保留。?\s*$/, '').trim() || copy.current.adjustRetry,
+          detail,
           action: 'channel',
           keptPreview: true,
         })
         return
       }
+      cfg.prepare?.(parsed, text)
       let cancelled = false
-      const adoptSpec = () => {
-        setSpec(parsed.spec)
-        setErSource(text)
-        retainAcceptance('er', acceptance, parsed.spec, text)
-        setPositionsById(undefined)
-        setRelationPositionsById(undefined)
-        setAttributePositionsById(undefined)
-        setTab('overview')
-      }
+      const adopt = () => cfg.adopt(parsed, text, acceptance)
       if (acceptance?.status === 'rejected_structure') {
-        setError({ title: copy.current.modelSpecBad, detail: acceptance.findings.map((f) => f.message).join('；'), keptPreview: true })
+        setError({
+          title: copy.current.modelSpecBad,
+          detail: acceptance.findings.map((f) => f.message).join('；'),
+          keptPreview: true,
+        })
       }
-      const rendered = acceptance?.status === 'rejected_structure' ? false : await renderDraft(parsed.spec, undefined, () => {
-        controller.signal.throwIfAborted()
-        if (currentSpec.current !== spec && !window.confirm(copy.current.confirmReplaceWhileWaiting)) {
-          cancelled = true
-          return false
-        }
-        adoptSpec()
-        lastGeneratedSpec.current = parsed.spec
-        return true
-      }, undefined, undefined, { format, ratio, renderStyle, signal: controller.signal })
+      const rendered = acceptance?.status === 'rejected_structure'
+        ? false
+        : await cfg.renderWithCommit(parsed.spec, () => {
+            controller.signal.throwIfAborted()
+            if (!cfg.isDraftUnchanged() && !window.confirm(copy.current.confirmReplaceWhileWaiting)) {
+              cancelled = true
+              return false
+            }
+            cfg.beforeAdoptInCommit?.()
+            adopt()
+            cfg.afterAdoptInCommit?.(parsed)
+            return true
+          }, controller.signal)
       controller.signal.throwIfAborted()
       if (cancelled) {
         setNotice({ title: copy.current.cancelledKeepDraft, items: [] })
         return
       }
-      const needsRestore = !rendered && (!emptyDraft || currentSpec.current !== spec)
-      if (!rendered && !needsRestore) adoptSpec()
-      if (rendered && descriptionVersion.current === submittedVersion) setDescribe('')
-      setNotice({
-        title: copy.current.genErDone(rendered, parsed.spec.entities.length, parsed.spec.relations.length),
-        items: [rendered ? copy.current.nextSystem : needsRestore ? copy.current.newSpecNotRendered : copy.current.specKept, ...parsed.notices],
-        action: rendered
-          ? {
-              label: copy.current.viewResult,
-              run: scrollToPreview,
-            }
-          : needsRestore ? {
-              label: copy.current.loadGenerated,
-              run: () => {
-                if (busy.submitting.current || busy.generatingRef.current || !window.confirm(copy.current.confirmLoadGenerated)) return
-                adoptSpec()
-                setNotice({ title: copy.current.loadedErSpec, items: [...parsed.notices] })
-              },
-            } : undefined,
-      })
+      const needsRestore = !rendered && (!cfg.emptyForRestore || !cfg.isDraftUnchanged())
+      if (!rendered && !needsRestore) adopt()
+      if (rendered && descriptionVersion.current === submittedVersion) cfg.clearDescribe()
+      setNotice(cfg.buildNotice({ rendered, needsRestore, parsed, reviewNotes, adopt }))
     } catch (caught) {
       if (controller.signal.aborted) {
         setNotice({ title: copy.current.generationStopped, items: [copy.current.generationStopHint] })
@@ -575,6 +341,186 @@ export function useWorkbenchGenerate(args: Args) {
       busy.generatingRef.current = false
       setGenerating(false)
     }
+  }, [busy, copy, descriptionVersion, setError, setGenerating, setNotice, token])
+
+  const handleGenerate = useCallback(async () => {
+    if (busy.generatingRef.current || busy.submitting.current) return
+    const opts = { ...renderOpts(), signal: undefined as AbortSignal | undefined }
+
+    if (diagramKind === 'usecase') {
+      await runGenerate<UseCaseSpecDraft>({
+        setDescribeError: setUcDescribeError,
+        loginDetail: copy.current.needLoginUcGen,
+        text: ucDescribe,
+        emptyMsg: copy.current.describeEmptyUc,
+        shouldConfirmReplace: !emptyUcDraft && ucSpec !== lastGeneratedUcSpec.current,
+        confirmReplace: () => {
+          const summary = copy.current.summaryUc(ucSpec.actors.length, ucSpec.useCases.length)
+          return window.confirm(copy.current.confirmReplaceUc(summary))
+        },
+        request: async (signal) => {
+          const { spec: rawSpec, reviewNotes, acceptance } = await generateUseCaseSpec(textOr(ucDescribe), token!, signal)
+          return { rawSpec, reviewNotes, acceptance }
+        },
+        parse: parseUseCaseSpec,
+        adopt: (parsed, text, acceptance) => {
+          const review = requestUseCaseReview(text, parsed.spec, token!, copy.current.reviewUnavailable)
+          setUcSpec(parsed.spec)
+          setUcSource(text)
+          retainAcceptance('usecase', acceptance, parsed.spec, text)
+          attachUseCaseReview(text, parsed.spec, review)
+          lastGeneratedUcSpec.current = parsed.spec
+          setUcPositionsById(undefined)
+          setUcLabelPositionsById(undefined)
+          setUcManualOpen(true)
+          setTab('overview')
+        },
+        renderWithCommit: (next, commit, signal) =>
+          renderUseCaseDraft(next, undefined, commit, undefined, { ...opts, signal }),
+        isDraftUnchanged: () => currentUcSpec.current === ucSpec,
+        emptyForRestore: emptyUcDraft,
+        clearDescribe: () => setUcDescribe(''),
+        buildNotice: ({ rendered, needsRestore, parsed, reviewNotes, adopt }) => ({
+          title: copy.current.genUcDone(rendered, parsed.spec.actors.length, parsed.spec.useCases.length),
+          items: [
+            rendered
+              ? copy.current.nextScene
+              : needsRestore
+                ? copy.current.newSpecNotRendered
+                : copy.current.specInForm,
+            ...reviewNotes.map((note) => copy.current.pendingConfirm(note)),
+            ...parsed.notices,
+          ],
+          action: rendered
+            ? { label: copy.current.viewResult, run: scrollToPreview }
+            : needsRestore
+              ? {
+                  label: copy.current.loadGenerated,
+                  run: () => {
+                    if (busy.submitting.current || busy.generatingRef.current || !window.confirm(copy.current.confirmLoadGenerated)) return
+                    adopt()
+                    setNotice({
+                      title: copy.current.loadedUcSpec,
+                      items: [...reviewNotes.map((note) => copy.current.pendingConfirm(note)), ...parsed.notices],
+                    })
+                  },
+                }
+              : undefined,
+        }),
+      })
+      return
+    }
+
+    if (diagramKind === 'sequence') {
+      await runGenerate<SequenceSpecDraft>({
+        setDescribeError: setSeqDescribeError,
+        loginDetail: copy.current.needLoginSeqGen,
+        text: seqDescribe,
+        emptyMsg: copy.current.describeEmptySeq,
+        shouldConfirmReplace: !emptySeqDraft && seqSpec !== lastGeneratedSeqSpec.current,
+        confirmReplace: () => {
+          const summary = copy.current.summarySeq(seqSpec.participants.length, seqSpec.messages.length)
+          return window.confirm(copy.current.confirmReplaceSeq(summary))
+        },
+        request: async (signal) => {
+          const { spec: rawSpec, acceptance } = await generateSequenceSpec(textOr(seqDescribe), token!, signal)
+          return { rawSpec, acceptance }
+        },
+        parse: parseSequenceSpec,
+        adopt: (parsed, text) => {
+          setSeqSpec(parsed.spec)
+          setSeqSource(text)
+          lastGeneratedSeqSpec.current = parsed.spec
+          setSeqManualOpen(true)
+          setTab('overview')
+        },
+        beforeAdoptInCommit: () => setSeqPositionsById(undefined),
+        renderWithCommit: (next, commit, signal) =>
+          renderSequenceDraft(next, undefined, commit, { ...opts, signal }),
+        isDraftUnchanged: () => currentSeqSpec.current === seqSpec,
+        emptyForRestore: emptySeqDraft,
+        clearDescribe: () => setSeqDescribe(''),
+        buildNotice: ({ rendered, needsRestore, parsed, adopt }) => ({
+          title: copy.current.genSeqDone(rendered, parsed.spec.participants.length, parsed.spec.messages.length),
+          items: [
+            rendered
+              ? copy.current.nextSeq
+              : needsRestore
+                ? copy.current.newSpecNotRendered
+                : copy.current.specInForm,
+            ...parsed.notices,
+          ],
+          action: rendered
+            ? { label: copy.current.viewResult, run: scrollToPreview }
+            : needsRestore
+              ? {
+                  label: copy.current.loadGenerated,
+                  run: () => {
+                    if (busy.submitting.current || busy.generatingRef.current || !window.confirm(copy.current.confirmLoadGenerated)) return
+                    adopt()
+                    setNotice({ title: copy.current.loadedSeqSpec, items: [...parsed.notices] })
+                  },
+                }
+              : undefined,
+        }),
+      })
+      return
+    }
+
+    await runGenerate<SpecDraft>({
+      setDescribeError,
+      loginDetail: copy.current.needLoginErGen,
+      text: describe,
+      emptyMsg: copy.current.describeEmptyEr,
+      shouldConfirmReplace: !emptyDraft && (spec !== lastGeneratedSpec.current || !!savedPositions),
+      confirmReplace: () => {
+        const summary = copy.current.summaryEr(spec.entities.length, spec.relations.length)
+        return window.confirm(copy.current.confirmReplaceEr(summary))
+      },
+      request: async (signal) => {
+        const { spec: rawSpec, acceptance } = await generateSpec(textOr(describe), token!, signal)
+        return { rawSpec, acceptance }
+      },
+      parse: parseSpec,
+      formatParseError: (error) =>
+        error.replace(/\s*当前草稿和预览都已保留。?\s*$/, '').trim(),
+      adopt: (parsed, text, acceptance) => {
+        setSpec(parsed.spec)
+        setErSource(text)
+        retainAcceptance('er', acceptance, parsed.spec, text)
+        setPositionsById(undefined)
+        setRelationPositionsById(undefined)
+        setAttributePositionsById(undefined)
+        setTab('overview')
+      },
+      afterAdoptInCommit: (parsed) => {
+        lastGeneratedSpec.current = parsed.spec
+      },
+      renderWithCommit: (next, commit, signal) =>
+        renderDraft(next, undefined, commit, undefined, undefined, { ...opts, signal }),
+      isDraftUnchanged: () => currentSpec.current === spec,
+      emptyForRestore: emptyDraft,
+      clearDescribe: () => setDescribe(''),
+      buildNotice: ({ rendered, needsRestore, parsed, adopt }) => ({
+        title: copy.current.genErDone(rendered, parsed.spec.entities.length, parsed.spec.relations.length),
+        items: [
+          rendered ? copy.current.nextSystem : needsRestore ? copy.current.newSpecNotRendered : copy.current.specKept,
+          ...parsed.notices,
+        ],
+        action: rendered
+          ? { label: copy.current.viewResult, run: scrollToPreview }
+          : needsRestore
+            ? {
+                label: copy.current.loadGenerated,
+                run: () => {
+                  if (busy.submitting.current || busy.generatingRef.current || !window.confirm(copy.current.confirmLoadGenerated)) return
+                  adopt()
+                  setNotice({ title: copy.current.loadedErSpec, items: [...parsed.notices] })
+                },
+              }
+            : undefined,
+      }),
+    })
   }, [
     attachUseCaseReview,
     busy,
@@ -583,7 +529,6 @@ export function useWorkbenchGenerate(args: Args) {
     currentSpec,
     currentUcSpec,
     describe,
-    descriptionVersion,
     diagramKind,
     emptyDraft,
     emptySeqDraft,
@@ -598,6 +543,7 @@ export function useWorkbenchGenerate(args: Args) {
     renderStyle,
     renderUseCaseDraft,
     retainAcceptance,
+    runGenerate,
     savedPositions,
     seqDescribe,
     seqSpec,
@@ -605,8 +551,6 @@ export function useWorkbenchGenerate(args: Args) {
     setDescribe,
     setDescribeError,
     setErSource,
-    setError,
-    setGenerating,
     setNotice,
     setPositionsById,
     setRelationPositionsById,
@@ -631,124 +575,123 @@ export function useWorkbenchGenerate(args: Args) {
     ucSpec,
   ])
 
+  const sampleLoginOrPreview = (): Notice['action'] =>
+    token
+      ? { label: copy.current.viewPreview, run: scrollToPreview }
+      : { label: copy.current.goLogin, run: onLogin }
+
   const loadErSample = async () => {
-    if (busy.generatingRef.current || busy.submitting.current) return
-    if (!emptyErDraft) {
-      const summary = copy.current.summaryEr(spec.entities.length, spec.relations.length)
-      const confirmed = window.confirm(copy.current.confirmSampleEr(summary))
-      if (!confirmed) {
-        setNotice({ title: copy.current.cancelledKeep, items: [] })
-        return
-      }
-    }
     const sample = readSample()
-    setDiagramKind('er')
-    setSpec(sample.spec)
-    setErSource('')
-    setPositionsById(undefined)
-    setRelationPositionsById(undefined)
-    setAttributePositionsById(undefined)
-    setResult(null)
-    setError(null)
-    setTab('overview')
-    lastGeneratedSpec.current = sample.spec
-    const rendered = token ? await renderDraft(sample.spec) : false
-    setNotice({
-      title: rendered
-        ? copy.current.sampleLoadedEr(true, sample.spec.entities.length, sample.spec.relations.length)
-        : copy.current.sampleLoadedEr(false, sample.spec.entities.length, sample.spec.relations.length),
-      items: rendered
-        ? sample.notices
-        : [token ? copy.current.specReadyRender : copy.current.specReadyLogin, ...sample.notices],
-      action: token
-        ? {
-            label: copy.current.viewPreview,
-            run: scrollToPreview,
-          }
-        : { label: copy.current.goLogin, run: onLogin },
+    await loadKindDraft({
+      busy,
+      empty: emptyErDraft,
+      confirm: () => {
+        const summary = copy.current.summaryEr(spec.entities.length, spec.relations.length)
+        return window.confirm(copy.current.confirmSampleEr(summary))
+      },
+      onCancel: () => setNotice({ title: copy.current.cancelledKeep, items: [] }),
+      apply: () => {
+        setDiagramKind('er')
+        setSpec(sample.spec)
+        setErSource('')
+        setPositionsById(undefined)
+        setRelationPositionsById(undefined)
+        setAttributePositionsById(undefined)
+        setResult(null)
+        setError(null)
+        setTab('overview')
+        lastGeneratedSpec.current = sample.spec
+      },
+      render: token ? () => renderDraft(sample.spec) : undefined,
+      notice: (rendered) => ({
+        title: copy.current.sampleLoadedEr(rendered, sample.spec.entities.length, sample.spec.relations.length),
+        items: rendered
+          ? sample.notices
+          : [token ? copy.current.specReadyRender : copy.current.specReadyLogin, ...sample.notices],
+        action: sampleLoginOrPreview(),
+      }),
+      setNotice,
     })
   }
 
   const loadUseCaseSample = async () => {
-    if (busy.generatingRef.current || busy.submitting.current) return
-    if (!emptyUcDraft) {
-      const summary = copy.current.summaryUc(ucSpec.actors.length, ucSpec.useCases.length)
-      const confirmed = window.confirm(copy.current.confirmSampleUc(summary))
-      if (!confirmed) {
-        setNotice({ title: copy.current.cancelledKeep, items: [] })
-        return
-      }
-    }
     const sample = readUseCaseSample()
-    setDiagramKind('usecase')
-    setUcSpec(sample.spec)
-    setUcSource('')
-    setUcReview(null)
-    setUcPositionsById(undefined)
-    setUcLabelPositionsById(undefined)
-    setUcManualOpen(true)
-    setUcResult(null)
-    setError(null)
-    lastGeneratedUcSpec.current = sample.spec
-    const rendered = token ? await renderUseCaseDraft(sample.spec) : false
-    const depCount = sample.spec.dependencies.length
-    setNotice({
-      title: rendered
-        ? copy.current.sampleLoadedUc(true, sample.spec.actors.length, sample.spec.useCases.length)
-        : copy.current.sampleLoadedUcDetail(
-            sample.spec.actors.length,
-            sample.spec.useCases.length,
-            sample.spec.links.length,
-            depCount,
-          ),
-      items: rendered
-        ? sample.notices
-        : [token ? copy.current.specReadyRelayout : copy.current.specReadyLogin, ...sample.notices],
-      action: token
-        ? {
-            label: copy.current.viewPreview,
-            run: scrollToPreview,
-          }
-        : { label: copy.current.goLogin, run: onLogin },
+    await loadKindDraft({
+      busy,
+      empty: emptyUcDraft,
+      confirm: () => {
+        const summary = copy.current.summaryUc(ucSpec.actors.length, ucSpec.useCases.length)
+        return window.confirm(copy.current.confirmSampleUc(summary))
+      },
+      onCancel: () => setNotice({ title: copy.current.cancelledKeep, items: [] }),
+      apply: () => {
+        setDiagramKind('usecase')
+        setUcSpec(sample.spec)
+        setUcSource('')
+        setUcReview(null)
+        setUcPositionsById(undefined)
+        setUcLabelPositionsById(undefined)
+        setUcManualOpen(true)
+        setUcResult(null)
+        setError(null)
+        lastGeneratedUcSpec.current = sample.spec
+      },
+      render: token ? () => renderUseCaseDraft(sample.spec) : undefined,
+      notice: (rendered) => {
+        const depCount = sample.spec.dependencies.length
+        return {
+          title: rendered
+            ? copy.current.sampleLoadedUc(true, sample.spec.actors.length, sample.spec.useCases.length)
+            : copy.current.sampleLoadedUcDetail(
+                sample.spec.actors.length,
+                sample.spec.useCases.length,
+                sample.spec.links.length,
+                depCount,
+              ),
+          items: rendered
+            ? sample.notices
+            : [token ? copy.current.specReadyRelayout : copy.current.specReadyLogin, ...sample.notices],
+          action: sampleLoginOrPreview(),
+        }
+      },
+      setNotice,
     })
   }
 
   const loadSequenceSample = async () => {
-    if (busy.generatingRef.current || busy.submitting.current) return
-    if (!emptySeqDraft) {
-      const summary = copy.current.summarySeq(seqSpec.participants.length, seqSpec.messages.length)
-      const confirmed = window.confirm(copy.current.confirmSampleSeq(summary))
-      if (!confirmed) {
-        setNotice({ title: copy.current.cancelledKeep, items: [] })
-        return
-      }
-    }
     const sample = readSequenceSample()
-    setDiagramKind('sequence')
-    setSeqSpec(sample.spec)
-    setSeqSource('')
-    setSeqPositionsById(undefined)
-    setSeqManualOpen(true)
-    setSeqResult(null)
-    setError(null)
-    setTab('overview')
-    lastGeneratedSeqSpec.current = sample.spec
-    const rendered = token ? await renderSequenceDraft(sample.spec) : false
-    setNotice({
-      title: copy.current.sampleLoadedSeq(
-        rendered,
-        sample.spec.participants.length,
-        sample.spec.messages.length,
-      ),
-      items: rendered
-        ? sample.notices
-        : [token ? copy.current.specReadyRelayout : copy.current.specReadyLogin, ...sample.notices],
-      action: token
-        ? {
-            label: copy.current.viewPreview,
-            run: scrollToPreview,
-          }
-        : { label: copy.current.goLogin, run: onLogin },
+    await loadKindDraft({
+      busy,
+      empty: emptySeqDraft,
+      confirm: () => {
+        const summary = copy.current.summarySeq(seqSpec.participants.length, seqSpec.messages.length)
+        return window.confirm(copy.current.confirmSampleSeq(summary))
+      },
+      onCancel: () => setNotice({ title: copy.current.cancelledKeep, items: [] }),
+      apply: () => {
+        setDiagramKind('sequence')
+        setSeqSpec(sample.spec)
+        setSeqSource('')
+        setSeqPositionsById(undefined)
+        setSeqManualOpen(true)
+        setSeqResult(null)
+        setError(null)
+        setTab('overview')
+        lastGeneratedSeqSpec.current = sample.spec
+      },
+      render: token ? () => renderSequenceDraft(sample.spec) : undefined,
+      notice: (rendered) => ({
+        title: copy.current.sampleLoadedSeq(
+          rendered,
+          sample.spec.participants.length,
+          sample.spec.messages.length,
+        ),
+        items: rendered
+          ? sample.notices
+          : [token ? copy.current.specReadyRelayout : copy.current.specReadyLogin, ...sample.notices],
+        action: sampleLoginOrPreview(),
+      }),
+      setNotice,
     })
   }
 
@@ -770,4 +713,8 @@ export function useWorkbenchGenerate(args: Args) {
     loadSequenceSample,
     stopGeneration,
   }
+}
+
+function textOr(value: string) {
+  return value.trim()
 }
