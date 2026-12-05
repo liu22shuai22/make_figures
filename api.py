@@ -626,7 +626,7 @@ def generate_interaction(request, kind, generator, rules):
     from llm_providers import apply_active_to_environ
     from spec_acceptance import accept_spec
 
-    label = "参与者或用例" if kind == "usecase" else "参与者或消息"
+    label = {"flow": "节点或连线", "usecase": "参与者或用例", "sequence": "参与者或消息"}[kind]
     apply_active_to_environ()
     try:
         _, public = generator(
@@ -647,7 +647,15 @@ def generate_interaction(request, kind, generator, rules):
     except LLMError as error:
         logger.warning("%s generation failed: %s", kind, error)
         raise HTTPException(502, str(error)) from None
+    if kind == "flow":
+        return {"spec": public}
     return {"spec": public, "acceptance": accept_spec(request.text, public, kind)}
+
+
+@app.post("/api/generate-flow", dependencies=[Depends(require_render_account)])
+def generate_flow(request: GenerateRequest):
+    from flow_generator import flow_from_text
+    return generate_interaction(request, "flow", flow_from_text, "")
 
 
 @app.post("/api/generate-usecase", dependencies=[Depends(require_render_account)])

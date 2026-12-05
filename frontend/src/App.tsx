@@ -68,6 +68,8 @@ import { emptyKindRecord } from './kindState'
 interface AppProps {
   /** 欢迎页传来的一次性指令：聚焦描述框，或载入选课样例 */
   command?: WorkbenchCommand | null
+  selectedKind?: { kind: DiagramKind; nonce: number }
+  onFlow?: () => void
   onHome: () => void
   onUsage: () => void
   onLogin: () => void
@@ -79,7 +81,7 @@ interface AppProps {
   onReview: () => void
 }
 
-export default function App({ command, onHome, onUsage, onLogin, username, token, onOpenApiPlatform, onAssistantDraft, onReview }: AppProps) {
+export default function App({ command, selectedKind, onFlow, onHome, onUsage, onLogin, username, token, onOpenApiPlatform, onAssistantDraft, onReview }: AppProps) {
   const { app: t } = useLocale()
   const [acceptances, setAcceptances] = useState<Partial<Record<DiagramKind, { acceptance: Acceptance; report: SkillReport }>>>({})
   const [layoutFeedback, setLayoutFeedback] = useState<Partial<Record<DiagramKind, LayoutQuality>>>({})
@@ -542,6 +544,10 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     ))
   }
 
+  useEffect(() => {
+    if (selectedKind) changeDiagramKind(selectedKind.kind)
+  }, [selectedKind])
+
   const {
     handleGenerate,
     handleLoadSample,
@@ -754,6 +760,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   return (
     <div className="app">
       <WorkbenchTopbar
+        onFlow={onFlow}
         diagramKind={diagramKind}
         generating={generating}
         onStopGeneration={stopGeneration}

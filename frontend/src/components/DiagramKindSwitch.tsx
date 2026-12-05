@@ -2,13 +2,14 @@ import type { DiagramKind } from '../types'
 import { useLocale } from '../LocaleContext'
 
 interface Props {
-  value: DiagramKind
+  value: DiagramKind | "flow"
   onChange: (kind: DiagramKind) => void
+  onFlow?: () => void
   disabled?: boolean
 }
 
-export default function DiagramKindSwitch({ value, onChange, disabled }: Props) {
-  const { app: t } = useLocale()
+export default function DiagramKindSwitch({ value, onChange, disabled, onFlow }: Props) {
+  const { locale, app: t } = useLocale()
   const options: { id: DiagramKind; label: string }[] = [
     { id: 'er', label: 'E-R' },
     { id: 'usecase', label: t.kindUsecase },
@@ -33,6 +34,18 @@ export default function DiagramKindSwitch({ value, onChange, disabled }: Props) 
           </button>
         )
       })}
+      {onFlow && (
+        <button
+          type="button"
+          className={'kind-switch-btn' + (value === 'flow' ? ' is-on' : '')}
+          aria-pressed={value === 'flow'}
+          disabled={disabled}
+          onClick={onFlow}
+          data-testid="kind-flow"
+        >
+          {locale === 'zh' ? '流程图' : 'Flow'}
+        </button>
+      )}
     </div>
   )
 }

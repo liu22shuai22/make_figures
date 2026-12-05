@@ -8,7 +8,7 @@ import type { ProviderPublic } from '../providersApi'
 import type { DiagramKind } from '../types'
 
 interface WorkbenchTopbarProps {
-  diagramKind: DiagramKind
+  diagramKind: DiagramKind | 'flow'
   generating: boolean
   loading: boolean
   emptyDraft: boolean
@@ -17,6 +17,9 @@ interface WorkbenchTopbarProps {
   activeChannel: ProviderPublic | null
   username: string | null
   fileInput: RefObject<HTMLInputElement>
+  /** 流程图等本地即时预览可不显示「重新排版」 */
+  showRender?: boolean
+  onFlow?: () => void
   onHome: () => void
   onDiagramKindChange: (kind: DiagramKind) => void
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
@@ -37,6 +40,8 @@ export default function WorkbenchTopbar({
   activeChannel,
   username,
   fileInput,
+  showRender = true,
+  onFlow,
   onHome,
   onDiagramKindChange,
   onFileChange,
@@ -46,7 +51,17 @@ export default function WorkbenchTopbar({
   onUsage,
   onLogin,
 }: WorkbenchTopbarProps) {
-  const { app: t } = useLocale()
+  const { locale, app: t } = useLocale()
+  const subtitle =
+    diagramKind === 'flow'
+      ? locale === 'zh'
+        ? '描述业务，生成可编辑的流程图'
+        : 'Describe a process, edit an exportable flowchart'
+      : diagramKind === 'usecase'
+        ? t.workbenchSubUc
+        : diagramKind === 'sequence'
+          ? t.workbenchSubSeq
+          : t.workbenchSubEr
 
   return (
     <header className="topbar">
@@ -63,11 +78,12 @@ export default function WorkbenchTopbar({
         <BrandMark />
         <div className="brand-text">
           <h1>{t.workbenchTitle}</h1>
-          <p>{diagramKind === 'usecase' ? t.workbenchSubUc : diagramKind === 'sequence' ? t.workbenchSubSeq : t.workbenchSubEr}</p>
+          <p>{subtitle}</p>
         </div>
       </a>
 
       <DiagramKindSwitch
+        onFlow={onFlow}
         value={diagramKind}
         onChange={onDiagramKindChange}
         disabled={generating || loading}
@@ -91,7 +107,7 @@ export default function WorkbenchTopbar({
         )}
 
         {generating && <button type="button" className="btn" onClick={onStopGeneration} data-testid="stop-generation">{t.stopGeneration}</button>}
-        {!emptyDraft && (
+        {showRender && !emptyDraft && (
           <button
             type="button"
             className={loading || generating ? 'btn btn-primary is-busy' : blocked ? 'btn' : 'btn btn-primary'}

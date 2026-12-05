@@ -594,6 +594,12 @@ export async function renderUseCaseSpec(
 }
 
 /** POST /api/generate-sequence → { spec } */
+export function generateFlowSpec(text: string, token: string, signal?: AbortSignal) {
+  return postGenerate('/api/generate-flow', text, token, signal, {
+    missingLabel: '流程图', emptySpecLabel: '流程图 spec', replaceErLabel: '流程图',
+  })
+}
+
 export async function generateSequenceSpec(text: string, token: string, signal?: AbortSignal): Promise<{ spec: unknown; acceptance?: Acceptance }> {
   return postGenerate('/api/generate-sequence', text, token, signal, {
     missingLabel: '时序图',

@@ -10,7 +10,7 @@ import type { Theme } from './theme'
 import { LocaleProvider, useLocale } from './LocaleContext'
 import { clearSession, loadSession, logoutSession, verifySession } from './auth'
 import type { AuthSession } from './auth'
-import type { WorkbenchCommand } from './types'
+import type { DiagramKind, WorkbenchCommand } from './types'
 
 const TokenUsage = lazy(() => import('./TokenUsage'))
 const ApiPlatform = lazy(() => import('./ApiPlatform'))
@@ -32,6 +32,8 @@ const container = document.getElementById('root')
 if (!container) throw new Error('找不到 #root 挂载点')
 
 const WORKBENCH = '/workbench'
+const FLOW = '/workbench/flow'
+const FlowWorkbench = lazy(() => import('./FlowWorkbench'))
 const USAGE = '/usage'
 const API_PLATFORM = '/api-platform'
 const LOGIN = '/login'
@@ -40,13 +42,13 @@ const HOME = '/'
 
 const normalize = (pathname: string) => {
   const path = pathname.replace(/\/+$/, '')
-  if (path === WORKBENCH || path === USAGE || path === API_PLATFORM || path === LOGIN || path === REGISTER) {
+  if (path === FLOW || path === WORKBENCH || path === USAGE || path === API_PLATFORM || path === LOGIN || path === REGISTER) {
     return path
   }
   return HOME
 }
 
-type Route = typeof HOME | typeof WORKBENCH | typeof USAGE | typeof API_PLATFORM | typeof LOGIN | typeof REGISTER
+type Route = typeof FLOW | typeof HOME | typeof WORKBENCH | typeof USAGE | typeof API_PLATFORM | typeof LOGIN | typeof REGISTER
 function Root() {
   const { locale, welcome, app } = useLocale()
   const [route, setRoute] = useState<Route>(() => normalize(window.location.pathname))
@@ -57,6 +59,7 @@ function Root() {
   const [reviewRequest, setReviewRequest] = useState<{ nonce: number; token?: string }>()
   const [assistantDraft, setAssistantDraft] = useState<AssistantDraft>()
   const [assistantTarget, setAssistantTarget] = useState<string>()
+  const [selectedKind, setSelectedKind] = useState<{ kind: DiagramKind; nonce: number }>()
   const nonce = useRef(0)
 
   // 首帧对齐 index.html 里预设的 data-theme，避免闪一下浅色
@@ -82,7 +85,7 @@ function Root() {
       return
     }
     document.title =
-      route === USAGE
+      route === FLOW ? (locale === 'zh' ? '流程图工作台' : 'Flowchart workbench') : route === USAGE
         ? app.usage.pageTitle
         : route === API_PLATFORM
           ? app.api.pageTitle
@@ -180,6 +183,8 @@ function Root() {
       <div hidden={route !== WORKBENCH}>
         <App
           command={command}
+          selectedKind={selectedKind}
+          onFlow={() => go(FLOW)}
           onHome={() => go(HOME)}
           onUsage={() => go(USAGE)}
           onLogin={() => go(LOGIN)}
@@ -190,7 +195,7 @@ function Root() {
           onReview={() => { setReviewRequest({ nonce: Date.now(), token: auth?.token }); setAssistantOpen(true) }}
         />
       </div>
-      <div hidden={route !== HOME && route !== WORKBENCH}>
+      <div hidden={route !== HOME && route !== WORKBENCH && route !== FLOW}>
         <AiAssistant
           reviewRequest={reviewRequest}
           key={auth?.token ?? 'guest'}
@@ -199,13 +204,13 @@ function Root() {
           onOpenChange={setAssistantOpen}
           workbench={assistantDraft}
           token={auth?.token}
-          variant={route === WORKBENCH ? 'workbench' : 'welcome'}
+          variant={route === WORKBENCH || route === FLOW ? 'workbench' : 'welcome'}
           onStart={() => {
             setAssistantOpen(false)
             go(WORKBENCH, 'focus')
           }}
           onSample={() => go(WORKBENCH, 'sample')}
-          onOpen={() => go(route === WORKBENCH ? HOME : WORKBENCH)}
+          onOpen={() => go(route === WORKBENCH || route === FLOW ? HOME : WORKBENCH)}
           onLocate={(id) => {
             setAssistantOpen(false)
             setAssistantTarget(id)
@@ -214,6 +219,21 @@ function Root() {
         />
       </div>
       <Suspense fallback={<RouteFallback />}>
+        <div hidden={route !== FLOW}>
+          <FlowWorkbench
+            key={auth?.username}
+            token={auth?.token}
+            username={auth?.username ?? null}
+            onKind={(kind) => {
+              setSelectedKind({ kind, nonce: ++nonce.current })
+              go(WORKBENCH)
+            }}
+            onHome={() => go(HOME)}
+            onLogin={() => go(LOGIN)}
+            onChannel={() => go(API_PLATFORM)}
+            onUsage={() => go(USAGE)}
+          />
+        </div>
         {route === USAGE && <TokenUsage onBack={() => go(WORKBENCH)} />}
         {route === API_PLATFORM && (
           <ApiPlatform
