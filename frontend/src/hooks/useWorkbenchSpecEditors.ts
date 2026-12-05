@@ -10,7 +10,6 @@ import {
   newUseCase,
   newUseCaseDep,
   newUseCaseLink,
-  uniqueName as uniqueUseCaseName,
 } from '../usecaseSpec'
 import type {
   ActorDraft,
@@ -79,7 +78,7 @@ export function useWorkbenchSpecEditors({
       ...current,
       actors: [
         ...current.actors,
-        newActor(uniqueUseCaseName(copy.current.actorDefault, current.actors.map((actor) => actor.name))),
+        newActor(uniqueName(copy.current.actorDefault, current.actors.map((actor) => actor.name))),
       ],
     }))
 
@@ -105,7 +104,7 @@ export function useWorkbenchSpecEditors({
       ...current,
       useCases: [
         ...current.useCases,
-        newUseCase(uniqueUseCaseName(copy.current.useCaseDefault, current.useCases.map((item) => item.name))),
+        newUseCase(uniqueName(copy.current.useCaseDefault, current.useCases.map((item) => item.name))),
       ],
     }))
 

@@ -56,11 +56,11 @@ export const tokens = (counts: Counts) => counts.input_tokens + counts.output_to
 
 const EMPTY: Counts = { input_tokens: 0, output_tokens: 0, calls: 0, unreported_calls: 0 }
 
-export function emptyCounts(): Counts {
+function emptyCounts(): Counts {
   return { ...EMPTY }
 }
 
-export function addCounts(a: Counts, b: Counts): Counts {
+function addCounts(a: Counts, b: Counts): Counts {
   return {
     input_tokens: a.input_tokens + b.input_tokens,
     output_tokens: a.output_tokens + b.output_tokens,

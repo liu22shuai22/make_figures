@@ -1,5 +1,4 @@
 import type {
-  DiagramKind,
   DiagramPositions,
   SequenceJsonSpec,
   SequenceMessageDraft,
@@ -8,6 +7,8 @@ import type {
   SequenceParticipantKind,
   SequenceSpecDraft,
 } from './types'
+import { isObject, toText } from './draftHelpers'
+import { parsePositions } from './spec'
 
 export const SEQUENCE_LIMITS = {
   participants: 12,
@@ -17,15 +18,6 @@ export const SEQUENCE_LIMITS = {
 
 let seq = 0
 const uid = (prefix: string) => `${prefix}-${++seq}`
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const toText = (value: unknown): string => {
-  if (typeof value === 'string') return value.trim()
-  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
-  return ''
-}
 
 function parseParticipantKind(value: unknown): SequenceParticipantKind {
   const raw = toText(value).toLowerCase()
@@ -69,38 +61,9 @@ export const newSequenceMessage = (
   type,
 })
 
-const SEQ_COORD_LIMIT = 48
-
-function parseNamedPositions(
-  raw: unknown,
-  nodes: SequenceParticipantDraft[],
-): DiagramPositions | undefined {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !nodes.length) return undefined
-  const source = raw as Record<string, unknown>
-  const byName = new Map(nodes.map((node) => [node.name.trim(), node.id]))
-  if (Object.keys(source).length !== nodes.length) return undefined
-  const positions: DiagramPositions = {}
-  for (const [name, point] of Object.entries(source)) {
-    const id = byName.get(name)
-    if (!id || !Array.isArray(point) || point.length !== 2) return undefined
-    if (!point.every((value) => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= SEQ_COORD_LIMIT)) {
-      return undefined
-    }
-    positions[id] = [point[0], point[1]]
-  }
-  return positions
-}
-
 type ParseOutcome =
   | { ok: true; spec: SequenceSpecDraft; notices: string[]; positionsById?: DiagramPositions }
   | { ok: false; error: string }
-
-export function detectSequenceKind(raw: unknown): DiagramKind | undefined {
-  if (!isObject(raw)) return undefined
-  if (raw.kind === 'sequence') return 'sequence'
-  if (Array.isArray(raw.participants) && Array.isArray(raw.messages)) return 'sequence'
-  return undefined
-}
 
 export function parseSequenceSpec(raw: unknown): ParseOutcome {
   if (!isObject(raw)) {
@@ -196,7 +159,7 @@ export function parseSequenceSpec(raw: unknown): ParseOutcome {
   }
 
   const title = toText(raw.title) || '时序图'
-  const positionsById = parseNamedPositions(raw.positions, participants)
+  const positionsById = parsePositions(raw.positions, participants)
   if (raw.positions !== undefined && !positionsById) {
     notices.push('布局坐标无效或与当前参与者不一致，将使用自动排版。')
   }

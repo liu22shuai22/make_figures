@@ -2,7 +2,7 @@ import type { ChangeEvent, Dispatch, MutableRefObject, SetStateAction } from 're
 import { ApiError, renderSpec, renderSequenceSpec, renderUseCaseSpec } from '../api'
 import type { AppCopy } from '../appLocale'
 import { downloadDataUrl, downloadText, safeFileName } from '../download'
-import { attributePoints, parseSpec, positionsByName, toJsonSpec } from '../spec'
+import { attributePoints, parseSpec, positionsByName, toJsonSpec, validateSpec } from '../spec'
 import { parseSequenceSpec, toSequenceJson, validateSequenceSpec } from '../sequenceSpec'
 import {
   detectDiagramKind,
@@ -291,6 +291,7 @@ export function useWorkbenchFileIo(args: Args) {
     }
     const namedPositions = positionsByName(parsed.spec.entities, parsed.positionsById)
     const relationPositions = parsed.spec.relations.map(({ id }) => parsed.relationPositionsById?.[id] ?? null)
+    const canRender = !validateSpec(parsed.spec).some((issue) => issue.level === 'error')
     await loadKindDraft({
       busy,
       empty: true,
@@ -305,7 +306,7 @@ export function useWorkbenchFileIo(args: Args) {
         setTab('overview')
         lastGeneratedSpec.current = parsed.spec
       },
-      render: token
+      render: token && canRender
         ? () => render.renderDraft(
             parsed.spec,
             namedPositions,
@@ -324,12 +325,13 @@ export function useWorkbenchFileIo(args: Args) {
         items: rendered
           ? parsed.notices
           : [
-              token ? copy.current.specReadyRender : copy.current.specReadyLogin,
+              !canRender ? copy.current.fixLeftFirst :
+                token ? copy.current.specReadyRender : copy.current.specReadyLogin,
               ...parsed.notices,
             ],
-        action: token
+        action: rendered
           ? { label: copy.current.viewPreview, run: scrollToPreview }
-          : { label: copy.current.goLogin, run: onLogin },
+          : !token && canRender ? { label: copy.current.goLogin, run: onLogin } : undefined,
       }),
       setNotice,
     })

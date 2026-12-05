@@ -580,16 +580,32 @@ export function useWorkbenchGenerate(args: Args) {
       ? { label: copy.current.viewPreview, run: scrollToPreview }
       : { label: copy.current.goLogin, run: onLogin }
 
+  const loadSampleDraft = (opts: {
+    empty: boolean
+    confirm: () => boolean
+    apply: () => void
+    render?: () => Promise<boolean>
+    notice: (rendered: boolean) => Notice
+  }) =>
+    loadKindDraft({
+      busy,
+      empty: opts.empty,
+      confirm: opts.confirm,
+      onCancel: () => setNotice({ title: copy.current.cancelledKeep, items: [] }),
+      apply: opts.apply,
+      render: opts.render,
+      notice: opts.notice,
+      setNotice,
+    })
+
   const loadErSample = async () => {
     const sample = readSample()
-    await loadKindDraft({
-      busy,
+    await loadSampleDraft({
       empty: emptyErDraft,
       confirm: () => {
         const summary = copy.current.summaryEr(spec.entities.length, spec.relations.length)
         return window.confirm(copy.current.confirmSampleEr(summary))
       },
-      onCancel: () => setNotice({ title: copy.current.cancelledKeep, items: [] }),
       apply: () => {
         setDiagramKind('er')
         setSpec(sample.spec)
@@ -610,20 +626,17 @@ export function useWorkbenchGenerate(args: Args) {
           : [token ? copy.current.specReadyRender : copy.current.specReadyLogin, ...sample.notices],
         action: sampleLoginOrPreview(),
       }),
-      setNotice,
     })
   }
 
   const loadUseCaseSample = async () => {
     const sample = readUseCaseSample()
-    await loadKindDraft({
-      busy,
+    await loadSampleDraft({
       empty: emptyUcDraft,
       confirm: () => {
         const summary = copy.current.summaryUc(ucSpec.actors.length, ucSpec.useCases.length)
         return window.confirm(copy.current.confirmSampleUc(summary))
       },
-      onCancel: () => setNotice({ title: copy.current.cancelledKeep, items: [] }),
       apply: () => {
         setDiagramKind('usecase')
         setUcSpec(sample.spec)
@@ -654,20 +667,17 @@ export function useWorkbenchGenerate(args: Args) {
           action: sampleLoginOrPreview(),
         }
       },
-      setNotice,
     })
   }
 
   const loadSequenceSample = async () => {
     const sample = readSequenceSample()
-    await loadKindDraft({
-      busy,
+    await loadSampleDraft({
       empty: emptySeqDraft,
       confirm: () => {
         const summary = copy.current.summarySeq(seqSpec.participants.length, seqSpec.messages.length)
         return window.confirm(copy.current.confirmSampleSeq(summary))
       },
-      onCancel: () => setNotice({ title: copy.current.cancelledKeep, items: [] }),
       apply: () => {
         setDiagramKind('sequence')
         setSeqSpec(sample.spec)
@@ -691,7 +701,6 @@ export function useWorkbenchGenerate(args: Args) {
           : [token ? copy.current.specReadyRelayout : copy.current.specReadyLogin, ...sample.notices],
         action: sampleLoginOrPreview(),
       }),
-      setNotice,
     })
   }
 

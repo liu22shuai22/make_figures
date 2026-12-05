@@ -8,6 +8,7 @@ import type {
   RelationDraft,
   SpecDraft,
 } from './types'
+import { charLength, isObject, toText, uniqueName } from './draftHelpers'
 
 /** 与后端 api.py / er_generator.py 的限制保持一致，便于在本地提前拦下会被 422 拒绝的规格 */
 export const LIMITS = {
@@ -21,16 +22,7 @@ export const LIMITS = {
 let seq = 0
 const uid = (prefix: string) => `${prefix}-${++seq}`
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const toText = (value: unknown): string => {
-  if (typeof value === 'string') return value.trim()
-  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
-  return ''
-}
-
-const charLength = (text: string) => Array.from(text).length
+export { uniqueName }
 
 const CARDINALITIES = new Set<string>(['1', 'm', 'n', 'p'])
 
@@ -417,14 +409,6 @@ export function validateSpec(spec: SpecDraft): Issue[] {
   }
 
   return issues
-}
-
-/** 新建实体 / 联系时用，保证名字初始不重复 */
-export function uniqueName(base: string, taken: string[]): string {
-  if (!taken.includes(base)) return base
-  let index = 2
-  while (taken.includes(`${base}${index}`)) index += 1
-  return `${base}${index}`
 }
 
 export const newAttr = (name = '', pk = false): AttrDraft => ({ id: uid('attr'), name, pk })

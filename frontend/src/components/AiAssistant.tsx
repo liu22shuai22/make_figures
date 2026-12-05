@@ -102,6 +102,77 @@ function ThinkingBlock({
   )
 }
 
+/** 用例图 / 时序图共用的本地结构检查面板（与 ER 的 ModelAssistant 分离）。 */
+function LocalStructureReview({
+  title,
+  ariaLabel,
+  localRules,
+  issues,
+  emptyHint,
+  okHint,
+  hasContent,
+  structError,
+  structHint,
+  locateLabel,
+  onLocate,
+  footerHint,
+  skillsLabel,
+  onOpenSkills,
+}: {
+  title: string
+  ariaLabel: string
+  localRules: string
+  issues: AssistantDraft['issues']
+  emptyHint: string
+  okHint: string
+  hasContent: boolean
+  structError: string
+  structHint: string
+  locateLabel: string
+  onLocate: (id: string) => void
+  footerHint?: string
+  skillsLabel?: string
+  onOpenSkills?: () => void
+}) {
+  return (
+    <section className="ai-review-panel" aria-label={ariaLabel}>
+      <div className="ai-review-head">
+        <strong>{title}</strong>
+        <span className="ai-review-tag">{localRules}</span>
+      </div>
+      {issues.length ? (
+        <ul className="ai-review-list">
+          {issues.map((issue, index) => (
+            <li key={index} className="ai-review-item">
+              <span className={'ai-review-badge is-' + (issue.level === 'error' ? 'error' : 'hint')}>
+                {issue.level === 'error' ? structError : structHint}
+              </span>
+              <span className="ai-review-message">{issue.message}</span>
+              {issue.targetId ? (
+                <button
+                  type="button"
+                  className="ai-skills-btn"
+                  onClick={() => onLocate(issue.targetId!)}
+                >
+                  {locateLabel}
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="ai-review-hint">{hasContent ? okHint : emptyHint}</p>
+      )}
+      {footerHint ? <p className="ai-review-hint">{footerHint}</p> : null}
+      {skillsLabel && onOpenSkills ? (
+        <button type="button" className="ai-skills-btn" onClick={onOpenSkills}>
+          {skillsLabel}
+        </button>
+      ) : null}
+    </section>
+  )
+}
+
 let messageSeq = 0
 function nextId() {
   messageSeq += 1
@@ -110,19 +181,25 @@ function nextId() {
 
 type RecordTone = 'ok' | 'warn' | 'fail'
 
+const FAIL_STATUSES = new Set(['error', 'internal', 'timeout', 'llm', 'config', 'shape'])
+const WARN_STATUSES = new Set([
+  'auth', 'blocked', 'not_workbench', 'diagram_kind', 'no_relation', 'no_binary', 'busy', 'refused', 'no_match',
+])
+
 function toolSteps(steps: AssistantStep[]) {
   return steps.filter((step) => step.stage === 'tool')
 }
 
+function stepTone(status: string): RecordTone {
+  if (FAIL_STATUSES.has(status)) return 'fail'
+  if (WARN_STATUSES.has(status)) return 'warn'
+  return 'ok'
+}
+
 function recordTone(steps: AssistantStep[]): RecordTone {
   const statuses = toolSteps(steps).map((step) => step.status)
-  if (statuses.some((status) => ['error', 'internal', 'timeout', 'llm', 'config', 'shape'].includes(status))) {
-    return 'fail'
-  }
-  if (statuses.some((status) =>
-    ['auth', 'blocked', 'not_workbench', 'diagram_kind', 'no_relation', 'no_binary', 'busy', 'refused', 'no_match'].includes(status))) {
-    return 'warn'
-  }
+  if (statuses.some((status) => FAIL_STATUSES.has(status))) return 'fail'
+  if (statuses.some((status) => WARN_STATUSES.has(status))) return 'warn'
   return 'ok'
 }
 
@@ -130,14 +207,6 @@ function recordElapsed(steps: AssistantStep[]) {
   if (!steps.length) return 0
   const last = steps[steps.length - 1]
   return last.startMs + last.durationMs
-}
-
-function stepTone(status: string): RecordTone {
-  if (['error', 'internal', 'timeout', 'llm', 'config', 'shape'].includes(status)) return 'fail'
-  if (['auth', 'blocked', 'not_workbench', 'diagram_kind', 'no_relation', 'no_binary', 'busy', 'refused', 'no_match'].includes(status)) {
-    return 'warn'
-  }
-  return 'ok'
 }
 
 function formatRecordWhen(
@@ -810,76 +879,37 @@ export default function AiAssistant({
                 </section>
               ) : null}
               {variant === 'workbench' && workbench?.diagramKind === 'usecase' ? (
-                <section className="ai-review-panel" aria-label={a.reviewAria}>
-                  <div className="ai-review-head">
-                    <strong>{a.usecaseReviewTitle}</strong>
-                    <span className="ai-review-tag">{a.localRules}</span>
-                  </div>
-                  {workbench.issues.length ? (
-                    <ul className="ai-review-list">
-                      {workbench.issues.map((issue, index) => (
-                        <li key={index} className="ai-review-item">
-                          <span className={'ai-review-badge is-' + (issue.level === 'error' ? 'error' : 'hint')}>
-                            {issue.level === 'error' ? a.structError : a.structHint}
-                          </span>
-                          <span className="ai-review-message">{issue.message}</span>
-                          {issue.targetId ? (
-                            <button
-                              type="button"
-                              className="ai-skills-btn"
-                              onClick={() => onLocate(issue.targetId!)}
-                            >
-                              {a.locate}
-                            </button>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="ai-review-hint">
-                      {workbench.useCaseCount ? a.usecaseReviewOk : a.usecaseReviewEmpty}
-                    </p>
-                  )}
-                </section>
+                <LocalStructureReview
+                  title={a.usecaseReviewTitle}
+                  ariaLabel={a.reviewAria}
+                  localRules={a.localRules}
+                  issues={workbench.issues}
+                  emptyHint={a.usecaseReviewEmpty}
+                  okHint={a.usecaseReviewOk}
+                  hasContent={!!workbench.useCaseCount}
+                  structError={a.structError}
+                  structHint={a.structHint}
+                  locateLabel={a.locate}
+                  onLocate={onLocate}
+                />
               ) : null}
               {variant === 'workbench' && workbench?.diagramKind === 'sequence' ? (
-                <section className="ai-review-panel" aria-label={a.reviewAria}>
-                  <div className="ai-review-head">
-                    <strong>{a.sequenceReviewTitle}</strong>
-                    <span className="ai-review-tag">{a.localRules}</span>
-                  </div>
-                  {workbench.issues.length ? (
-                    <ul className="ai-review-list">
-                      {workbench.issues.map((issue, index) => (
-                        <li key={index} className="ai-review-item">
-                          <span className={'ai-review-badge is-' + (issue.level === 'error' ? 'error' : 'hint')}>
-                            {issue.level === 'error' ? a.structError : a.structHint}
-                          </span>
-                          <span className="ai-review-message">{issue.message}</span>
-                          {issue.targetId ? (
-                            <button
-                              type="button"
-                              className="ai-skills-btn"
-                              onClick={() => onLocate(issue.targetId!)}
-                            >
-                              {a.locate}
-                            </button>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="ai-review-hint">
-                      {workbench.sequenceCount
-                        ? a.sequenceReviewOk
-                        : a.sequenceReviewEmpty}
-                    </p>
-                  )}
-                  <p className="ai-review-hint">{a.sequenceReviewHint}</p>
-                  {token && !!workbench.sequenceCount && (
-                    <button type="button" className="ai-skills-btn" onClick={() => setView('skills')}>{a.tabSkills}</button>
-                  )}
-                </section>
+                <LocalStructureReview
+                  title={a.sequenceReviewTitle}
+                  ariaLabel={a.reviewAria}
+                  localRules={a.localRules}
+                  issues={workbench.issues}
+                  emptyHint={a.sequenceReviewEmpty}
+                  okHint={a.sequenceReviewOk}
+                  hasContent={!!workbench.sequenceCount}
+                  structError={a.structError}
+                  structHint={a.structHint}
+                  locateLabel={a.locate}
+                  onLocate={onLocate}
+                  footerHint={a.sequenceReviewHint}
+                  skillsLabel={token && workbench.sequenceCount ? a.tabSkills : undefined}
+                  onOpenSkills={token && workbench.sequenceCount ? () => setView('skills') : undefined}
+                />
               ) : null}
               {variant === 'workbench' && workbench?.spec && workbench.diagramKind !== 'usecase' && workbench.diagramKind !== 'sequence' ? (
                 <ModelAssistant

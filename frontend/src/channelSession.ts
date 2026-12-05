@@ -107,7 +107,7 @@ function assertSize(serialized: string) {
   }
 }
 
-export function getKeyRetention(username: string): KeyRetention {
+function getKeyRetention(username: string): KeyRetention {
   try {
     const raw = window.localStorage.getItem(retentionKey(username))
     if (raw === 'days7' || raw === 'session' || raw === 'none') return raw

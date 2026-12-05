@@ -70,7 +70,7 @@ interface Props {
   title?: string
 }
 
-export function providerIconId(id?: string | null) {
+function providerIconId(id?: string | null) {
   const key = (id || 'custom').toLowerCase()
   return key in ICONS ? key : 'custom'
 }

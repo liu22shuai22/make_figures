@@ -11,6 +11,7 @@ import type {
   UseCaseLinkDraft,
   UseCaseSpecDraft,
 } from './types'
+import { charLength, isObject, toText } from './draftHelpers'
 import { LIMITS, parsePositions } from './spec'
 
 export const USECASE_LIMITS = {
@@ -23,17 +24,6 @@ export const USECASE_LIMITS = {
 
 let seq = 0
 const uid = (prefix: string) => `${prefix}-${++seq}`
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const toText = (value: unknown): string => {
-  if (typeof value === 'string') return value.trim()
-  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
-  return ''
-}
-
-const charLength = (text: string) => Array.from(text).length
 
 function parseActorKind(value: unknown): ActorKind {
   const raw = toText(value).toLowerCase()
@@ -64,13 +54,6 @@ export const EMPTY_USECASE_SPEC: UseCaseSpecDraft = {
   useCases: [],
   links: [],
   dependencies: [],
-}
-
-export function uniqueName(base: string, taken: string[]): string {
-  if (!taken.includes(base)) return base
-  let index = 2
-  while (taken.includes(`${base}${index}`)) index += 1
-  return `${base}${index}`
 }
 
 export const newActor = (name: string, kind: ActorKind = 'primary'): ActorDraft => ({

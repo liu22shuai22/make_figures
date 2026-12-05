@@ -172,25 +172,6 @@ export async function assistantTurn(input: {
   }
 }
 
-export async function suggestCardinality(text: string, spec: JsonSpec, token: string): Promise<{ choices: CardinalityChoice[]; model: string }> {
-  const result = await postJson('/api/assistant/cardinality', { text, spec }, {
-    token, timeoutMs: 32_000, timeoutMessage: '理解修改要求超时，请稍后重试。',
-  })
-  if (!isOk(result.status)) {
-    const detail = result.status === 404 ? '当前后端缺少改基数接口，请检查正在运行的后端版本。' :
-      detailToText(detailOf(result.data)) || '暂时无法理解修改要求。'
-    throw new ApiError(detail, 'http', result.status)
-  }
-  const body = result.data as { choices: CardinalityChoice[]; model: string } | null
-  if (!body || typeof body.model !== 'string' || !body.model.trim() ||
-      !Array.isArray(body.choices) || body.choices.some((choice) => !choice ||
-      !Number.isInteger(choice.relationIndex) || choice.relationIndex < 0 ||
-      ![0, 1].includes(choice.endpointIndex) || !['1', 'm', 'n', 'p'].includes(choice.card))) {
-    throw new ApiError('未收到有效的基数修改建议。', 'shape')
-  }
-  return body
-}
-
 export interface UseCaseReviewFinding {
   kind: 'responsibility' | 'omission' | 'dependency'
   disposition: 'issue' | 'confirm'
@@ -420,35 +401,11 @@ interface RenderResponse {
   layout?: DiagramLayout
 }
 
-/**
- * POST /api/render，查询参数指定图片格式和整体图画布比例。
- * 请求体直接是规格对象；响应里 overview/entities 的 url 都是 data URL。
- */
-export async function renderSpec(payload: JsonSpec, format: ImageFormat | 'pdf', ratio: CanvasRatio, token: string, style?: RenderStyle, signal?: AbortSignal): Promise<RenderResponse> {
-  const query = new URLSearchParams({ format, aspect: ratio })
-  const result = await postJson(`/api/render?${query}`, { ...payload, renderStyle: style }, {
-    signal,
-    token,
-    timeoutMs: RENDER_TIMEOUT_MS,
-    timeoutMessage: '请求超时（90 秒），后端可能正忙，请稍后重试。',
-  })
-
-  if (!isOk(result.status)) {
-    const error = new ApiError(
-      messageForRenderFailure(result.status, detailOf(result.data), result.rawBody),
-      'http',
-      result.status,
-    )
-    error.layoutQuality = readLayoutQuality((result.data as { layoutQuality?: unknown } | null)?.layoutQuality)
-    if (hasLayoutConflicts(error.layoutQuality)) error.message = `排版未完成：${detailToText(detailOf(result.data)) || '仍有连线或标签冲突。'}`
-    throw error
-  }
-
-  const body = result.data as Partial<RenderResponse> | null
+function readRenderBody(data: unknown): RenderResponse {
+  const body = data as Partial<RenderResponse> | null
   if (!body || typeof body !== 'object' || !body.overview?.url) {
     throw new ApiError('后端返回的数据不完整（缺少 overview）。请检查后端版本。', 'shape')
   }
-
   return {
     overview: { filename: body.overview.filename, url: body.overview.url },
     layout: body.layout,
@@ -459,6 +416,55 @@ export async function renderSpec(payload: JsonSpec, format: ImageFormat | 'pdf',
           .map((item) => ({ entity: item.entity, filename: item.filename, url: item.url, frame: item.frame }))
       : [],
   }
+}
+
+/** 三种图共用出图请求壳；错误文案由 rewrite 按图种微调。 */
+async function postRender(
+  path: string,
+  payload: object,
+  format: ImageFormat | 'pdf',
+  ratio: CanvasRatio,
+  token: string,
+  style: RenderStyle | undefined,
+  signal: AbortSignal | undefined,
+  rewriteError?: (message: string, status: number, detail: string | null) => string,
+): Promise<RenderResponse> {
+  const query = new URLSearchParams({ format, aspect: ratio })
+  const result = await postJson(`${path}?${query}`, { ...payload, renderStyle: style }, {
+    signal,
+    token,
+    timeoutMs: RENDER_TIMEOUT_MS,
+    timeoutMessage: '请求超时（90 秒），后端可能正忙，请稍后重试。',
+  })
+
+  if (!isOk(result.status)) {
+    const detail = detailToText(detailOf(result.data))
+    const base = rewriteError
+      ? rewriteError(
+          result.status === 500 && detail
+            ? detail
+            : messageForRenderFailure(result.status, detailOf(result.data), result.rawBody),
+          result.status,
+          detail,
+        )
+      : messageForRenderFailure(result.status, detailOf(result.data), result.rawBody)
+    const error = new ApiError(base, 'http', result.status)
+    error.layoutQuality = readLayoutQuality((result.data as { layoutQuality?: unknown } | null)?.layoutQuality)
+    if (hasLayoutConflicts(error.layoutQuality)) {
+      error.message = `排版未完成：${detailToText(detailOf(result.data)) || '仍有连线或标签冲突。'}`
+    }
+    throw error
+  }
+
+  return readRenderBody(result.data)
+}
+
+/**
+ * POST /api/render，查询参数指定图片格式和整体图画布比例。
+ * 请求体直接是规格对象；响应里 overview/entities 的 url 都是 data URL。
+ */
+export async function renderSpec(payload: JsonSpec, format: ImageFormat | 'pdf', ratio: CanvasRatio, token: string, style?: RenderStyle, signal?: AbortSignal): Promise<RenderResponse> {
+  return postRender('/api/render', payload, format, ratio, token, style, signal)
 }
 
 /* --------------------------- 自然语言生成 --------------------------- */
@@ -504,68 +510,73 @@ function messageForGenerateFailure(status: number, detail: unknown, rawBody: str
   return `生成失败（HTTP ${status}）${detailText ? `：${detailText}` : ''}。`
 }
 
+type GenerateResult = { spec: unknown; acceptance?: Acceptance; reviewNotes?: string[] }
+
+async function postGenerate(
+  path: string,
+  text: string,
+  token: string,
+  signal: AbortSignal | undefined,
+  opts: {
+    missingLabel: string
+    emptySpecLabel: string
+    replaceErLabel?: string
+    includeReviewNotes?: boolean
+  },
+): Promise<GenerateResult> {
+  const result = await postJson(
+    path,
+    { text },
+    {
+      signal,
+      token,
+      timeoutMs: GENERATE_TIMEOUT_MS,
+      timeoutMessage: '等待模型响应超过 135 秒，请稍后重试。',
+    },
+  )
+
+  if (!isOk(result.status)) {
+    const base = result.status === 404 && opts.replaceErLabel
+      ? `后端缺少「生成${opts.missingLabel}」接口，请检查当前后端版本。`
+      : messageForGenerateFailure(result.status, detailOf(result.data), result.rawBody)
+    const message = opts.replaceErLabel ? base.replace('E-R 图', opts.replaceErLabel) : base
+    throw new ApiError(message, 'http', result.status)
+  }
+
+  const spec = result.data && typeof result.data === 'object' ? (result.data as { spec?: unknown }).spec : undefined
+  if (!spec || typeof spec !== 'object') {
+    throw new ApiError(`后端返回的数据里没有${opts.emptySpecLabel}。请检查后端版本。`, 'shape')
+  }
+  const acceptance = readAcceptance((result.data as { acceptance?: unknown }).acceptance)
+  if (!opts.includeReviewNotes) return { spec, acceptance }
+  const notes = (spec as { reviewNotes?: unknown }).reviewNotes
+  return {
+    spec,
+    acceptance,
+    reviewNotes: Array.isArray(notes) ? notes.filter((item): item is string => typeof item === 'string') : [],
+  }
+}
+
 /**
  * POST /api/generate  { "text": "..." }
  * 成功返回 { "spec": {...} }，这里只取出 spec，交给 parseSpec 解析。
  */
 export async function generateSpec(text: string, token: string, signal?: AbortSignal): Promise<{ spec: unknown; acceptance?: Acceptance }> {
-  const result = await postJson(
-    '/api/generate',
-    { text },
-    {
-      signal,
-      token,
-      timeoutMs: GENERATE_TIMEOUT_MS,
-      timeoutMessage: '等待模型响应超过 135 秒，请稍后重试。',
-    },
-  )
-
-  if (!isOk(result.status)) {
-    throw new ApiError(
-      messageForGenerateFailure(result.status, detailOf(result.data), result.rawBody),
-      'http',
-      result.status,
-    )
-  }
-
-  const spec = result.data && typeof result.data === 'object' ? (result.data as { spec?: unknown }).spec : undefined
-  if (!spec || typeof spec !== 'object') {
-    throw new ApiError('后端返回的数据里没有 spec。请检查后端版本。', 'shape')
-  }
-  return { spec, acceptance: readAcceptance((result.data as { acceptance?: unknown }).acceptance) }
+  return postGenerate('/api/generate', text, token, signal, {
+    missingLabel: 'E-R 图',
+    emptySpecLabel: 'spec',
+  })
 }
 
 /** POST /api/generate-usecase → { spec } */
 export async function generateUseCaseSpec(text: string, token: string, signal?: AbortSignal): Promise<{ spec: unknown; acceptance?: Acceptance; reviewNotes: string[] }> {
-  const result = await postJson(
-    '/api/generate-usecase',
-    { text },
-    {
-      signal,
-      token,
-      timeoutMs: GENERATE_TIMEOUT_MS,
-      timeoutMessage: '等待模型响应超过 135 秒，请稍后重试。',
-    },
-  )
-
-  if (!isOk(result.status)) {
-    throw new ApiError(
-      (result.status === 404 ? '后端缺少「生成用例图」接口，请检查当前后端版本。' :
-        messageForGenerateFailure(result.status, detailOf(result.data), result.rawBody)).replace(
-        'E-R 图',
-        '用例图',
-      ),
-      'http',
-      result.status,
-    )
-  }
-
-  const spec = result.data && typeof result.data === 'object' ? (result.data as { spec?: unknown }).spec : undefined
-  if (!spec || typeof spec !== 'object') {
-    throw new ApiError('后端返回的数据里没有用例图 spec。请检查后端版本。', 'shape')
-  }
-  const notes = (spec as { reviewNotes?: unknown }).reviewNotes
-  return { spec, acceptance: readAcceptance((result.data as { acceptance?: unknown }).acceptance), reviewNotes: Array.isArray(notes) ? notes.filter((item): item is string => typeof item === 'string') : [] }
+  const result = await postGenerate('/api/generate-usecase', text, token, signal, {
+    missingLabel: '用例图',
+    emptySpecLabel: '用例图 spec',
+    replaceErLabel: '用例图',
+    includeReviewNotes: true,
+  })
+  return { spec: result.spec, acceptance: result.acceptance, reviewNotes: result.reviewNotes ?? [] }
 }
 
 /** POST /api/render-usecase */
@@ -577,75 +588,18 @@ export async function renderUseCaseSpec(
   style?: RenderStyle,
   signal?: AbortSignal,
 ): Promise<RenderResponse> {
-  const query = new URLSearchParams({ format, aspect: ratio })
-  const result = await postJson(`/api/render-usecase?${query}`, { ...payload, renderStyle: style }, {
-    signal,
-    token,
-    timeoutMs: RENDER_TIMEOUT_MS,
-    timeoutMessage: '请求超时（90 秒），后端可能正忙，请稍后重试。',
-  })
-
-  if (!isOk(result.status)) {
-    const detail = detailToText(detailOf(result.data))
-    const error = new ApiError(
-      (result.status === 500 && detail ? detail : messageForRenderFailure(result.status, detailOf(result.data), result.rawBody))
-        .replace('实体或联系', '参与者或用例')
-        .replace('E-R', '用例'),
-      'http',
-      result.status,
-    )
-    error.layoutQuality = readLayoutQuality((result.data as { layoutQuality?: unknown } | null)?.layoutQuality)
-    if (hasLayoutConflicts(error.layoutQuality)) error.message = `排版未完成：${detailToText(detailOf(result.data)) || '仍有连线或标签冲突。'}`
-    throw error
-  }
-
-  const body = result.data as Partial<RenderResponse> | null
-  if (!body || typeof body !== 'object' || !body.overview?.url) {
-    throw new ApiError('后端返回的数据不完整（缺少 overview）。请检查后端版本。', 'shape')
-  }
-
-  return {
-    overview: { filename: body.overview.filename, url: body.overview.url },
-    layout: body.layout,
-    layoutQuality: readLayoutQuality(body.layoutQuality),
-    entities: Array.isArray(body.entities)
-      ? body.entities
-          .filter((item) => item && item.url)
-          .map((item) => ({ entity: item.entity, filename: item.filename, url: item.url, frame: item.frame }))
-      : [],
-  }
+  return postRender('/api/render-usecase', payload, format, ratio, token, style, signal, (message) =>
+    message.replace('实体或联系', '参与者或用例').replace('E-R', '用例'),
+  )
 }
 
 /** POST /api/generate-sequence → { spec } */
 export async function generateSequenceSpec(text: string, token: string, signal?: AbortSignal): Promise<{ spec: unknown; acceptance?: Acceptance }> {
-  const result = await postJson(
-    '/api/generate-sequence',
-    { text },
-    {
-      signal,
-      token,
-      timeoutMs: GENERATE_TIMEOUT_MS,
-      timeoutMessage: '等待模型响应超过 135 秒，请稍后重试。',
-    },
-  )
-
-  if (!isOk(result.status)) {
-    throw new ApiError(
-      (result.status === 404 ? '后端缺少「生成时序图」接口，请检查当前后端版本。' :
-        messageForGenerateFailure(result.status, detailOf(result.data), result.rawBody)).replace(
-        'E-R 图',
-        '时序图',
-      ),
-      'http',
-      result.status,
-    )
-  }
-
-  const spec = result.data && typeof result.data === 'object' ? (result.data as { spec?: unknown }).spec : undefined
-  if (!spec || typeof spec !== 'object') {
-    throw new ApiError('后端返回的数据里没有时序图 spec。请检查后端版本。', 'shape')
-  }
-  return { spec, acceptance: readAcceptance((result.data as { acceptance?: unknown }).acceptance) }
+  return postGenerate('/api/generate-sequence', text, token, signal, {
+    missingLabel: '时序图',
+    emptySpecLabel: '时序图 spec',
+    replaceErLabel: '时序图',
+  })
 }
 
 /** POST /api/render-sequence */
@@ -657,41 +611,7 @@ export async function renderSequenceSpec(
   style?: RenderStyle,
   signal?: AbortSignal,
 ): Promise<RenderResponse> {
-  const query = new URLSearchParams({ format, aspect: ratio })
-  const result = await postJson(`/api/render-sequence?${query}`, { ...payload, renderStyle: style }, {
-    signal,
-    token,
-    timeoutMs: RENDER_TIMEOUT_MS,
-    timeoutMessage: '请求超时（90 秒），后端可能正忙，请稍后重试。',
-  })
-
-  if (!isOk(result.status)) {
-    const detail = detailToText(detailOf(result.data))
-    const error = new ApiError(
-      (result.status === 500 && detail ? detail : messageForRenderFailure(result.status, detailOf(result.data), result.rawBody))
-        .replace('实体或联系', '参与者或消息')
-        .replace('E-R', '时序'),
-      'http',
-      result.status,
-    )
-    error.layoutQuality = readLayoutQuality((result.data as { layoutQuality?: unknown } | null)?.layoutQuality)
-    if (hasLayoutConflicts(error.layoutQuality)) error.message = `排版未完成：${detailToText(detailOf(result.data)) || '仍有连线或标签冲突。'}`
-    throw error
-  }
-
-  const body = result.data as Partial<RenderResponse> | null
-  if (!body || typeof body !== 'object' || !body.overview?.url) {
-    throw new ApiError('后端返回的数据不完整（缺少 overview）。请检查后端版本。', 'shape')
-  }
-
-  return {
-    overview: { filename: body.overview.filename, url: body.overview.url },
-    layout: body.layout,
-    layoutQuality: readLayoutQuality(body.layoutQuality),
-    entities: Array.isArray(body.entities)
-      ? body.entities
-          .filter((item) => item && item.url)
-          .map((item) => ({ entity: item.entity, filename: item.filename, url: item.url, frame: item.frame }))
-      : [],
-  }
+  return postRender('/api/render-sequence', payload, format, ratio, token, style, signal, (message) =>
+    message.replace('实体或联系', '参与者或消息').replace('E-R', '时序'),
+  )
 }
