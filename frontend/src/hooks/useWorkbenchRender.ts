@@ -1,5 +1,6 @@
-import { useCallback, useLayoutEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+import { kindSetter } from '../kindState'
 import type { EditDraft } from '../assistantEdits'
 import { ApiError, renderSpec, renderSequenceSpec, renderUseCaseSpec } from '../api'
 import type { AppCopy } from '../appLocale'
@@ -58,15 +59,9 @@ interface Args {
   setSpec: Setter<SpecDraft>
   setUcSpec: Setter<UseCaseSpecDraft>
   setSeqSpec: Setter<SequenceSpecDraft>
-  result: RenderResult | null
-  ucResult: RenderResult | null
-  seqResult: RenderResult | null
-  setResult: Setter<RenderResult | null>
-  setUcResult: Setter<RenderResult | null>
-  setSeqResult: Setter<RenderResult | null>
-  originalResult: MutableRefObject<RenderResult | null>
-  originalUcResult: MutableRefObject<RenderResult | null>
-  originalSeqResult: MutableRefObject<RenderResult | null>
+  resultByKind: Record<DiagramKind, RenderResult | null>
+  setResultByKind: Setter<Record<DiagramKind, RenderResult | null>>
+  originalByKind: MutableRefObject<Record<DiagramKind, RenderResult | null>>
   currentSpec: MutableRefObject<SpecDraft>
   currentUcSpec: MutableRefObject<UseCaseSpecDraft>
   currentSeqSpec: MutableRefObject<SequenceSpecDraft>
@@ -112,15 +107,9 @@ export function useWorkbenchRender(args: Args) {
     setSpec,
     setUcSpec,
     setSeqSpec,
-    result,
-    ucResult,
-    seqResult,
-    setResult,
-    setUcResult,
-    setSeqResult,
-    originalResult,
-    originalUcResult,
-    originalSeqResult,
+    resultByKind,
+    setResultByKind,
+    originalByKind,
     currentSpec,
     currentUcSpec,
     currentSeqSpec,
@@ -145,6 +134,13 @@ export function useWorkbenchRender(args: Args) {
     setError,
     setTab,
   } = args
+
+  const result = resultByKind.er
+  const ucResult = resultByKind.usecase
+  const seqResult = resultByKind.sequence
+  const setResult = useMemo(() => kindSetter(setResultByKind, 'er'), [setResultByKind])
+  const setUcResult = useMemo(() => kindSetter(setResultByKind, 'usecase'), [setResultByKind])
+  const setSeqResult = useMemo(() => kindSetter(setResultByKind, 'sequence'), [setResultByKind])
 
   const seqRenderGen = useRef(0)
   const activeDiagram = useRef<DiagramKind>(isSequence ? 'sequence' : isUseCase ? 'usecase' : 'er')
@@ -255,7 +251,7 @@ export function useWorkbenchRender(args: Args) {
           entities: response.entities,
           layout: response.layout,
         }
-        originalResult.current = nextResult
+        originalByKind.current.er = nextResult
         setResult(nextResult)
         setTab((previous) =>
           previous === 'overview' || response.entities.some((entry) => entry.entity === previous) ? previous : 'overview',
@@ -274,7 +270,7 @@ export function useWorkbenchRender(args: Args) {
     setResult,
     setTab,
     token,
-    originalResult,
+    originalByKind,
     withRenderLock,
   ])
 
@@ -367,7 +363,7 @@ export function useWorkbenchRender(args: Args) {
           entities: response.entities,
           layout: response.layout,
         }
-        originalUcResult.current = nextResult
+        originalByKind.current.usecase = nextResult
         setUcResult(nextResult)
         setTab('overview')
         return true
@@ -383,7 +379,7 @@ export function useWorkbenchRender(args: Args) {
     token,
     ucLabelPositionsById,
     ucPositionsById,
-    originalUcResult,
+    originalByKind,
     withRenderLock,
   ])
 
@@ -427,7 +423,7 @@ export function useWorkbenchRender(args: Args) {
           entities: response.entities,
           layout: response.layout,
         }
-        originalSeqResult.current = nextResult
+        originalByKind.current.sequence = nextResult
         setSeqResult(nextResult)
         setTab('overview')
         return true
@@ -445,7 +441,7 @@ export function useWorkbenchRender(args: Args) {
     setSeqResult,
     setTab,
     token,
-    originalSeqResult,
+    originalByKind,
     withRenderLock,
   ])
 
@@ -516,11 +512,8 @@ export function useWorkbenchRender(args: Args) {
   ])
 
   const applyRatio = async () => {
-    const source = isSequence
-      ? originalSeqResult.current
-      : isUseCase
-        ? originalUcResult.current
-        : originalResult.current
+    const kind: DiagramKind = isSequence ? 'sequence' : isUseCase ? 'usecase' : 'er'
+    const source = originalByKind.current[kind]
     if (!source || !ratioPending || busy.submitting.current || busy.generatingRef.current) return
     if (!isUseCase && !isSequence && !savedPositions) {
       await renderDraft(spec)
@@ -531,10 +524,9 @@ export function useWorkbenchRender(args: Args) {
     setError(null)
     try {
       const next = await reframeDiagrams(source, ratio)
-      if (isSequence) {
-        originalSeqResult.current = next
-        setSeqResult(next)
-      } else if (isUseCase) setUcResult(next)
+      originalByKind.current[kind] = next
+      if (isSequence) setSeqResult(next)
+      else if (isUseCase) setUcResult(next)
       else setResult(next)
     } catch (caught) {
       setError({

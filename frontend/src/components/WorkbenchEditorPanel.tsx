@@ -33,12 +33,8 @@ interface WorkbenchEditorPanelProps {
   spec: SpecDraft
   ucSpec: UseCaseSpecDraft
   seqSpec: SequenceSpecDraft
-  describe: string
-  ucDescribe: string
-  seqDescribe: string
-  describeError: string | null
-  ucDescribeError: string | null
-  seqDescribeError: string | null
+  describeByKind: Record<DiagramKind, string>
+  describeErrorByKind: Record<DiagramKind, string | null>
   generating: boolean
   loading: boolean
   ratio: CanvasRatio
@@ -103,12 +99,8 @@ export default function WorkbenchEditorPanel(props: WorkbenchEditorPanelProps) {
     spec,
     ucSpec,
     seqSpec,
-    describe,
-    ucDescribe,
-    seqDescribe,
-    describeError,
-    ucDescribeError,
-    seqDescribeError,
+    describeByKind,
+    describeErrorByKind,
     generating,
     loading,
     ratio,
@@ -163,8 +155,8 @@ export default function WorkbenchEditorPanel(props: WorkbenchEditorPanelProps) {
   } = props
 
   const cold = emptyDraft && !activeManualOpen
-  const describeText = isSequence ? seqDescribe : isUseCase ? ucDescribe : describe
-  const describeErr = isSequence ? seqDescribeError : isUseCase ? ucDescribeError : describeError
+  const describeText = describeByKind[diagramKind]
+  const describeErr = describeErrorByKind[diagramKind]
   const sampleLabel = isSequence ? t.sampleSeq : isUseCase ? t.sampleUc : t.sampleEr
   const openManual = isSequence ? t.openManualSeq : isUseCase ? t.openManualUc : t.openManualEr
   const countLabel = isSequence

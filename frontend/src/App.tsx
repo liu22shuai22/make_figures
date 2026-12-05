@@ -63,7 +63,7 @@ import {
   type Notice,
   type WorkbenchError,
 } from './workbenchTypes'
-import { emptyKindRecord, kindSetter } from './kindState'
+import { emptyKindRecord } from './kindState'
 
 interface AppProps {
   /** 欢迎页传来的一次性指令：聚焦描述框，或载入选课样例 */
@@ -127,30 +127,6 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   /** 空草稿时默认收起手动编辑区，避免冷启动被实体/联系空壳占满 */
   const [manualOpenByKind, setManualOpenByKind] = useState(() => emptyKindRecord(false))
 
-  const describe = describeByKind.er
-  const ucDescribe = describeByKind.usecase
-  const seqDescribe = describeByKind.sequence
-  const describeError = describeErrorByKind.er
-  const ucDescribeError = describeErrorByKind.usecase
-  const seqDescribeError = describeErrorByKind.sequence
-  const result = resultByKind.er
-  const ucResult = resultByKind.usecase
-  const seqResult = resultByKind.sequence
-  const setDescribe = useMemo(() => kindSetter(setDescribeByKind, 'er'), [])
-  const setUcDescribe = useMemo(() => kindSetter(setDescribeByKind, 'usecase'), [])
-  const setSeqDescribe = useMemo(() => kindSetter(setDescribeByKind, 'sequence'), [])
-  const setErSource = useMemo(() => kindSetter(setSourceByKind, 'er'), [])
-  const setUcSource = useMemo(() => kindSetter(setSourceByKind, 'usecase'), [])
-  const setSeqSource = useMemo(() => kindSetter(setSourceByKind, 'sequence'), [])
-  const setDescribeError = useMemo(() => kindSetter(setDescribeErrorByKind, 'er'), [])
-  const setUcDescribeError = useMemo(() => kindSetter(setDescribeErrorByKind, 'usecase'), [])
-  const setSeqDescribeError = useMemo(() => kindSetter(setDescribeErrorByKind, 'sequence'), [])
-  const setResult = useMemo(() => kindSetter(setResultByKind, 'er'), [])
-  const setUcResult = useMemo(() => kindSetter(setResultByKind, 'usecase'), [])
-  const setSeqResult = useMemo(() => kindSetter(setResultByKind, 'sequence'), [])
-  const setUcManualOpen = useMemo(() => kindSetter(setManualOpenByKind, 'usecase'), [])
-  const setSeqManualOpen = useMemo(() => kindSetter(setManualOpenByKind, 'sequence'), [])
-
   const fileInput = useRef<HTMLInputElement>(null)
 
   function attachUseCaseReview(text: string, draft: UseCaseSpecDraft, result: Promise<UseCaseReviewOutcome>) {
@@ -210,9 +186,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
   const generatingRef = useRef(false)
   // Render callbacks are published to the parent assistant. Keep their shared refs stable.
   const busy = useMemo(() => ({ generatingRef, submitting }), [generatingRef, submitting])
-  const originalResult = useRef<RenderResult | null>(null)
-  const originalUcResult = useRef<RenderResult | null>(null)
-  const originalSeqResult = useRef<RenderResult | null>(null)
+  const originalByKind = useRef(emptyKindRecord<RenderResult | null>(null))
   const currentSpec = useRef(spec)
   const currentUcSpec = useRef(ucSpec)
   const currentSeqSpec = useRef(seqSpec)
@@ -308,11 +282,16 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     diagramKind,
     sourceByKind[diagramKind],
     token)
-  const sameDraft = isSequence
-    ? seqResult !== null && seqResult.signature === `${seqDraftSignature}|${seqResult.format}`
-    : isUseCase
-      ? ucResult !== null && ucResult.signature === `${ucDraftSignature}|${ucResult.format}`
-      : result !== null && result.signature === `${draftSignature}|${result.format}`
+  const sameDraft = (() => {
+    const active = resultByKind[diagramKind]
+    if (!active) return false
+    const signature = isSequence
+      ? seqDraftSignature
+      : isUseCase
+        ? ucDraftSignature
+        : draftSignature
+    return active.signature === `${signature}|${active.format}`
+  })()
   const ratioPending = activeResult !== null && activeResult.ratio !== ratio
   const stylePending = !!activeResult && JSON.stringify(activeResult.style ?? DEFAULT_RENDER_STYLE) !== JSON.stringify(renderStyle)
   const stale = activeResult !== null && (!sameDraft || activeResult.format !== format || ratioPending || stylePending)
@@ -360,15 +339,9 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     setSpec,
     setUcSpec,
     setSeqSpec,
-    result,
-    ucResult,
-    seqResult,
-    setResult,
-    setUcResult,
-    setSeqResult,
-    originalResult,
-    originalUcResult,
-    originalSeqResult,
+    resultByKind,
+    setResultByKind,
+    originalByKind,
     currentSpec,
     currentUcSpec,
     currentSeqSpec,
@@ -526,9 +499,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       lastGeneratedSpec.current = null
       lastGeneratedUcSpec.current = null
       lastGeneratedSeqSpec.current = null
-      originalResult.current = null
-      originalUcResult.current = null
-      originalSeqResult.current = null
+      originalByKind.current = emptyKindRecord(null)
     }
     setResultByKind(emptyKindRecord(null))
     setUcReview(null)
@@ -552,9 +523,9 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     resetBlankDraft,
     copy,
     setNotice,
-    erRenderedAt: result?.renderedAt,
-    ucRenderedAt: ucResult?.renderedAt,
-    seqRenderedAt: seqResult?.renderedAt,
+    erRenderedAt: resultByKind.er?.renderedAt,
+    ucRenderedAt: resultByKind.usecase?.renderedAt,
+    seqRenderedAt: resultByKind.sequence?.renderedAt,
   })
 
   const changeDiagramKind = (kind: DiagramKind) => {
@@ -588,24 +559,18 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     format,
     ratio,
     renderStyle,
-    describe,
-    ucDescribe,
-    seqDescribe,
-    setDescribe,
-    setUcDescribe,
-    setSeqDescribe,
-    setDescribeError,
-    setUcDescribeError,
-    setSeqDescribeError,
+    describeByKind,
+    setDescribeByKind,
+    setDescribeErrorByKind,
+    setSourceByKind,
+    setResultByKind,
+    setManualOpenByKind,
     spec,
     ucSpec,
     seqSpec,
     setSpec,
     setUcSpec,
     setSeqSpec,
-    setErSource,
-    setUcSource,
-    setSeqSource,
     currentSpec,
     currentUcSpec,
     currentSeqSpec,
@@ -624,11 +589,6 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     setUcPositionsById,
     setUcLabelPositionsById,
     setSeqPositionsById,
-    setUcManualOpen,
-    setSeqManualOpen,
-    setResult,
-    setUcResult,
-    setSeqResult,
     setUcReview,
     setGenerating,
     setError,
@@ -758,9 +718,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     setSpec,
     setUcSpec,
     setSeqSpec,
-    setErSource,
-    setUcSource,
-    setSeqSource,
+    setSourceByKind,
     setUcReview,
     setPositionsById,
     setRelationPositionsById,
@@ -768,8 +726,7 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
     setUcPositionsById,
     setUcLabelPositionsById,
     setSeqPositionsById,
-    setUcManualOpen,
-    setSeqManualOpen,
+    setManualOpenByKind,
     setError,
     setNotice,
     setTab,
@@ -848,12 +805,8 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
             spec={spec}
             ucSpec={ucSpec}
             seqSpec={seqSpec}
-            describe={describe}
-            ucDescribe={ucDescribe}
-            seqDescribe={seqDescribe}
-            describeError={describeError}
-            ucDescribeError={ucDescribeError}
-            seqDescribeError={seqDescribeError}
+            describeByKind={describeByKind}
+            describeErrorByKind={describeErrorByKind}
             generating={generating}
             loading={loading}
             ratio={ratio}

@@ -1,5 +1,6 @@
 import type { ChangeEvent, Dispatch, MutableRefObject, SetStateAction } from 'react'
 import { ApiError, renderSpec, renderSequenceSpec, renderUseCaseSpec } from '../api'
+import { kindSetter } from '../kindState'
 import type { AppCopy } from '../appLocale'
 import { downloadDataUrl, downloadText, safeFileName } from '../download'
 import { attributePoints, parseSpec, positionsByName, toJsonSpec, validateSpec } from '../spec'
@@ -26,6 +27,32 @@ import { loadKindDraft, scrollToPreview } from '../workbenchUi'
 
 type SpecSetter<T> = Dispatch<SetStateAction<T>>
 type PositionsSetter = Dispatch<SetStateAction<DiagramPositions | undefined>>
+
+function importFollowUp(opts: {
+  rendered: boolean
+  canRender: boolean
+  token?: string
+  notices: string[]
+  fixLeftFirst: string
+  readyLoggedIn: string
+  readyLogin: string
+  viewPreview: string
+  goLogin: string
+  onLogin: () => void
+}): Pick<Notice, 'items' | 'action'> {
+  const { rendered, canRender, token, notices } = opts
+  return {
+    items: rendered
+      ? notices
+      : [
+          !canRender ? opts.fixLeftFirst : token ? opts.readyLoggedIn : opts.readyLogin,
+          ...notices,
+        ],
+    action: rendered
+      ? { label: opts.viewPreview, run: scrollToPreview }
+      : !token && canRender ? { label: opts.goLogin, run: opts.onLogin } : undefined,
+  }
+}
 
 interface BusyRefs {
   generatingRef: MutableRefObject<boolean>
@@ -69,9 +96,7 @@ interface Args {
   setSpec: SpecSetter<SpecDraft>
   setUcSpec: SpecSetter<UseCaseSpecDraft>
   setSeqSpec: SpecSetter<SequenceSpecDraft>
-  setErSource: SpecSetter<string>
-  setUcSource: SpecSetter<string>
-  setSeqSource: SpecSetter<string>
+  setSourceByKind: SpecSetter<Record<DiagramKind, string>>
   setUcReview: SpecSetter<DraftReview | null>
   setPositionsById: PositionsSetter
   setRelationPositionsById: PositionsSetter
@@ -79,8 +104,7 @@ interface Args {
   setUcPositionsById: PositionsSetter
   setUcLabelPositionsById: PositionsSetter
   setSeqPositionsById: PositionsSetter
-  setUcManualOpen: SpecSetter<boolean>
-  setSeqManualOpen: SpecSetter<boolean>
+  setManualOpenByKind: SpecSetter<Record<DiagramKind, boolean>>
   setError: SpecSetter<WorkbenchError | null>
   setNotice: SpecSetter<Notice | null>
   setTab: SpecSetter<string>
@@ -120,9 +144,7 @@ export function useWorkbenchFileIo(args: Args) {
     setSpec,
     setUcSpec,
     setSeqSpec,
-    setErSource,
-    setUcSource,
-    setSeqSource,
+    setSourceByKind,
     setUcReview,
     setPositionsById,
     setRelationPositionsById,
@@ -130,8 +152,7 @@ export function useWorkbenchFileIo(args: Args) {
     setUcPositionsById,
     setUcLabelPositionsById,
     setSeqPositionsById,
-    setUcManualOpen,
-    setSeqManualOpen,
+    setManualOpenByKind,
     setError,
     setNotice,
     setTab,
@@ -152,6 +173,12 @@ export function useWorkbenchFileIo(args: Args) {
     ratio,
     renderStyle,
   } = args
+
+  const setErSource = kindSetter(setSourceByKind, 'er')
+  const setUcSource = kindSetter(setSourceByKind, 'usecase')
+  const setSeqSource = kindSetter(setSourceByKind, 'sequence')
+  const setUcManualOpen = kindSetter(setManualOpenByKind, 'usecase')
+  const setSeqManualOpen = kindSetter(setManualOpenByKind, 'sequence')
 
   const importFile = async (file: File) => {
     if (busy.generatingRef.current || busy.submitting.current) return
@@ -213,16 +240,18 @@ export function useWorkbenchFileIo(args: Args) {
             parsed.spec.actors.length,
             parsed.spec.useCases.length,
           ),
-          items: rendered
-            ? parsed.notices
-            : [
-                !canRender ? copy.current.fixLeftFirst :
-                  token ? copy.current.specReadyRelayout : copy.current.specReadyLogin,
-                ...parsed.notices,
-              ],
-          action: rendered
-            ? { label: copy.current.viewPreview, run: scrollToPreview }
-            : !token && canRender ? { label: copy.current.goLogin, run: onLogin } : undefined,
+          ...importFollowUp({
+            rendered,
+            canRender,
+            token,
+            notices: parsed.notices,
+            fixLeftFirst: copy.current.fixLeftFirst,
+            readyLoggedIn: copy.current.specReadyRelayout,
+            readyLogin: copy.current.specReadyLogin,
+            viewPreview: copy.current.viewPreview,
+            goLogin: copy.current.goLogin,
+            onLogin,
+          }),
         }),
         setNotice,
       })
@@ -264,16 +293,18 @@ export function useWorkbenchFileIo(args: Args) {
             parsed.spec.participants.length,
             parsed.spec.messages.length,
           ),
-          items: rendered
-            ? parsed.notices
-            : [
-                !canRender ? copy.current.fixLeftFirst :
-                  token ? copy.current.specReadyRelayout : copy.current.specReadyLogin,
-                ...parsed.notices,
-              ],
-          action: rendered
-            ? { label: copy.current.viewPreview, run: scrollToPreview }
-            : !token && canRender ? { label: copy.current.goLogin, run: onLogin } : undefined,
+          ...importFollowUp({
+            rendered,
+            canRender,
+            token,
+            notices: parsed.notices,
+            fixLeftFirst: copy.current.fixLeftFirst,
+            readyLoggedIn: copy.current.specReadyRelayout,
+            readyLogin: copy.current.specReadyLogin,
+            viewPreview: copy.current.viewPreview,
+            goLogin: copy.current.goLogin,
+            onLogin,
+          }),
         }),
         setNotice,
       })
@@ -322,16 +353,18 @@ export function useWorkbenchFileIo(args: Args) {
           parsed.spec.entities.length,
           parsed.spec.relations.length,
         ),
-        items: rendered
-          ? parsed.notices
-          : [
-              !canRender ? copy.current.fixLeftFirst :
-                token ? copy.current.specReadyRender : copy.current.specReadyLogin,
-              ...parsed.notices,
-            ],
-        action: rendered
-          ? { label: copy.current.viewPreview, run: scrollToPreview }
-          : !token && canRender ? { label: copy.current.goLogin, run: onLogin } : undefined,
+        ...importFollowUp({
+          rendered,
+          canRender,
+          token,
+          notices: parsed.notices,
+          fixLeftFirst: copy.current.fixLeftFirst,
+          readyLoggedIn: copy.current.specReadyRender,
+          readyLogin: copy.current.specReadyLogin,
+          viewPreview: copy.current.viewPreview,
+          goLogin: copy.current.goLogin,
+          onLogin,
+        }),
       }),
       setNotice,
     })

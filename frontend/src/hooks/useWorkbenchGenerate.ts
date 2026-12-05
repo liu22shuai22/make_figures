@@ -1,5 +1,6 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+import { kindSetter } from '../kindState'
 import type { EditDraft } from '../assistantEdits'
 import {
   ApiError,
@@ -87,24 +88,18 @@ interface Args {
   format: ImageFormat
   ratio: CanvasRatio
   renderStyle: RenderStyle
-  describe: string
-  ucDescribe: string
-  seqDescribe: string
-  setDescribe: Setter<string>
-  setUcDescribe: Setter<string>
-  setSeqDescribe: Setter<string>
-  setDescribeError: Setter<string | null>
-  setUcDescribeError: Setter<string | null>
-  setSeqDescribeError: Setter<string | null>
+  describeByKind: Record<DiagramKind, string>
+  setDescribeByKind: Setter<Record<DiagramKind, string>>
+  setDescribeErrorByKind: Setter<Record<DiagramKind, string | null>>
+  setSourceByKind: Setter<Record<DiagramKind, string>>
+  setResultByKind: Setter<Record<DiagramKind, RenderResult | null>>
+  setManualOpenByKind: Setter<Record<DiagramKind, boolean>>
   spec: SpecDraft
   ucSpec: UseCaseSpecDraft
   seqSpec: SequenceSpecDraft
   setSpec: Setter<SpecDraft>
   setUcSpec: Setter<UseCaseSpecDraft>
   setSeqSpec: Setter<SequenceSpecDraft>
-  setErSource: Setter<string>
-  setUcSource: Setter<string>
-  setSeqSource: Setter<string>
   currentSpec: MutableRefObject<SpecDraft>
   currentUcSpec: MutableRefObject<UseCaseSpecDraft>
   currentSeqSpec: MutableRefObject<SequenceSpecDraft>
@@ -123,11 +118,6 @@ interface Args {
   setUcPositionsById: PositionsSetter
   setUcLabelPositionsById: PositionsSetter
   setSeqPositionsById: PositionsSetter
-  setUcManualOpen: Setter<boolean>
-  setSeqManualOpen: Setter<boolean>
-  setResult: Setter<RenderResult | null>
-  setUcResult: Setter<RenderResult | null>
-  setSeqResult: Setter<RenderResult | null>
   setUcReview: Setter<DraftReview | null>
   setGenerating: Setter<boolean>
   setError: Setter<WorkbenchError | null>
@@ -159,24 +149,18 @@ export function useWorkbenchGenerate(args: Args) {
     format,
     ratio,
     renderStyle,
-    describe,
-    ucDescribe,
-    seqDescribe,
-    setDescribe,
-    setUcDescribe,
-    setSeqDescribe,
-    setDescribeError,
-    setUcDescribeError,
-    setSeqDescribeError,
+    describeByKind,
+    setDescribeByKind,
+    setDescribeErrorByKind,
+    setSourceByKind,
+    setResultByKind,
+    setManualOpenByKind,
     spec,
     ucSpec,
     seqSpec,
     setSpec,
     setUcSpec,
     setSeqSpec,
-    setErSource,
-    setUcSource,
-    setSeqSource,
     currentSpec,
     currentUcSpec,
     currentSeqSpec,
@@ -195,11 +179,6 @@ export function useWorkbenchGenerate(args: Args) {
     setUcPositionsById,
     setUcLabelPositionsById,
     setSeqPositionsById,
-    setUcManualOpen,
-    setSeqManualOpen,
-    setResult,
-    setUcResult,
-    setSeqResult,
     setUcReview,
     setGenerating,
     setError,
@@ -208,6 +187,24 @@ export function useWorkbenchGenerate(args: Args) {
     retainAcceptance,
     attachUseCaseReview,
   } = args
+
+  const describe = describeByKind.er
+  const ucDescribe = describeByKind.usecase
+  const seqDescribe = describeByKind.sequence
+  const setDescribe = useMemo(() => kindSetter(setDescribeByKind, 'er'), [setDescribeByKind])
+  const setUcDescribe = useMemo(() => kindSetter(setDescribeByKind, 'usecase'), [setDescribeByKind])
+  const setSeqDescribe = useMemo(() => kindSetter(setDescribeByKind, 'sequence'), [setDescribeByKind])
+  const setDescribeError = useMemo(() => kindSetter(setDescribeErrorByKind, 'er'), [setDescribeErrorByKind])
+  const setUcDescribeError = useMemo(() => kindSetter(setDescribeErrorByKind, 'usecase'), [setDescribeErrorByKind])
+  const setSeqDescribeError = useMemo(() => kindSetter(setDescribeErrorByKind, 'sequence'), [setDescribeErrorByKind])
+  const setErSource = useMemo(() => kindSetter(setSourceByKind, 'er'), [setSourceByKind])
+  const setUcSource = useMemo(() => kindSetter(setSourceByKind, 'usecase'), [setSourceByKind])
+  const setSeqSource = useMemo(() => kindSetter(setSourceByKind, 'sequence'), [setSourceByKind])
+  const setResult = useMemo(() => kindSetter(setResultByKind, 'er'), [setResultByKind])
+  const setUcResult = useMemo(() => kindSetter(setResultByKind, 'usecase'), [setResultByKind])
+  const setSeqResult = useMemo(() => kindSetter(setResultByKind, 'sequence'), [setResultByKind])
+  const setUcManualOpen = useMemo(() => kindSetter(setManualOpenByKind, 'usecase'), [setManualOpenByKind])
+  const setSeqManualOpen = useMemo(() => kindSetter(setManualOpenByKind, 'sequence'), [setManualOpenByKind])
 
   const { renderDraft, renderUseCaseDraft, renderSequenceDraft } = render
   const generationController = useRef<AbortController | null>(null)
