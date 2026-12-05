@@ -14,19 +14,16 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Ellipse, FancyBboxPatch, Polygon, Rectangle
 
 import er_generator as er
+from interaction_generation import InteractionGeneration
 from er_generator import (
     LLMConnectionClosedError,
-    LLMStreamInterruptedError,
     LLMTimeoutError,
     LLMUpstreamUnavailableError,
-    SILICONFLOW_BASE_URL,
     SpecError,
     SpecSizeError,
     _canvas_dimensions,
     extract_json,
     init_font,
-    llm_chat,
-    llm_settings,
     safe,
 )
 
@@ -226,68 +223,25 @@ def _parse_generated_sequence(reply: str):
 
 
 def sequence_from_text(text, args=None, *, timeout=90, total_timeout=120, on_usage=None, generation_rules=""):
-    provider, model_name, key, base_url = llm_settings(args)
     prompt = SEQUENCE_SYSTEM_PROMPT
     if generation_rules:
         prompt = prompt + "\n\n" + generation_rules
     request = {"role": "user", "content": "请为下面的交互生成 UML 时序图规格：\n\n" + text}
-    messages = [request]
-    print("正在请求大模型生成时序图规格（%s / %s）……" % (provider, model_name), flush=True)
-    deadline = time.monotonic() + total_timeout
-    siliconflow = provider == "openai" and (base_url or "").rstrip("/") == SILICONFLOW_BASE_URL
-    modes = (False, True, False) if siliconflow else (True, False)
-
-    def request_model(request_messages, system_prompt, request_timeout, *, stream):
-        return llm_chat(
-            request_messages, provider, model_name, key, base_url,
-            timeout=min(timeout, request_timeout),
-            system_prompt=system_prompt, stream=stream, on_usage=on_usage,
-        )
-
-    last_reply = ""
-
-    def request_spec(request_messages, phase_deadline):
-        nonlocal last_reply
-        for attempt, stream in enumerate(modes, start=1):
-            remaining = phase_deadline - time.monotonic()
-            if remaining <= 0:
-                raise LLMTimeoutError("已达到时序图生成等待上限，请稍后重试")
-            can_retry = attempt < len(modes)
-            request_timeout = min(timeout, remaining / 2 if can_retry else remaining)
-            try:
-                last_reply = request_model(request_messages, prompt, request_timeout, stream=stream)
-            except (LLMConnectionClosedError, LLMTimeoutError, LLMUpstreamUnavailableError) as error:
-                if isinstance(error, LLMStreamInterruptedError) and error.partial:
-                    try:
-                        extract_json(error.partial)
-                    except SpecError:
-                        last_reply = error.partial
-                        raise
-                    else:
-                        last_reply = error.partial
-                        return _parse_generated_sequence(last_reply)
-                if not can_retry or phase_deadline - time.monotonic() <= 1:
-                    raise
-                next_stream = modes[attempt]
-                response_mode = "流式" if next_stream else "一次返回"
-                print(f"时序图规格请求未完成（{error}），正在同一入口改用{response_mode}响应重试……", flush=True)
-                continue
-            return _parse_generated_sequence(last_reply)
-
-    repair_budget = min(30, total_timeout / 4)
+    generation = InteractionGeneration(args, "时序图", prompt, timeout, total_timeout, on_usage)
     try:
-        return request_spec(messages, deadline - repair_budget)
+        return generation.request([request], generation.initial_deadline, _parse_generated_sequence)
     except SpecError as error:
         validation_error = str(error)
-        if deadline - time.monotonic() <= 1:
+        if generation.deadline - time.monotonic() <= 1:
             raise
         print(f"时序图规格未通过校验（{validation_error}），正在结合原需求修正……", flush=True)
-        correction = json.dumps({"error": validation_error, "previousOutput": last_reply[:24_000]}, ensure_ascii=False)
+        correction = json.dumps({"error": validation_error, "previousOutput": generation.last_reply[:24_000]}, ensure_ascii=False)
         repair_messages = [request, {"role": "user", "content":
             "上一次规格未通过校验。根据原需求修正以下数据，输出完整 JSON。"
             "保留正确的参与者与消息顺序，补齐引用，不得编造无关对象。\n" + correction}]
         try:
-            return request_spec(repair_messages, deadline)
+            return generation.request(
+                repair_messages, generation.deadline, _parse_generated_sequence)
         except SpecError as repair_error:
             raise SpecError(f"修正规格仍未通过校验：{repair_error}（首次校验：{validation_error}）") from repair_error
         except (LLMConnectionClosedError, LLMTimeoutError, LLMUpstreamUnavailableError) as repair_error:

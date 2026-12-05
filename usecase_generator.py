@@ -26,19 +26,17 @@ import networkx as nx
 from matplotlib.patches import Circle, Ellipse, Polygon, Rectangle
 
 import er_generator as er
+from interaction_generation import InteractionGeneration
 from er_generator import (
     LLMConnectionClosedError,
     LLMStreamInterruptedError,
     LLMTimeoutError,
     LLMUpstreamUnavailableError,
-    SILICONFLOW_BASE_URL,
     SpecError,
     SpecSizeError,
     _canvas_dimensions,
     extract_json,
     init_font,
-    llm_chat,
-    llm_settings,
     safe,
 )
 
@@ -423,64 +421,19 @@ def _resume_usecase(partial, request_model, messages, prompt, deadline):
 
 
 def usecase_from_text(text, args=None, *, timeout=90, total_timeout=120, on_usage=None, generation_rules=""):
-    provider, model_name, key, base_url = llm_settings(args)
     prompt = USECASE_SYSTEM_PROMPT
     if generation_rules:
         prompt = prompt + "\n\n" + generation_rules
     request = {"role": "user", "content": "请为下面的系统生成 UML 用例图规格：\n\n" + text}
-    messages = [request]
-    print("正在请求大模型生成用例图规格（%s / %s）……" % (provider, model_name), flush=True)
-    deadline = time.monotonic() + total_timeout
-    siliconflow = provider == "openai" and (base_url or "").rstrip("/") == SILICONFLOW_BASE_URL
-    # 硅基：先非流式再流式；DeepSeek 等 OpenAI 兼容口：先流式（可半包续写），再一次返回。
-    modes = (False, True, False) if siliconflow else (True, False)
-
-    def request_model(request_messages, system_prompt, request_timeout, *, stream):
-        return llm_chat(request_messages, provider, model_name, key, base_url, timeout=min(timeout, request_timeout),
-                        system_prompt=system_prompt, stream=stream, on_usage=on_usage)
-
-    last_reply = ""
-
-    def request_spec(request_messages, phase_deadline):
-        nonlocal last_reply
-        for attempt, stream in enumerate(modes, start=1):
-            remaining = phase_deadline - time.monotonic()
-            if remaining <= 0:
-                raise LLMTimeoutError("已达到用例图生成等待上限，请稍后重试")
-            can_retry = attempt < len(modes)
-            request_timeout = min(timeout, remaining / 2 if can_retry else remaining)
-            try:
-                last_reply = request_model(request_messages, prompt, request_timeout, stream=stream)
-            except (LLMConnectionClosedError, LLMTimeoutError, LLMUpstreamUnavailableError) as error:
-                if isinstance(error, LLMStreamInterruptedError) and error.partial:
-                    # A complete JSON with a workflow error needs semantic repair, not character continuation.
-                    try:
-                        extract_json(error.partial)
-                    except SpecError:
-                        recovered = _resume_usecase(error.partial, request_model, request_messages, prompt, phase_deadline)
-                        if recovered is not None:
-                            return recovered
-                    else:
-                        last_reply = error.partial
-                        return _parse_generated_usecase(last_reply)
-                if not can_retry or phase_deadline - time.monotonic() <= 1:
-                    raise
-                next_stream = modes[attempt]
-                response_mode = "流式" if next_stream else "一次返回"
-                print(f"用例规格请求未完成（{error}），正在同一入口改用{response_mode}响应重试……", flush=True)
-                continue
-            return _parse_generated_usecase(last_reply)
-
-    # Transport recovery must not consume the time reserved for fixing a completed, invalid spec.
-    repair_budget = min(30, total_timeout / 4)
+    generation = InteractionGeneration(args, "用例图", prompt, timeout, total_timeout, on_usage)
     try:
-        return request_spec(messages, deadline - repair_budget)
+        return generation.request([request], generation.initial_deadline, _parse_generated_usecase, resume=_resume_usecase)
     except SpecError as error:
         validation_error = str(error)
-        if deadline - time.monotonic() <= 1:
+        if generation.deadline - time.monotonic() <= 1:
             raise
         print(f"用例规格未通过校验（{validation_error}），正在结合原需求修正……", flush=True)
-        correction = json.dumps({"error": validation_error, "previousOutput": last_reply[:24_000]}, ensure_ascii=False)
+        correction = json.dumps({"error": validation_error, "previousOutput": generation.last_reply[:24_000]}, ensure_ascii=False)
         repair_messages = [request, {"role": "user", "content":
             "上一次规格未通过校验。根据原需求修正以下数据，输出完整 JSON。"
             "逐一核对每个参与者的实际职责及其 links，特别是被调用的外部系统。"
@@ -488,7 +441,7 @@ def usecase_from_text(text, args=None, *, timeout=90, total_timeout=120, on_usag
             "不得编造职责或把参与者写进 dependencies。"
             "原文无法确定的职责在 reviewNotes 中说明，重新检查引用与循环。\n" + correction}]
         try:
-            previous = extract_json(last_reply)
+            previous = extract_json(generation.last_reply)
         except SpecError:
             previous = {}
         original_actors = previous.get("actors") if isinstance(previous, dict) else None
@@ -499,7 +452,8 @@ def usecase_from_text(text, args=None, *, timeout=90, total_timeout=120, on_usag
                 if name and name in text:
                     required_actors.add(name)
         try:
-            repaired_model, repaired_spec = request_spec(repair_messages, deadline)
+            repaired_model, repaired_spec = generation.request(
+                repair_messages, generation.deadline, _parse_generated_usecase, resume=_resume_usecase)
             missing = required_actors - {actor["name"] for actor in repaired_model["actors"]}
             if missing:
                 raise SpecError("修正时遗漏了原文中的参与者：" + "、".join(sorted(missing)))
