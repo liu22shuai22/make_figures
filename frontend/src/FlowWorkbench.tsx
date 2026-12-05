@@ -6,25 +6,7 @@ import { useLocale } from './LocaleContext'
 import { fetchProviders, type ProviderPublic } from './providersApi'
 import { CANVAS_RATIOS, DEFAULT_RENDER_STYLE, type CanvasRatio, type DiagramKind, type ImageFormat, type RenderStyle } from './types'
 
-type NodeKind = 'start' | 'end' | 'process' | 'decision'
-
-interface FlowNode {
-  id: string
-  label: string
-  type: NodeKind
-}
-
-interface FlowEdge {
-  from: string
-  to: string
-  label: string
-}
-
-interface FlowSpec {
-  title: string
-  nodes: FlowNode[]
-  edges: FlowEdge[]
-}
+import { asFlowSpec, type FlowSpec, type FlowNode, type FlowEdge, type NodeKind } from './flowSpec'
 
 const FLOW_LIMITS = { nodes: 32, edges: 64, label: 24, title: 80, describe: 4000 } as const
 
@@ -81,17 +63,6 @@ function uid(prefix: string) {
 
 function isEmptyFlow(flow: FlowSpec) {
   return flow.nodes.length === 0 && !flow.title.trim()
-}
-
-function asFlowSpec(raw: unknown): FlowSpec | null {
-  if (!raw || typeof raw !== 'object') return null
-  const value = raw as Partial<FlowSpec>
-  if (!Array.isArray(value.nodes) || !Array.isArray(value.edges)) return null
-  return {
-    title: typeof value.title === 'string' ? value.title : '',
-    nodes: value.nodes as FlowNode[],
-    edges: value.edges as FlowEdge[],
-  }
 }
 
 function readFlowDraft(username: string | null) {
@@ -411,12 +382,8 @@ export default function FlowWorkbench({
     const payload = {
       kind: 'flow',
       title: flow.title,
-      nodes: flow.nodes.map(({ label, type }) => ({ label, type })),
-      edges: flow.edges.map((edge) => ({
-        from: flow.nodes.find((node) => node.id === edge.from)?.label || edge.from,
-        to: flow.nodes.find((node) => node.id === edge.to)?.label || edge.to,
-        label: edge.label,
-      })),
+      nodes: flow.nodes,
+      edges: flow.edges,
     }
     const name = (flow.title.trim() || (locale === 'zh' ? '流程图' : 'flowchart')).replace(/[\\/:*?"<>|]+/g, '_')
     saveBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `${name}.json`)
@@ -433,23 +400,12 @@ export default function FlowWorkbench({
       const object = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null
       const incoming = asFlowSpec(object)
       if (!incoming) throw new Error(locale === 'zh' ? '流程图规格无法使用。' : 'Flowchart spec is invalid.')
-      // 导入文件里 edges.from/to 可能是名称；样例内部用 id。尽量按名称映射。
-      const nodes = incoming.nodes.map((node, index) => ({
-        ...node,
-        id: node.id || uid(`node${index}`),
-      }))
-      const byLabel = new Map(nodes.map((node) => [node.label.trim(), node.id]))
-      const edges = incoming.edges.map((edge) => ({
-        ...edge,
-        from: byLabel.get(String(edge.from).trim()) || edge.from,
-        to: byLabel.get(String(edge.to).trim()) || edge.to,
-      }))
-      setFlow({ title: incoming.title, nodes, edges })
+      setFlow(incoming)
       setManualOpen(true)
       setError(null)
       setNotice({
         title: locale === 'zh' ? `已导入 ${file.name}` : `Imported ${file.name}`,
-        items: [countSampleHint({ title: incoming.title, nodes, edges })],
+        items: [countSampleHint(incoming)],
       })
     } catch (caught) {
       setError(String(caught instanceof Error ? caught.message : caught))
