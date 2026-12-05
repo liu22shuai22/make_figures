@@ -502,6 +502,9 @@ export default function App({ command, onHome, onUsage, onLogin, username, token
       originalByKind.current = emptyKindRecord(null)
     }
     setResultByKind(emptyKindRecord(null))
+    setAcceptances({})
+    setLayoutFeedback({})
+    setLocatedId(undefined)
     setUcReview(null)
     setError(null)
   }, [])
