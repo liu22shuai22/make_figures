@@ -58,6 +58,10 @@
 本地自检（不请求外部模型）：
 
 ```bash
+python scripts/check_all.py
+# 更接近 CI（含前端 build 与 API smoke）：
+# python scripts/check_all.py --full
+
 python -X utf8 -m unittest tests.test_spec_acceptance -q
 node frontend/scripts/check-generation-feedback.cjs
 node frontend/scripts/check-assistant-review.cjs

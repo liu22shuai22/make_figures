@@ -289,9 +289,13 @@ Layout, acceptance, and **ER Motifs (stages 1–6)** are landed, with later auto
 | `cd frontend && npm run dev` | Frontend dev server on `127.0.0.1:5173` |
 | `cd frontend && npm run build` | Typecheck and build |
 | `cd frontend && npm test` | Frontend Vitest (draft parse / acceptance feedback, etc.) |
+| `python scripts/check_all.py` | Local maintenance bundle: backend tests + Vitest + draft/layout checks |
+| `python scripts/check_all.py --full` | Above, plus frontend build and API smoke (closer to CI) |
 | `python scripts/smoke_api.py` | Briefly start the API and check `/api/fonts` |
 | `node frontend/scripts/check-assistant-*.cjs` | Assistant draft / Skills / local-draft checks |
 | `python -m unittest discover -s tests -v` | Backend regression (including Skills) |
+
+Dependabot opens weekly PRs for Python / frontend npm (and monthly for GitHub Actions). Review and merge when CI is green.
 
 ---
 
