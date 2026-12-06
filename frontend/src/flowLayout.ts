@@ -2,8 +2,14 @@ import type { FlowSpec } from './flowSpec'
 
 export interface Point { x: number; y: number }
 export interface Box { x: number; y: number; width: number; height: number }
-export interface PlacedNode extends Box { id: string; rank: number }
+export interface PlacedNode extends Box { id: string; rank: number; shape: 'box' | 'diamond' }
 export interface PlacedEdge { index: number; points: Point[]; label?: Box; backward: boolean }
+export interface FlowLayout {
+  nodes: PlacedNode[]
+  edges: PlacedEdge[]
+  bounds: { xmin: number; ymin: number; width: number; height: number }
+}
+type LoopStrategy = 'left' | 'right' | 'balanced'
 
 export function textWidth(text: string, size: number) {
   return Array.from(text).reduce((width, char) => width + (/[^\x00-\xff]/.test(char) ? size : size * 0.62), 0)
@@ -33,11 +39,11 @@ function simplify(points: Point[]) {
 }
 
 // Deterministic feedback edges make cycles finite without changing the stored graph.
-function layers(flow: FlowSpec) {
-  const sorted = [...flow.nodes].sort((a, b) => a.id.localeCompare(b.id))
+function layers(flow: FlowSpec, numeric: boolean) {
+  const sorted = [...flow.nodes].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric }))
   const outgoing = new Map(sorted.map(node => [node.id, [] as string[]]))
   for (const edge of flow.edges) outgoing.get(edge.from)?.push(edge.to)
-  for (const targets of outgoing.values()) targets.sort()
+  for (const targets of outgoing.values()) targets.sort((a, b) => a.localeCompare(b, undefined, { numeric }))
   const active = new Set<string>(), visited = new Set<string>(), order: string[] = []
   const feedback = new Set<string>()
   function visit(id: string) {
@@ -156,16 +162,16 @@ function routeBetween(start: Point, end: Point, boxes: Box[], routes: Point[][],
   return null
 }
 
-export function layoutFlow(flow: FlowSpec, fontSize: number) {
+function buildFlow(flow: FlowSpec, fontSize: number, strategy: LoopStrategy, numeric: boolean): FlowLayout {
   const byId = new Map(flow.nodes.map(node => [node.id, node]))
   const nodes: PlacedNode[] = []
   let y = 72
-  for (const [rank, row] of layers(flow).entries()) {
+  for (const [rank, row] of layers(flow, numeric).entries()) {
     const sizes = row.map(id => ({ id, width: Math.max(112, textWidth(byId.get(id)!.label, fontSize) + 48), height: byId.get(id)!.type === 'decision' ? 72 : 48 }))
     const height = Math.max(...sizes.map(size => size.height))
     let x = -(sizes.reduce((sum, size) => sum + size.width, 0) + (sizes.length - 1) * 64) / 2
     for (const size of sizes) {
-      nodes.push({ ...size, x: x + size.width / 2, y: y + height / 2, rank })
+      nodes.push({ ...size, x: x + size.width / 2, y: y + height / 2, rank, shape: byId.get(size.id)!.type === 'decision' ? 'diamond' : 'box' })
       x += size.width + 64
     }
     y += height + 64
@@ -174,30 +180,67 @@ export function layoutFlow(flow: FlowSpec, fontSize: number) {
   const left = Math.min(0, ...nodes.map(node => node.x - node.width / 2))
   const right = Math.max(0, ...nodes.map(node => node.x + node.width / 2))
   const edges: PlacedEdge[] = [], routes: Point[][] = []
-  let loop = 0
+  const loopLanes: Array<Array<Array<[number, number]>>> = [[], []]
   for (const [index, edge] of flow.edges.entries()) {
     const source = placed.get(edge.from), target = placed.get(edge.to)
     if (!source || !target) continue
     const backward = source.rank >= target.rank
     const branch = byId.get(source.id)?.type === 'decision' && flow.edges.filter(item => item.from === source.id).length > 1
     const side = target.x < source.x ? -1 : 1
-    const start = backward ? { x: source.x - source.width / 2, y: source.y } :
-      branch && source.x !== target.x ? { x: source.x + side * source.width / 2, y: source.y } : { x: source.x, y: source.y + source.height / 2 }
-    const sideEntry = backward && source.id !== target.id
-    const end = sideEntry ? { x: target.x - target.width / 2, y: target.y } : { x: target.x, y: target.y - target.height / 2 }
-    const startLead = backward ? { x: start.x - 16, y: start.y } : branch && source.x !== target.x ? { x: start.x + side * 16, y: start.y } : { x: start.x, y: start.y + 16 }
-    const endLead = sideEntry ? { x: end.x - 16, y: end.y } : { x: end.x, y: end.y - 16 }
-    const lanes = [left - 48 - loop * 28, right + 48 + loop * 28]
-    let core: Point[] | null
-    if (backward) {
-      loop++
-      const waypoint = { x: lanes[0], y: startLead.y }
-      const first = routeBetween(startLead, waypoint, nodes, routes, lanes)
-      const second = routeBetween(waypoint, endLead, nodes, routes, lanes)
-      core = first && second ? [...first, ...second] : null
-    } else core = routeBetween(startLead, endLead, nodes, routes, lanes)
-    if (!core) continue
-    const points = simplify([start, ...core, end])
+    const startNode = source
+    const endNode = target
+    function port(node: PlacedNode, direction: 'top' | 'bottom' | 'left' | 'right', outgoing: boolean) {
+      const incidents = flow.edges.flatMap((item, itemIndex) => [
+        ...(item.from === node.id ? [{ key: itemIndex * 2, other: placed.get(item.to) }] : []),
+        ...(item.to === node.id ? [{ key: itemIndex * 2 + 1, other: placed.get(item.from) }] : []),
+      ]).sort((a, b) => (a.other?.y ?? 0) - (b.other?.y ?? 0) || (a.other?.x ?? 0) - (b.other?.x ?? 0) || a.key - b.key)
+      const slot = incidents.findIndex(item => item.key === index * 2 + (outgoing ? 0 : 1))
+      const vertical = direction === 'top' || direction === 'bottom'
+      const span = vertical ? node.width - node.height : node.height * 0.6
+      const offset = (slot - (incidents.length - 1) / 2) * Math.min(12, Math.max(16, span) / Math.max(1, incidents.length - 1))
+      const sign = direction === 'top' || direction === 'left' ? -1 : 1
+      if (vertical) {
+        const depth = node.shape === 'diamond' ? node.height / 2 * (1 - Math.abs(offset) / (node.width / 2)) : node.height / 2
+        return { point: { x: node.x + offset, y: node.y + sign * depth }, lead: { x: node.x + offset, y: node.y + sign * (node.height / 2 + 16) } }
+      }
+      const depth = node.shape === 'diamond' ? node.width / 2 * (1 - Math.abs(offset) / (node.height / 2)) : node.width / 2
+      return { point: { x: node.x + sign * depth, y: node.y + offset }, lead: { x: node.x + sign * (node.width / 2 + 16), y: node.y + offset } }
+    }
+    function candidate(loopSide: number) {
+      const sourceDirection = backward ? (loopSide < 0 ? 'left' : 'right') :
+        branch && startNode.x !== endNode.x ? (side < 0 ? 'left' : 'right') : 'bottom'
+      const targetDirection = backward && startNode.id !== endNode.id ? (loopSide < 0 ? 'left' : 'right') : 'top'
+      const sourcePort = port(startNode, sourceDirection, true), targetPort = port(endNode, targetDirection, false)
+      const start = sourcePort.point, end = targetPort.point
+      const startLead = sourcePort.lead, endLead = targetPort.lead
+      const bank = loopSide < 0 ? 0 : 1
+      const interval: [number, number] = [endNode.rank, startNode.rank]
+      let lane = loopLanes[bank].findIndex(used => used.every(([top, bottom]) => interval[1] < top || interval[0] > bottom))
+      if (lane < 0) lane = loopLanes[bank].length
+      const lanes = [left - 48 - lane * 28, right + 48 + lane * 28]
+      let core: Point[] | null
+      if (backward) {
+        const waypoint = { x: lanes[bank], y: startLead.y }
+        const first = routeBetween(startLead, waypoint, nodes, routes, lanes)
+        const second = routeBetween(waypoint, endLead, nodes, routes, lanes)
+        core = first && second ? [...first, ...second] : null
+      } else core = routeBetween(startLead, endLead, nodes, routes, lanes)
+      if (!core) return null
+      const points = simplify([start, ...core, end])
+      let cost = points.length * 8
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1], b = points[i]
+        cost += crossingCost(a, b, routes) + (Math.abs(a.x - b.x) + Math.abs(a.y - b.y)) * 0.1
+      }
+      return { points, cost, bank, lane, interval }
+    }
+    const directions = backward && strategy === 'balanced' ? [-1, 1] : [strategy === 'right' ? 1 : -1]
+    const options = directions.map(candidate).filter(item => item !== null)
+    options.sort((a, b) => a.cost - b.cost)
+    const selected = options[0]
+    if (!selected) continue
+    if (backward) (loopLanes[selected.bank][selected.lane] ??= []).push(selected.interval)
+    const points = selected.points
     routes.push(points); edges.push({ index, points, backward })
   }
   const labels: Box[] = []
@@ -208,17 +251,23 @@ export function layoutFlow(flow: FlowSpec, fontSize: number) {
     const candidates: Box[] = []
     for (let i = 1; i < edge.points.length; i++) {
       const a = edge.points[i - 1], b = edge.points[i]
-      if (a.x === b.x) {
-        for (const direction of [1, -1]) candidates.push({ x: a.x + direction * (width / 2 + 7), y: (a.y + b.y) / 2, width, height })
-      } else {
-        for (const direction of [-1, 1]) candidates.push({ x: (a.x + b.x) / 2, y: a.y + direction * (height / 2 + 7), width, height })
+      for (const offset of [7, 19, 31, 47, 63, 95, 127, 191]) for (const fraction of [0.5, 0.25, 0.75, 0.1, 0.9, 0.05, 0.15, 0.2, 0.3, 0.35, 0.4, 0.45, 0.55, 0.6, 0.65, 0.7, 0.8, 0.85, 0.95]) {
+        if (a.x === b.x) {
+          for (const direction of [1, -1]) candidates.push({ x: a.x + direction * (width / 2 + offset), y: a.y + (b.y - a.y) * fraction, width, height })
+        } else {
+          for (const direction of [-1, 1]) candidates.push({ x: a.x + (b.x - a.x) * fraction, y: a.y + direction * (height / 2 + offset), width, height })
+        }
       }
     }
     const score = (box: Box) => nodes.filter(node => overlaps(box, node, 4)).length * 10000 +
       labels.filter(other => overlaps(box, other, 4)).length * 10000 +
       routes.reduce((sum, points) => sum + points.slice(1).filter((point, i) => throughBox(points[i], point, box, 3)).length, 0) * 1000
-    candidates.sort((a, b) => score(a) - score(b))
-    edge.label = candidates[0]
+    let bestScore = Infinity
+    for (const candidate of candidates) {
+      const value = score(candidate)
+      if (value < bestScore) { edge.label = candidate; bestScore = value }
+      if (!value) break
+    }
     if (edge.label) labels.push(edge.label)
   }
   const boxes: Box[] = [...nodes, ...labels, ...edges.flatMap(edge => edge.points.map(point => ({ ...point, width: 0, height: 0 })))]
@@ -228,4 +277,71 @@ export function layoutFlow(flow: FlowSpec, fontSize: number) {
   const ymin = Math.min(0, ...boxes.map(box => box.y - box.height / 2))
   const ymax = Math.max(80, ...boxes.map(box => box.y + box.height / 2)) + 32
   return { nodes, edges, bounds: { xmin, ymin, width: xmax - xmin, height: ymax - ymin } }
+}
+
+export function passesThroughNode(a: Point, b: Point, node: Box & { shape?: string }) {
+  if (node.shape !== 'diamond') return throughBox(a, b, node)
+  const vertical = a.x === b.x
+  const distance = vertical ? Math.abs(a.x - node.x) : Math.abs(a.y - node.y)
+  const radius = vertical ? node.width / 2 : node.height / 2
+  if (distance >= radius) return false
+  const span = (vertical ? node.height : node.width) / 2 * (1 - distance / radius)
+  const first = vertical ? a.y : a.x, second = vertical ? b.y : b.x
+  const center = vertical ? node.y : node.x
+  return Math.max(first, second) > center - span + 0.001 && Math.min(first, second) < center + span - 0.001
+}
+
+/** Count visible conflicts. Endpoint-only contacts are excluded. */
+export function flowLayoutQuality(layout: FlowLayout) {
+  let crossings = 0, overlaps = 0, labelConflicts = 0, nodePenetrations = 0
+  for (let a = 0; a < layout.edges.length; a++) {
+    const first = layout.edges[a]
+    for (let i = 1; i < first.points.length; i++) {
+      const p = first.points[i - 1], q = first.points[i]
+      nodePenetrations += layout.nodes.filter(node => passesThroughNode(p, q, node)).length
+      for (let b = a + 1; b < layout.edges.length; b++) {
+        const second = layout.edges[b]
+        for (let j = 1; j < second.points.length; j++) {
+          const r = second.points[j - 1], t = second.points[j]
+          const horizontal = p.y === q.y, otherHorizontal = r.y === t.y
+          if (horizontal !== otherHorizontal) {
+            const h1 = horizontal ? p : r, h2 = horizontal ? q : t
+            const v1 = horizontal ? r : p, v2 = horizontal ? t : q
+            if (v1.x > Math.min(h1.x, h2.x) && v1.x < Math.max(h1.x, h2.x) &&
+              h1.y > Math.min(v1.y, v2.y) && h1.y < Math.max(v1.y, v2.y)) crossings++
+          } else if (horizontal && p.y === r.y &&
+            Math.min(Math.max(p.x, q.x), Math.max(r.x, t.x)) > Math.max(Math.min(p.x, q.x), Math.min(r.x, t.x))) overlaps++
+          else if (!horizontal && p.x === r.x &&
+            Math.min(Math.max(p.y, q.y), Math.max(r.y, t.y)) > Math.max(Math.min(p.y, q.y), Math.min(r.y, t.y))) overlaps++
+        }
+      }
+    }
+    if (first.label) {
+      const label = first.label
+      labelConflicts += layout.nodes.filter(node => Math.abs(label.x - node.x) * 2 < label.width + node.width &&
+        Math.abs(label.y - node.y) * 2 < label.height + node.height).length
+      for (const other of layout.edges) {
+        if (other.label && other.index > first.index &&
+          Math.abs(label.x - other.label.x) * 2 < label.width + other.label.width &&
+          Math.abs(label.y - other.label.y) * 2 < label.height + other.label.height) labelConflicts++
+        for (let i = 1; i < other.points.length; i++) if (throughBox(other.points[i - 1], other.points[i], label)) labelConflicts++
+      }
+    }
+  }
+  return { crossings, overlaps, labelConflicts, nodePenetrations }
+}
+
+/** Evaluate complete routing plans so a locally shorter return cannot worsen the whole graph. */
+export function layoutFlow(flow: FlowSpec, fontSize: number): FlowLayout {
+  const initial = buildFlow(flow, fontSize, 'left', false)
+  if (!initial.edges.some(edge => edge.backward)) return initial
+  const candidates = [initial, buildFlow(flow, fontSize, 'right', false), buildFlow(flow, fontSize, 'balanced', false),
+    buildFlow(flow, fontSize, 'left', true), buildFlow(flow, fontSize, 'right', true), buildFlow(flow, fontSize, 'balanced', true)]
+  const score = (layout: FlowLayout) => {
+    const quality = flowLayoutQuality(layout)
+    return (flow.edges.length - layout.edges.length) * 1e9 + quality.nodePenetrations * 1e8 +
+      quality.labelConflicts * 1e6 + quality.crossings * 200 + quality.overlaps * 100
+  }
+  return candidates.map(layout => ({ layout, score: score(layout) }))
+    .sort((a, b) => a.score - b.score || a.layout.bounds.width * a.layout.bounds.height - b.layout.bounds.width * b.layout.bounds.height)[0].layout
 }

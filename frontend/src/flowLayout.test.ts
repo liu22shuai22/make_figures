@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { layoutFlow, type Box, type Point } from './flowLayout'
+import { flowLayoutQuality, passesThroughNode, layoutFlow, type Box, type Point } from './flowLayout'
 import type { FlowSpec, NodeKind } from './flowSpec'
 
 function graph(types: NodeKind[], pairs: Array<[number, number, string?]>): FlowSpec {
@@ -45,7 +45,7 @@ describe('flow layout geometry', () => {
         for (let i = 1; i < route.points.length; i++) {
           const a = route.points[i - 1], b = route.points[i]
           expect(a.x === b.x || a.y === b.y).toBe(true)
-          for (const node of layout.nodes) expect(passesThrough(a, b, node), `${name}: edge ${route.index} crosses ${node.id}`).toBe(false)
+          for (const node of layout.nodes) expect(passesThroughNode(a, b, node), `${name}: edge ${route.index} crosses ${node.id}`).toBe(false)
         }
         if (route.label) for (const node of layout.nodes) {
           expect(Math.abs(route.label.x - node.x) * 2 >= route.label.width + node.width ||
@@ -69,6 +69,15 @@ describe('flow layout geometry', () => {
     expect(a.y).toBe(b.y)
     expect(a.x).not.toBe(b.x)
     expect(layoutFlow({ ...cases.splitJoin, nodes: [...cases.splitJoin.nodes].reverse() }, 10.5)).toEqual(result)
+  })
+  it('separates outgoing branch ports and incoming merge ports', () => {
+    const layout = layoutFlow(cases.splitJoin, 10.5)
+    const branchA = layout.edges.find(edge => edge.index === 1)!
+    const branchB = layout.edges.find(edge => edge.index === 2)!
+    expect(branchA.points[0]).not.toEqual(branchB.points[0])
+    const mergeA = layout.edges.find(edge => edge.index === 3)!
+    const mergeB = layout.edges.find(edge => edge.index === 4)!
+    expect(mergeA.points[mergeA.points.length - 1]).not.toEqual(mergeB.points[mergeB.points.length - 1])
   })
   it('draws a visible self-loop with distinct boundary endpoints', () => {
     const route = layoutFlow(cases.selfLoop, 10.5).edges.find(edge => edge.index === 1)!
@@ -108,12 +117,44 @@ describe('flow layout batch regression', () => {
       const spec = graph(['start', ...Array<NodeKind>(count - 2).fill('decision'), 'end'], pairs)
       spec.nodes.sort(() => random() - 0.5)
       const layout = layoutFlow(spec, seed % 2 ? 10.5 : 18)
+      const quality = flowLayoutQuality(layout)
+      expect(quality.nodePenetrations).toBe(0)
+      if (seed === 2) expect(quality.labelConflicts).toBe(0)
+      expect(quality.labelConflicts).toBe(0)
+      if (seed === 24) {
+        console.info('maximum dense geometry', quality)
+        expect(quality.crossings).toBeLessThanOrEqual(172)
+        expect(quality.overlaps).toBeLessThanOrEqual(78)
+      }
       expect(layout.edges).toHaveLength(pairs.length)
       for (const route of layout.edges) for (let i = 1; i < route.points.length; i++) {
         for (const node of layout.nodes) {
-          expect(passesThrough(route.points[i - 1], route.points[i], node), `seed ${seed}, edge ${route.index}, node ${node.id}`).toBe(false)
+          expect(passesThroughNode(route.points[i - 1], route.points[i], node), `seed ${seed}, edge ${route.index}, node ${node.id}`).toBe(false)
         }
       }
     }, 10000)
   }
+})
+
+describe('flow conflict counters', () => {
+  const bounds = { xmin: 0, ymin: 0, width: 20, height: 20 }
+  it('counts perpendicular crossings and excludes endpoint-only contact', () => {
+    const horizontal = { index: 0, backward: false, points: [{ x: 0, y: 0 }, { x: 10, y: 0 }] }
+    const vertical = { index: 1, backward: false, points: [{ x: 5, y: -5 }, { x: 5, y: 5 }] }
+    expect(flowLayoutQuality({ nodes: [], edges: [horizontal, vertical], bounds }).crossings).toBe(1)
+    const touching = { ...vertical, points: [{ x: 10, y: 0 }, { x: 10, y: 5 }] }
+    expect(flowLayoutQuality({ nodes: [], edges: [horizontal, touching], bounds }).crossings).toBe(0)
+  })
+  it('counts overlapping line segments', () => {
+    const edges = [
+      { index: 0, backward: false, points: [{ x: 0, y: 0 }, { x: 10, y: 0 }] },
+      { index: 1, backward: false, points: [{ x: 4, y: 0 }, { x: 14, y: 0 }] },
+    ]
+    expect(flowLayoutQuality({ nodes: [], edges, bounds }).overlaps).toBe(1)
+  })
+  it('counts labels covering lines', () => {
+    const edges = [{ index: 0, backward: false, points: [{ x: 0, y: 0 }, { x: 10, y: 0 }],
+      label: { x: 5, y: 0, width: 2, height: 2 } }]
+    expect(flowLayoutQuality({ nodes: [], edges, bounds }).labelConflicts).toBe(1)
+  })
 })

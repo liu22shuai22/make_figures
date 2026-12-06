@@ -6,7 +6,7 @@ import { useLocale } from './LocaleContext'
 import { fetchProviders, type ProviderPublic } from './providersApi'
 import { CANVAS_RATIOS, DEFAULT_RENDER_STYLE, type CanvasRatio, type DiagramKind, type ImageFormat, type RenderStyle } from './types'
 
-import { layoutFlow } from './flowLayout'
+import { textWidth, type FlowLayout } from './flowLayout'
 import { asFlowSpec, type FlowSpec, type FlowNode, type FlowEdge, type NodeKind } from './flowSpec'
 
 const FLOW_LIMITS = { nodes: 32, edges: 64, label: 24, title: 80, describe: 4000 } as const
@@ -107,15 +107,43 @@ function FlowDiagram({
   svgRef,
   style,
   ratio,
+  onLayoutPending,
 }: {
   flow: FlowSpec
   svgRef: RefObject<SVGSVGElement>
   style: RenderStyle
   ratio: CanvasRatio
+  onLayoutPending: (pending: boolean) => void
 }) {
-  const layout = useMemo(() => layoutFlow(flow, style.fontSize), [flow, style.fontSize])
+  const [result, setResult] = useState<{ layout: FlowLayout; nodes: FlowNode[]; edges: FlowEdge[]; fontSize: number }>()
+  const [layoutError, setLayoutError] = useState(false)
+  const ready = result?.nodes === flow.nodes && result?.edges === flow.edges && result?.fontSize === style.fontSize
+  useEffect(() => {
+    onLayoutPending(true)
+    setLayoutError(false)
+    const worker = new Worker(new URL('./flowLayout.worker.ts', import.meta.url), { type: 'module' })
+    let active = true
+    worker.onmessage = (event: MessageEvent<FlowLayout>) => {
+      if (!active) return
+      setResult({ layout: event.data, nodes: flow.nodes, edges: flow.edges, fontSize: style.fontSize })
+      onLayoutPending(false)
+      worker.terminate()
+    }
+    worker.onerror = () => {
+      if (active) setLayoutError(true)
+      worker.terminate()
+    }
+    worker.postMessage({ spec: { title: '', nodes: flow.nodes, edges: flow.edges }, fontSize: style.fontSize })
+    return () => { active = false; worker.terminate() }
+  }, [flow.nodes, flow.edges, style.fontSize, onLayoutPending])
+  const layout = result?.layout ?? { nodes: [], edges: [], bounds: { xmin: -80, ymin: 0, width: 160, height: 80 } }
   const strokeWidth = style.lineWidth * 96 / 72
   let { xmin, ymin, width, height } = layout.bounds
+  const titleWidth = textWidth(flow.title, style.fontSize + 4) + 64
+  if (titleWidth > width) {
+    xmin -= (titleWidth - width) / 2
+    width = titleWidth
+  }
   if (ratio !== 'auto') {
     const [horizontal, vertical] = ratio.split(':').map(Number)
     const targetRatio = horizontal / vertical
@@ -129,9 +157,12 @@ function FlowDiagram({
   const fontFamily = FONT_CSS[style.font] || FONT_CSS.simsun
 
   return (
+    <>
+    {!ready && <p role="status">{layoutError ? '排版失败，请修改草稿后重试。' : '正在排版…'}</p>}
     <svg
       xmlns="http://www.w3.org/2000/svg"
       ref={svgRef}
+      data-layout-ready={ready ? 'true' : 'false'}
       className="preview-image flow-preview-svg"
       style={{ maxHeight: 'none' }}
       width={width}
@@ -157,7 +188,8 @@ function FlowDiagram({
           fill="none" stroke="currentColor" strokeWidth={strokeWidth} markerEnd="url(#flow-arrow)" />
       ))}
       {layout.nodes.map(node => {
-        const data = flow.nodes.find(item => item.id === node.id)!
+        const data = flow.nodes.find(item => item.id === node.id)
+        if (!data) return null
         return <g key={node.id} transform={`translate(${node.x} ${node.y})`}>
           {data.type === 'decision' ? (
             <polygon points={`0,${-node.height / 2} ${node.width / 2},0 0,${node.height / 2} ${-node.width / 2},0`}
@@ -169,7 +201,7 @@ function FlowDiagram({
           <text textAnchor="middle" dominantBaseline="central" fontSize={style.fontSize}>{data.label}</text>
         </g>
       })}
-      {layout.edges.filter(edge => edge.label).map(edge => {
+      {layout.edges.filter(edge => edge.label && flow.edges[edge.index]).map(edge => {
         const label = edge.label!
         return <g key={edge.index}>
           <rect x={label.x - label.width / 2} y={label.y - label.height / 2} width={label.width} height={label.height} fill="#fff" />
@@ -177,6 +209,7 @@ function FlowDiagram({
         </g>
       })}
     </svg>
+    </>
   )
 }
 
@@ -206,6 +239,7 @@ export default function FlowWorkbench({
   const [describe, setDescribe] = useState(() => savedDraft?.describe ?? '')
   const [manualOpen, setManualOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [layoutPending, setLayoutPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ title: string; items?: string[] } | null>(null)
   const [ratio, setRatio] = useState<CanvasRatio>(() => savedDraft?.ratio ?? 'auto')
@@ -406,7 +440,7 @@ export default function FlowWorkbench({
   }
 
   async function download(target: ImageFormat = format) {
-    if (!svgRef.current || emptyDraft) return
+    if (!svgRef.current || emptyDraft || svgRef.current.dataset.layoutReady !== 'true') return
     const name = (flow.title.trim() || (locale === 'zh' ? '流程图' : 'flowchart')).replace(/[\\/:*?"<>|]+/g, '_')
     const blob = new Blob([new XMLSerializer().serializeToString(svgRef.current)], {
       type: 'image/svg+xml;charset=utf-8',
@@ -968,7 +1002,7 @@ export default function FlowWorkbench({
                 </div>
               ) : (
                 <div className="preview-figure">
-                  <FlowDiagram flow={flow} svgRef={svgRef} style={renderStyle} ratio={ratio} />
+                  <FlowDiagram flow={flow} svgRef={svgRef} style={renderStyle} ratio={ratio} onLayoutPending={setLayoutPending} />
                 </div>
               )}
 
@@ -1029,7 +1063,7 @@ export default function FlowWorkbench({
                       <button
                         type="button"
                         className="btn btn-sm btn-primary"
-                        disabled={busy}
+                        disabled={busy || layoutPending}
                         onClick={() => void download(format)}
                         data-testid="download-current"
                       >
