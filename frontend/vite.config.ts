@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { closeTruncatedResponse } from './devProxy'
 
 // 前端只负责规格编辑与出图预览，绘图/排版仍在 Python 后端（api.py）。
 // 开发时把 /api 代理到 127.0.0.1:8000，业务代码一律使用相对路径。
@@ -17,6 +18,7 @@ export default defineConfig({
       '^/api(?:/|$)': {
         target: 'http://127.0.0.1:8000',
         changeOrigin: false,
+        configure: closeTruncatedResponse,
       },
     },
   },
@@ -27,11 +29,12 @@ export default defineConfig({
       '^/api(?:/|$)': {
         target: 'http://127.0.0.1:8000',
         changeOrigin: false,
+        configure: closeTruncatedResponse,
       },
     },
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
   },
 })
