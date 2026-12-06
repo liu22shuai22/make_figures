@@ -6,6 +6,7 @@ import { useLocale } from './LocaleContext'
 import { fetchProviders, type ProviderPublic } from './providersApi'
 import { CANVAS_RATIOS, DEFAULT_RENDER_STYLE, type CanvasRatio, type DiagramKind, type ImageFormat, type RenderStyle } from './types'
 
+import { layoutFlow } from './flowLayout'
 import { asFlowSpec, type FlowSpec, type FlowNode, type FlowEdge, type NodeKind } from './flowSpec'
 
 const FLOW_LIMITS = { nodes: 32, edges: 64, label: 24, title: 80, describe: 4000 } as const
@@ -112,46 +113,9 @@ function FlowDiagram({
   style: RenderStyle
   ratio: CanvasRatio
 }) {
-  const half = Math.max(82, ...flow.nodes.map((node) => node.label.length * 7 + 16), 82)
-  const yAt = (index: number) => 70 + index * 92
-  const order = new Map(flow.nodes.map((node, index) => [node.id, index]))
-  let left = 0
-  let right = 0
-  const strokeWidth = Math.max(1, style.lineWidth * 1.6)
-  const routes = flow.edges.map((edge, index) => {
-    const from = order.get(edge.from)
-    const to = order.get(edge.to)
-    if (from === undefined || to === undefined) return null
-    const straight =
-      to === from + 1 &&
-      flow.edges.findIndex((item) => item.from === edge.from && item.to === edge.to) === index
-    const side = to > from ? 1 : -1
-    const lane = straight ? 0 : side * (half + 36 + (side > 0 ? right++ : left++) * 35)
-    const endY = from === to ? yAt(to) - 36 : yAt(to)
-    const path = straight
-      ? `M0 ${yAt(from) + 22} V${yAt(to) - 22}`
-      : `M${side * half} ${yAt(from)} H${lane} V${endY} H${from === to ? 0 : side * half}` +
-        (from === to ? ` V${yAt(to) - 22}` : '')
-    return (
-      <g key={`${edge.from}-${edge.to}-${index}`}>
-        <path d={path} fill="none" stroke="currentColor" strokeWidth={strokeWidth} markerEnd="url(#flow-arrow)" />
-        {edge.label ? (
-          <text
-            x={straight ? 8 : lane + 4}
-            y={straight ? yAt(from) + 48 : (yAt(from) + endY) / 2 - 4}
-            fontSize={Math.max(11, style.fontSize - 1)}
-          >
-            {edge.label}
-          </text>
-        ) : null}
-      </g>
-    )
-  })
-  const pad = 220
-  let xmin = -half - left * 35 - pad
-  let width = half * 2 + (left + right) * 35 + pad * 2
-  let height = yAt(Math.max(flow.nodes.length, 1)) + 5
-  let ymin = 0
+  const layout = useMemo(() => layoutFlow(flow, style.fontSize), [flow, style.fontSize])
+  const strokeWidth = style.lineWidth * 96 / 72
+  let { xmin, ymin, width, height } = layout.bounds
   if (ratio !== 'auto') {
     const [horizontal, vertical] = ratio.split(':').map(Number)
     const targetRatio = horizontal / vertical
@@ -169,6 +133,7 @@ function FlowDiagram({
       xmlns="http://www.w3.org/2000/svg"
       ref={svgRef}
       className="preview-image flow-preview-svg"
+      style={{ maxHeight: 'none' }}
       width={width}
       height={height}
       viewBox={`${xmin} ${ymin} ${width} ${height}`}
@@ -183,37 +148,34 @@ function FlowDiagram({
         </marker>
       </defs>
       {flow.title ? (
-        <text y="28" textAnchor="middle" fontSize={style.fontSize + 4}>
+        <text x={layout.bounds.xmin + layout.bounds.width / 2} y="28" textAnchor="middle" fontSize={style.fontSize + 4}>
           {flow.title}
         </text>
       ) : null}
-      {routes}
-      {flow.nodes.map((node, index) => (
-        <g key={node.id} transform={`translate(0 ${yAt(index)})`}>
-          {node.type === 'decision' ? (
-            <polygon
-              points={`0,-22 ${half},0 0,22 ${-half},0`}
-              fill="#fff"
-              stroke="currentColor"
-              strokeWidth={strokeWidth}
-            />
-          ) : (
-            <rect
-              x={-half}
-              y={-22}
-              width={half * 2}
-              height="44"
-              rx={node.type === 'process' ? 2 : 22}
-              fill="#fff"
-              stroke="currentColor"
-              strokeWidth={strokeWidth}
-            />
-          )}
-          <text textAnchor="middle" y="5" fontSize={style.fontSize}>
-            {node.label}
-          </text>
-        </g>
+      {layout.edges.map(edge => (
+        <path key={edge.index} d={edge.points.map((point, index) => `${index ? 'L' : 'M'}${point.x} ${point.y}`).join(' ')}
+          fill="none" stroke="currentColor" strokeWidth={strokeWidth} markerEnd="url(#flow-arrow)" />
       ))}
+      {layout.nodes.map(node => {
+        const data = flow.nodes.find(item => item.id === node.id)!
+        return <g key={node.id} transform={`translate(${node.x} ${node.y})`}>
+          {data.type === 'decision' ? (
+            <polygon points={`0,${-node.height / 2} ${node.width / 2},0 0,${node.height / 2} ${-node.width / 2},0`}
+              fill="#fff" stroke="currentColor" strokeWidth={strokeWidth} />
+          ) : (
+            <rect x={-node.width / 2} y={-node.height / 2} width={node.width} height={node.height}
+              rx={data.type === 'process' ? 2 : node.height / 2} fill="#fff" stroke="currentColor" strokeWidth={strokeWidth} />
+          )}
+          <text textAnchor="middle" dominantBaseline="central" fontSize={style.fontSize}>{data.label}</text>
+        </g>
+      })}
+      {layout.edges.filter(edge => edge.label).map(edge => {
+        const label = edge.label!
+        return <g key={edge.index}>
+          <rect x={label.x - label.width / 2} y={label.y - label.height / 2} width={label.width} height={label.height} fill="#fff" />
+          <text x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central" fontSize={style.fontSize}>{flow.edges[edge.index].label}</text>
+        </g>
+      })}
     </svg>
   )
 }

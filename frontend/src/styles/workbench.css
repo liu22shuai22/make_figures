@@ -1409,6 +1409,7 @@ select.input {
 .flow-preview-svg {
   display: block;
   max-width: 100%;
+  max-height: none;
   height: auto;
   margin: 0 auto;
   color: #161616;
