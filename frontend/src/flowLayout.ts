@@ -169,16 +169,18 @@ function routeBetween(start: Point, end: Point, boxes: Box[], routes: Point[][],
   return null
 }
 
-function buildFlow(flow: FlowSpec, fontSize: number, strategy: LoopStrategy, numeric: boolean, ports: PortPolicy = DEFAULT_PORT_POLICY): FlowLayout {
+function buildFlow(flow: FlowSpec, fontSize: number, strategy: LoopStrategy, numeric: boolean, ports: PortPolicy = DEFAULT_PORT_POLICY, aligned = false): FlowLayout {
   const byId = new Map(flow.nodes.map(node => [node.id, node]))
   const nodes: PlacedNode[] = []
+  const pitch = Math.max(112, ...flow.nodes.map(node => textWidth(node.label, fontSize) + 48)) + 64
   let y = 72
   for (const [rank, row] of layers(flow, numeric).entries()) {
     const sizes = row.map(id => ({ id, width: Math.max(112, textWidth(byId.get(id)!.label, fontSize) + 48), height: byId.get(id)!.type === 'decision' ? 72 : 48 }))
     const height = Math.max(...sizes.map(size => size.height))
     let x = -(sizes.reduce((sum, size) => sum + size.width, 0) + (sizes.length - 1) * 64) / 2
     for (const size of sizes) {
-      nodes.push({ ...size, x: x + size.width / 2, y: y + height / 2, rank, shape: byId.get(size.id)!.type === 'decision' ? 'diamond' : 'box' })
+      const center = aligned ? (row.indexOf(size.id) - (row.length - 1) / 2) * pitch : x + size.width / 2
+      nodes.push({ ...size, x: center, y: y + height / 2, rank, shape: byId.get(size.id)!.type === 'decision' ? 'diamond' : 'box' })
       x += size.width + 64
     }
     y += height + 64
@@ -201,7 +203,17 @@ function buildFlow(flow: FlowSpec, fontSize: number, strategy: LoopStrategy, num
       const incidents = flow.edges.flatMap((item, itemIndex) => [
         ...(item.from === node.id ? [{ key: itemIndex * 2, outgoing: true, other: placed.get(item.to) }] : []),
         ...(item.to === node.id ? [{ key: itemIndex * 2 + 1, outgoing: false, other: placed.get(item.from) }] : []),
-      ]).sort((a, b) => {
+      ]).filter(item => {
+        if (!aligned || !item.other) return true
+        const from = item.outgoing ? node : item.other, to = item.outgoing ? item.other : node
+        if (from.rank >= to.rank) {
+          if (!item.outgoing && from.id === to.id) return direction === 'top'
+          return direction === strategy
+        }
+        if (!item.outgoing) return direction === 'top'
+        const splits = from.shape === 'diamond' && flow.edges.filter(e => e.from === from.id).length > 1
+        return direction === (splits && from.x !== to.x && !ports.bottomBranches ? (from.x > to.x ? 'left' : 'right') : 'bottom')
+      }).sort((a, b) => {
         const horizontalOrder = (a.other?.x ?? 0) - (b.other?.x ?? 0)
         const depthOrder = (a.other?.y ?? 0) - (b.other?.y ?? 0)
         const approachSide = Math.sign(((a.other?.x ?? node.x) + (b.other?.x ?? node.x)) / 2 - node.x) || 1
@@ -239,7 +251,16 @@ function buildFlow(flow: FlowSpec, fontSize: number, strategy: LoopStrategy, num
         const first = routeBetween(startLead, waypoint, nodes, routes, lanes)
         const second = routeBetween(waypoint, endLead, nodes, routes, lanes)
         core = first && second ? [...first, ...second] : null
-      } else core = routeBetween(startLead, endLead, nodes, routes, lanes)
+      } else {
+        // Try the direct elbow before reserving fixed-length approach segments.
+        const elbow = { x: end.x, y: start.y }
+        const direct = simplify([start, elbow, end])
+        const pointsOut = sourceDirection === 'bottom' ? start.x === end.x :
+          (sourceDirection === 'left' ? end.x < start.x : end.x > start.x)
+        const clear = aligned && pointsOut && end.y > start.y && direct.slice(1).every((p, i) =>
+          !nodes.some(node => passesThroughNode(direct[i], p, node)) && !crossingCost(direct[i], p, routes))
+        core = clear ? direct : routeBetween(startLead, endLead, nodes, routes, lanes)
+      }
       if (!core) return null
       const points = simplify([start, ...core, end])
       let cost = points.length * 8
@@ -264,9 +285,10 @@ function buildFlow(flow: FlowSpec, fontSize: number, strategy: LoopStrategy, num
     if (!label) continue
     const width = textWidth(label, fontSize) + 12, height = fontSize + 10
     const candidates: Box[] = []
-    for (let i = 1; i < edge.points.length; i++) {
-      const a = edge.points[i - 1], b = edge.points[i]
-      for (const offset of [7, 19, 31, 47, 63, 95, 127, 191]) for (const fraction of [0.5, 0.25, 0.75, 0.1, 0.9, 0.05, 0.15, 0.2, 0.3, 0.35, 0.4, 0.45, 0.55, 0.6, 0.65, 0.7, 0.8, 0.85, 0.95]) {
+    const segments = edge.points.slice(1).map((b, i) => ({ a: edge.points[i], b, length: Math.abs(b.x - edge.points[i].x) + Math.abs(b.y - edge.points[i].y) }))
+      .sort((a, b) => b.length - a.length)
+    for (const offset of [7, 19, 31, 47, 63, 95, 127, 191]) for (const { a, b } of segments) {
+      for (const fraction of [0.5, 0.25, 0.75, 0.1, 0.9, 0.05, 0.15, 0.2, 0.3, 0.35, 0.4, 0.45, 0.55, 0.6, 0.65, 0.7, 0.8, 0.85, 0.95]) {
         if (a.x === b.x) {
           for (const direction of [1, -1]) candidates.push({ x: a.x + direction * (width / 2 + offset), y: a.y + (b.y - a.y) * fraction, width, height })
         } else {
@@ -349,10 +371,15 @@ export function flowLayoutQuality(layout: FlowLayout) {
 /** Evaluate complete routing plans so a locally shorter return cannot worsen the whole graph. */
 export function layoutFlow(flow: FlowSpec, fontSize: number): FlowLayout {
   const initial = buildFlow(flow, fontSize, 'left', false)
-  if (!initial.edges.some(edge => edge.backward) && !flowLayoutQuality(initial).crossings) return initial
-  const candidates = [initial, buildFlow(flow, fontSize, 'right', false), buildFlow(flow, fontSize, 'balanced', false),
-    buildFlow(flow, fontSize, 'left', true), buildFlow(flow, fontSize, 'right', true), buildFlow(flow, fontSize, 'balanced', true)]
-  if (flow.nodes.length <= 12) {
+  const simple = !initial.edges.some(edge => edge.backward) && !flowLayoutQuality(initial).crossings
+  const candidates = [initial, buildFlow(flow, fontSize, 'left', false, DEFAULT_PORT_POLICY, true)]
+  if (!simple) candidates.push(buildFlow(flow, fontSize, 'right', false), buildFlow(flow, fontSize, 'balanced', false),
+    buildFlow(flow, fontSize, 'left', true), buildFlow(flow, fontSize, 'right', true), buildFlow(flow, fontSize, 'balanced', true))
+  if (!simple && flow.nodes.length <= 12) {
+    candidates.push(buildFlow(flow, fontSize, 'right', false, DEFAULT_PORT_POLICY, true))
+    for (const returnsFirst of [true, false]) for (const strategy of ['left', 'right'] as const) {
+      candidates.push(buildFlow(flow, fontSize, strategy, false, { ...DEFAULT_PORT_POLICY, legacy: false, returnsFirst }, true))
+    }
     // Limit the broader port search to small workflows to keep dense graphs bounded.
     for (const reverseDepth of [false, true]) for (const returnsFirst of [true, false]) for (const bottomBranches of [false, true]) {
       const ports = { legacy: false, reverseDepth, returnsFirst, bottomBranches }
@@ -364,6 +391,6 @@ export function layoutFlow(flow: FlowSpec, fontSize: number): FlowLayout {
     return (flow.edges.length - layout.edges.length) * 1e9 + quality.nodePenetrations * 1e8 +
       quality.labelConflicts * 1e6 + quality.crossings * 200 + quality.overlaps * 100
   }
-  return candidates.map(layout => ({ layout, score: score(layout) }))
-    .sort((a, b) => a.score - b.score || a.layout.bounds.width * a.layout.bounds.height - b.layout.bounds.width * b.layout.bounds.height)[0].layout
+  return candidates.map(layout => ({ layout, score: score(layout), bends: layout.edges.reduce((sum, edge) => sum + edge.points.length - 2, 0) }))
+    .sort((a, b) => a.score - b.score || a.bends - b.bends || a.layout.bounds.width * a.layout.bounds.height - b.layout.bounds.width * b.layout.bounds.height)[0].layout
 }

@@ -36,6 +36,22 @@ function passesThrough(a: Point, b: Point, box: Box) {
 }
 
 describe('flow layout geometry', () => {
+  it('keeps approval columns straight and branch captions beside their outgoing lines', () => {
+    const spec = { ...cases.approvalLoop, nodes: cases.approvalLoop.nodes.map((node, i) => ({
+      ...node, label: ['员工提交报销申请', '经理审批', '财务付款', '结束', '员工补充材料', '再次提交给经理审批'][i],
+    })) }
+    const layout = layoutFlow(spec, 10.5)
+    expect(flowLayoutQuality(layout)).toEqual({ crossings: 0, overlaps: 0, labelConflicts: 0, nodePenetrations: 0 })
+    for (const index of [0, 3, 4]) expect(layout.edges[index].points).toHaveLength(2)
+    for (const index of [1, 2]) {
+      const { points, label } = layout.edges[index]
+      expect(points).toHaveLength(3)
+      const [corner, end] = points.slice(1)
+      expect(label!.y).toBeGreaterThan(corner.y)
+      expect(label!.y).toBeLessThan(end.y)
+      expect(Math.abs(label!.x - end.x) - label!.width / 2).toBeCloseTo(7)
+    }
+  })
   for (const [name, spec] of Object.entries(cases)) {
     it(`preserves all nodes and routes without node penetration for ${name}`, () => {
       const layout = layoutFlow(spec, 10.5)
