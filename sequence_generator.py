@@ -33,7 +33,6 @@ MAX_LABEL = 24
 SEQ_LINE_WIDTH = er.LINE_W
 SEQ_TEXT_SIZE = er.FONT_SIZE
 
-PARTICIPANT_KINDS = {"actor", "object"}
 MESSAGE_TYPES = {"sync", "async", "return"}
 
 SEQUENCE_SYSTEM_PROMPT = """你是软件交互设计专家。用户会用自然语言描述一次交互过程，请据此设计 UML 时序图规格。

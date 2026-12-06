@@ -1496,7 +1496,7 @@ def _dense_usecase_candidates(model, scene, *, seconds):
         return best
     finalists = sorted(frontier, key=lambda r: (_dense_candidate_rank(r[0]), r[1]))
     alternatives = []
-    for i, (old_rank, area, candidate) in enumerate(finalists):
+    for i, (_, area, candidate) in enumerate(finalists):
         remaining = max(0, deadline - time.monotonic())
         compressed = _compress_usecase_candidate(model, candidate,
             deadline=min(deadline, time.monotonic() + remaining / (len(finalists) - i)))

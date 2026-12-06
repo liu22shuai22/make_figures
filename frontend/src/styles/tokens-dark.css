@@ -43,20 +43,6 @@
   color-scheme: dark;
 }
 
-[data-theme='dark'] .usage-slate {
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.04) inset,
-    8px 10px 0 -2px #15151a,
-    0 18px 36px -24px rgba(0, 0, 0, 0.85);
-}
-
-[data-theme='dark'] .usage-slate:hover {
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.04) inset,
-    10px 14px 0 -2px #121217,
-    0 24px 44px -22px rgba(0, 0, 0, 0.9);
-}
-
 [data-theme='dark'] .usage-insight {
   background:
     linear-gradient(105deg, color-mix(in srgb, var(--accent-soft) 80%, transparent), transparent 62%),

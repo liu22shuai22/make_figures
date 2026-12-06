@@ -1575,115 +1575,6 @@
   color: var(--provider);
 }
 
-.api-channel-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.api-channel-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px;
-  align-items: stretch;
-  border-radius: 10px;
-  transition: background 0.15s ease;
-}
-
-.api-channel-list li:hover {
-  background: var(--hover);
-}
-
-.api-channel-list li.is-active {
-  background: var(--provider-soft);
-}
-
-.api-channel-list li.is-editing:not(.is-active) {
-  background: color-mix(in srgb, var(--hover) 75%, var(--provider-soft));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--provider) 22%, transparent);
-}
-
-.api-channel-main {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  min-width: 0;
-  padding: 10px 8px 10px 11px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.api-channel-logo {
-  margin-top: 2px;
-  color: var(--text-soft);
-}
-
-.api-channel-list li.is-active .api-channel-logo {
-  color: var(--provider);
-}
-
-.api-channel-copy {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.api-channel-name {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 8px;
-  min-width: 0;
-  font-size: 13.5px;
-  font-weight: 650;
-  color: var(--text);
-}
-
-.api-channel-name em,
-.api-channel-name i {
-  flex: 0 0 auto;
-  font-style: normal;
-  font-size: 11px;
-  font-weight: 650;
-}
-
-.api-channel-name em {
-  color: var(--provider);
-}
-
-.api-channel-name i {
-  color: var(--warn);
-}
-
-.api-channel-model,
-.api-channel-host {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-soft);
-  font-size: 12.5px;
-}
-
-.api-channel-host {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.api-channel-ops {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding-right: 6px;
-}
-
 .api-mini {
   height: 28px;
   padding: 0 8px;
@@ -1787,18 +1678,6 @@
   font-style: normal;
   font-weight: 700;
   letter-spacing: 0.02em;
-}
-
-.api-field-hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  font-style: normal;
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .api-ready {

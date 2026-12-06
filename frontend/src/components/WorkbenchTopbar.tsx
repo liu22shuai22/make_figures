@@ -13,7 +13,8 @@ interface WorkbenchTopbarProps {
   loading: boolean
   emptyDraft: boolean
   blocked: boolean
-  renderLabel: string
+  /** showRender 为 false 时可省略 */
+  renderLabel?: string
   activeChannel: ProviderPublic | null
   username: string | null
   fileInput: RefObject<HTMLInputElement>
@@ -23,7 +24,7 @@ interface WorkbenchTopbarProps {
   onHome: () => void
   onDiagramKindChange: (kind: DiagramKind) => void
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
-  onRender: () => void
+  onRender?: () => void
   onStopGeneration: () => void
   onOpenApiPlatform: () => void
   onUsage: () => void

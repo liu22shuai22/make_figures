@@ -547,22 +547,6 @@
   min-width: 0;
 }
 
-.ai-assist-record-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.35;
-}
-
-.ai-assist-record-arrow {
-  color: var(--ink-muted);
-  font-weight: 500;
-  margin-right: 2px;
-}
-
 .ai-assist-record-tag {
   display: inline-flex;
   align-items: center;
@@ -995,11 +979,6 @@
   align-self: flex-end;
   background: var(--accent);
   color: #fff;
-}
-
-.ai-assist-bubble.is-typing {
-  color: var(--ink-muted);
-  font-style: italic;
 }
 
 .ai-assist-quick-bar {

@@ -130,7 +130,10 @@ function FlowDiagram({
       worker.terminate()
     }
     worker.onerror = () => {
-      if (active) setLayoutError(true)
+      if (active) {
+        setLayoutError(true)
+        onLayoutPending(false)
+      }
       worker.terminate()
     }
     worker.postMessage({ spec: { title: '', nodes: flow.nodes, edges: flow.edges }, fontSize: style.fontSize })
@@ -486,7 +489,6 @@ export default function FlowWorkbench({
         loading={false}
         emptyDraft={emptyDraft}
         blocked={false}
-        renderLabel={t.reLayout}
         showRender={false}
         activeChannel={activeChannel}
         username={username}
@@ -495,7 +497,6 @@ export default function FlowWorkbench({
         onHome={onHome}
         onDiagramKindChange={onKind}
         onFileChange={(event) => void handleFileChange(event)}
-        onRender={() => {}}
         onStopGeneration={() => abortRef.current?.abort()}
         onOpenApiPlatform={onChannel}
         onUsage={onUsage}

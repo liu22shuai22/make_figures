@@ -1,0 +1,399 @@
+[
+  {
+    "kind": "flow",
+    "title": "请假审批",
+    "nodes": [
+      {
+        "id": "n0",
+        "label": "开始",
+        "type": "start"
+      },
+      {
+        "id": "n1",
+        "label": "员工提交请假",
+        "type": "process"
+      },
+      {
+        "id": "n2",
+        "label": "主管是否批准",
+        "type": "decision"
+      },
+      {
+        "id": "n3",
+        "label": "登记请假记录",
+        "type": "process"
+      },
+      {
+        "id": "n4",
+        "label": "修改请假申请",
+        "type": "process"
+      },
+      {
+        "id": "n5",
+        "label": "结束",
+        "type": "end"
+      }
+    ],
+    "edges": [
+      {
+        "from": "n0",
+        "to": "n1",
+        "label": ""
+      },
+      {
+        "from": "n1",
+        "to": "n2",
+        "label": ""
+      },
+      {
+        "from": "n2",
+        "to": "n3",
+        "label": "批准"
+      },
+      {
+        "from": "n2",
+        "to": "n4",
+        "label": "退回"
+      },
+      {
+        "from": "n4",
+        "to": "n2",
+        "label": "重新提交"
+      },
+      {
+        "from": "n3",
+        "to": "n5",
+        "label": ""
+      }
+    ]
+  },
+  {
+    "kind": "flow",
+    "title": "报销流程",
+    "nodes": [
+      {
+        "id": "n0",
+        "label": "开始",
+        "type": "start"
+      },
+      {
+        "id": "n1",
+        "label": "员工提交报销",
+        "type": "process"
+      },
+      {
+        "id": "n2",
+        "label": "经理是否批准",
+        "type": "decision"
+      },
+      {
+        "id": "n3",
+        "label": "发票是否合规",
+        "type": "decision"
+      },
+      {
+        "id": "n4",
+        "label": "补充报销材料",
+        "type": "process"
+      },
+      {
+        "id": "n5",
+        "label": "修正发票",
+        "type": "process"
+      },
+      {
+        "id": "n6",
+        "label": "财务付款",
+        "type": "process"
+      },
+      {
+        "id": "n7",
+        "label": "归档记录",
+        "type": "process"
+      },
+      {
+        "id": "n8",
+        "label": "结束",
+        "type": "end"
+      }
+    ],
+    "edges": [
+      {
+        "from": "n0",
+        "to": "n1",
+        "label": ""
+      },
+      {
+        "from": "n1",
+        "to": "n2",
+        "label": ""
+      },
+      {
+        "from": "n2",
+        "to": "n3",
+        "label": "批准"
+      },
+      {
+        "from": "n2",
+        "to": "n4",
+        "label": "退回"
+      },
+      {
+        "from": "n4",
+        "to": "n2",
+        "label": "重新提交"
+      },
+      {
+        "from": "n3",
+        "to": "n6",
+        "label": "合规"
+      },
+      {
+        "from": "n3",
+        "to": "n5",
+        "label": "不合规"
+      },
+      {
+        "from": "n5",
+        "to": "n3",
+        "label": "重新核验"
+      },
+      {
+        "from": "n6",
+        "to": "n7",
+        "label": ""
+      },
+      {
+        "from": "n7",
+        "to": "n8",
+        "label": ""
+      }
+    ]
+  },
+  {
+    "kind": "flow",
+    "title": "订单退款",
+    "nodes": [
+      {
+        "id": "n0",
+        "label": "开始",
+        "type": "start"
+      },
+      {
+        "id": "n1",
+        "label": "提交退款申请",
+        "type": "process"
+      },
+      {
+        "id": "n2",
+        "label": "是否符合退款条件",
+        "type": "decision"
+      },
+      {
+        "id": "n3",
+        "label": "是否需要退货",
+        "type": "decision"
+      },
+      {
+        "id": "n4",
+        "label": "买家寄回商品",
+        "type": "process"
+      },
+      {
+        "id": "n5",
+        "label": "退货验收是否通过",
+        "type": "decision"
+      },
+      {
+        "id": "n6",
+        "label": "执行退款",
+        "type": "process"
+      },
+      {
+        "id": "n7",
+        "label": "通知退款成功",
+        "type": "process"
+      },
+      {
+        "id": "n8",
+        "label": "告知拒绝原因",
+        "type": "process"
+      },
+      {
+        "id": "n9",
+        "label": "结束",
+        "type": "end"
+      }
+    ],
+    "edges": [
+      {
+        "from": "n0",
+        "to": "n1",
+        "label": ""
+      },
+      {
+        "from": "n1",
+        "to": "n2",
+        "label": ""
+      },
+      {
+        "from": "n2",
+        "to": "n3",
+        "label": "符合"
+      },
+      {
+        "from": "n2",
+        "to": "n8",
+        "label": "不符合"
+      },
+      {
+        "from": "n3",
+        "to": "n4",
+        "label": "需要"
+      },
+      {
+        "from": "n3",
+        "to": "n6",
+        "label": "无需退货"
+      },
+      {
+        "from": "n4",
+        "to": "n5",
+        "label": ""
+      },
+      {
+        "from": "n5",
+        "to": "n6",
+        "label": "通过"
+      },
+      {
+        "from": "n5",
+        "to": "n8",
+        "label": "不通过"
+      },
+      {
+        "from": "n6",
+        "to": "n7",
+        "label": ""
+      },
+      {
+        "from": "n7",
+        "to": "n9",
+        "label": ""
+      },
+      {
+        "from": "n8",
+        "to": "n9",
+        "label": ""
+      }
+    ]
+  },
+  {
+    "kind": "flow",
+    "title": "多级审核",
+    "nodes": [
+      {
+        "id": "n0",
+        "label": "开始",
+        "type": "start"
+      },
+      {
+        "id": "n1",
+        "label": "提交采购申请",
+        "type": "process"
+      },
+      {
+        "id": "n2",
+        "label": "部门经理是否批准",
+        "type": "decision"
+      },
+      {
+        "id": "n3",
+        "label": "金额是否超过限额",
+        "type": "decision"
+      },
+      {
+        "id": "n4",
+        "label": "总监是否批准",
+        "type": "decision"
+      },
+      {
+        "id": "n5",
+        "label": "补充采购材料",
+        "type": "process"
+      },
+      {
+        "id": "n6",
+        "label": "执行采购",
+        "type": "process"
+      },
+      {
+        "id": "n7",
+        "label": "归档采购结果",
+        "type": "process"
+      },
+      {
+        "id": "n8",
+        "label": "结束",
+        "type": "end"
+      }
+    ],
+    "edges": [
+      {
+        "from": "n0",
+        "to": "n1",
+        "label": ""
+      },
+      {
+        "from": "n1",
+        "to": "n2",
+        "label": ""
+      },
+      {
+        "from": "n2",
+        "to": "n3",
+        "label": "批准"
+      },
+      {
+        "from": "n2",
+        "to": "n5",
+        "label": "退回"
+      },
+      {
+        "from": "n3",
+        "to": "n4",
+        "label": "超过"
+      },
+      {
+        "from": "n3",
+        "to": "n6",
+        "label": "未超过"
+      },
+      {
+        "from": "n4",
+        "to": "n6",
+        "label": "批准"
+      },
+      {
+        "from": "n4",
+        "to": "n5",
+        "label": "退回"
+      },
+      {
+        "from": "n5",
+        "to": "n2",
+        "label": "重新提交"
+      },
+      {
+        "from": "n6",
+        "to": "n7",
+        "label": ""
+      },
+      {
+        "from": "n7",
+        "to": "n8",
+        "label": ""
+      }
+    ]
+  }
+]

@@ -10,6 +10,13 @@ export interface FlowLayout {
   bounds: { xmin: number; ymin: number; width: number; height: number }
 }
 type LoopStrategy = 'left' | 'right' | 'balanced'
+interface PortPolicy {
+  legacy: boolean
+  reverseDepth: boolean
+  returnsFirst: boolean
+  bottomBranches: boolean
+}
+const DEFAULT_PORT_POLICY: PortPolicy = { legacy: true, reverseDepth: false, returnsFirst: true, bottomBranches: false }
 
 export function textWidth(text: string, size: number) {
   return Array.from(text).reduce((width, char) => width + (/[^\x00-\xff]/.test(char) ? size : size * 0.62), 0)
@@ -162,7 +169,7 @@ function routeBetween(start: Point, end: Point, boxes: Box[], routes: Point[][],
   return null
 }
 
-function buildFlow(flow: FlowSpec, fontSize: number, strategy: LoopStrategy, numeric: boolean): FlowLayout {
+function buildFlow(flow: FlowSpec, fontSize: number, strategy: LoopStrategy, numeric: boolean, ports: PortPolicy = DEFAULT_PORT_POLICY): FlowLayout {
   const byId = new Map(flow.nodes.map(node => [node.id, node]))
   const nodes: PlacedNode[] = []
   let y = 72
@@ -190,12 +197,20 @@ function buildFlow(flow: FlowSpec, fontSize: number, strategy: LoopStrategy, num
     const startNode = source
     const endNode = target
     function port(node: PlacedNode, direction: 'top' | 'bottom' | 'left' | 'right', outgoing: boolean) {
-      const incidents = flow.edges.flatMap((item, itemIndex) => [
-        ...(item.from === node.id ? [{ key: itemIndex * 2, other: placed.get(item.to) }] : []),
-        ...(item.to === node.id ? [{ key: itemIndex * 2 + 1, other: placed.get(item.from) }] : []),
-      ]).sort((a, b) => (a.other?.y ?? 0) - (b.other?.y ?? 0) || (a.other?.x ?? 0) - (b.other?.x ?? 0) || a.key - b.key)
-      const slot = incidents.findIndex(item => item.key === index * 2 + (outgoing ? 0 : 1))
       const vertical = direction === 'top' || direction === 'bottom'
+      const incidents = flow.edges.flatMap((item, itemIndex) => [
+        ...(item.from === node.id ? [{ key: itemIndex * 2, outgoing: true, other: placed.get(item.to) }] : []),
+        ...(item.to === node.id ? [{ key: itemIndex * 2 + 1, outgoing: false, other: placed.get(item.from) }] : []),
+      ]).sort((a, b) => {
+        const horizontalOrder = (a.other?.x ?? 0) - (b.other?.x ?? 0)
+        const depthOrder = (a.other?.y ?? 0) - (b.other?.y ?? 0)
+        const approachSide = Math.sign(((a.other?.x ?? node.x) + (b.other?.x ?? node.x)) / 2 - node.x) || 1
+        if (ports.legacy) return depthOrder || horizontalOrder || a.key - b.key
+        return vertical
+          ? horizontalOrder || depthOrder * approachSide * (ports.reverseDepth ? -1 : 1) || a.key - b.key
+          : (Number(a.outgoing) - Number(b.outgoing)) * (ports.returnsFirst ? 1 : -1) || depthOrder || a.key - b.key
+      })
+      const slot = incidents.findIndex(item => item.key === index * 2 + (outgoing ? 0 : 1))
       const span = vertical ? node.width - node.height : node.height * 0.6
       const offset = (slot - (incidents.length - 1) / 2) * Math.min(12, Math.max(16, span) / Math.max(1, incidents.length - 1))
       const sign = direction === 'top' || direction === 'left' ? -1 : 1
@@ -208,7 +223,7 @@ function buildFlow(flow: FlowSpec, fontSize: number, strategy: LoopStrategy, num
     }
     function candidate(loopSide: number) {
       const sourceDirection = backward ? (loopSide < 0 ? 'left' : 'right') :
-        branch && startNode.x !== endNode.x ? (side < 0 ? 'left' : 'right') : 'bottom'
+        branch && startNode.x !== endNode.x ? (ports.bottomBranches ? 'bottom' : side < 0 ? 'left' : 'right') : 'bottom'
       const targetDirection = backward && startNode.id !== endNode.id ? (loopSide < 0 ? 'left' : 'right') : 'top'
       const sourcePort = port(startNode, sourceDirection, true), targetPort = port(endNode, targetDirection, false)
       const start = sourcePort.point, end = targetPort.point
@@ -334,9 +349,16 @@ export function flowLayoutQuality(layout: FlowLayout) {
 /** Evaluate complete routing plans so a locally shorter return cannot worsen the whole graph. */
 export function layoutFlow(flow: FlowSpec, fontSize: number): FlowLayout {
   const initial = buildFlow(flow, fontSize, 'left', false)
-  if (!initial.edges.some(edge => edge.backward)) return initial
+  if (!initial.edges.some(edge => edge.backward) && !flowLayoutQuality(initial).crossings) return initial
   const candidates = [initial, buildFlow(flow, fontSize, 'right', false), buildFlow(flow, fontSize, 'balanced', false),
     buildFlow(flow, fontSize, 'left', true), buildFlow(flow, fontSize, 'right', true), buildFlow(flow, fontSize, 'balanced', true)]
+  if (flow.nodes.length <= 12) {
+    // Limit the broader port search to small workflows to keep dense graphs bounded.
+    for (const reverseDepth of [false, true]) for (const returnsFirst of [true, false]) for (const bottomBranches of [false, true]) {
+      const ports = { legacy: false, reverseDepth, returnsFirst, bottomBranches }
+      for (const strategy of ['left', 'right', 'balanced'] as const) candidates.push(buildFlow(flow, fontSize, strategy, false, ports))
+    }
+  }
   const score = (layout: FlowLayout) => {
     const quality = flowLayoutQuality(layout)
     return (flow.edges.length - layout.edges.length) * 1e9 + quality.nodePenetrations * 1e8 +

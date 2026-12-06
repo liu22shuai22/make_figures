@@ -10,7 +10,7 @@ from .knowledge import lookup_faq
 from .policy import force_plan, has_binary_relation
 from .registry import TOOLS
 from .skills.router_prompt import ROUTER_SYSTEM, router_user_payload
-from .types import Band, Locale, RoutePlan, TurnContext
+from .types import Locale, RoutePlan, TurnContext
 
 logger = logging.getLogger(__name__)
 

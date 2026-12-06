@@ -428,10 +428,6 @@
   background: var(--chart-out);
 }
 
-.legend-missing {
-  border: 1px dashed var(--chart-missing);
-}
-
 .usage-dot {
   width: 8px;
   height: 8px;

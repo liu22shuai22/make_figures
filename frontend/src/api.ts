@@ -285,6 +285,7 @@ async function postJson(
     return { status: response.status, data, rawBody }
   } catch (error) {
     if ((error as Error)?.name === 'AbortError') throw new ApiError(options.signal?.aborted ? '已停止本轮请求。' : options.timeoutMessage, options.signal?.aborted ? 'cancelled' : 'timeout')
+    if (error instanceof TypeError) throw new ApiError(NETWORK_HINT, 'network')
     throw error
   } finally {
     options.signal?.removeEventListener('abort', cancel)
