@@ -9,6 +9,7 @@ Many pages below are still Chinese; translate as needed.
 | Doc | Contents |
 | --- | --- |
 | [Testing feedback](testing-feedback.md) | Issue categories and recommended test scope |
+| [Flowchart workbench](flowchart-workbench.md) | Flow generate / edit / browser layout bounds |
 | [Assistant user guide](assistant-user-guide.md) | Rename / attributes / use-case edits and acceptance checklist |
 | [Assistant Skills](assistant-skills.md) | Review-pack install, JSON format, source binding, object jump |
 | [Execution plane](assistant-execution-plane.md) | Routing, tools, permissions, run budgets |

@@ -6,7 +6,7 @@
 
 **Turn natural language into editable structure**
 
-A self-hostable workbench for E-R, UML use-case, and sequence diagrams: describe a system → generate a draft → refine the layout → export images.
+A self-hostable workbench for E-R, UML use-case, sequence, and flowchart diagrams: describe a system → generate a draft → refine the layout → export images.
 
 [Testing feedback](docs/testing-feedback.md) · [Assistant guide](docs/assistant-user-guide.md) · [Docs index](docs/README.md)
 
@@ -28,7 +28,7 @@ A self-hostable workbench for E-R, UML use-case, and sequence diagrams: describe
 
 ## About
 
-Semantic Sand is a self-hosted diagram workbench: describe a system or scenario in natural language, generate an editable E-R / use-case / sequence draft, adjust the model and drag the layout in the browser, then export PNG / SVG / PDF / JSON.
+Semantic Sand is a self-hosted diagram workbench: describe a system or scenario in natural language, generate an editable E-R / use-case / sequence / flowchart draft, adjust the model (and drag the layout for E-R / use-case / sequence) in the browser, then export images and JSON.
 
 It includes multi-provider model channels, per-account token usage, and the Semantic Sand assistant (Q&A, structure checks, confirm-before-apply draft edits). The public brand is Semantic Sand; storage keys and protocol fields such as `X-ERFlow-Providers` still use the historical ERFlow name so existing clients keep working.
 
@@ -45,7 +45,7 @@ UI data comes from a local demo environment; channel and usage numbers vary by a
 | Welcome | E-R workbench |
 | :---: | :---: |
 | <img src="docs/images/welcome.jpg" width="420" alt="Welcome page" /> | <img src="docs/images/workbench-er.png" width="420" alt="E-R workbench" /> |
-| Brand landing with E-R / use-case / sequence entry | Kind switch, sample load, form edit, and canvas tools |
+| Brand landing with diagram-kind entry points | Kind switch, sample load, form edit, and canvas tools |
 
 | Use case | Sequence |
 | :---: | :---: |
@@ -61,15 +61,15 @@ UI data comes from a local demo environment; channel and usage numbers vary by a
 
 ## Features
 
-- Natural-language generation of E-R, UML use-case, and sequence drafts
-- Visual editing of entities / relations / actors / use cases / include·extend·generalization / participants·messages
-- Auto layout with drag fine-tuning; canvas ratio, font, and line width are adjustable
-- Spec JSON import/export; layout pins can be kept with the draft (by diagram kind)
+- Natural-language generation of E-R, UML use-case, sequence, and flowchart drafts
+- Visual editing of entities / relations / actors / use cases / include·extend·generalization / participants·messages / flow nodes·links
+- Auto layout with drag fine-tuning on E-R / use-case / sequence; flowcharts use browser-side orthogonal routing (SVG preview)
+- Spec JSON import/export; layout pins can be kept with E-R / use-case / sequence drafts
 - Multi-provider channels (SiliconFlow, DeepSeek, TokenMore, New API, Ollama, and more); the API platform can open vendor sites to obtain keys
 - Account login and email verification codes; per-account token usage
-- Semantic Sand assistant: rename, attribute add/remove, cardinality suggestions, use-case links and nodes (changes apply only after confirm)
+- Semantic Sand assistant: rename, attribute add/remove, cardinality suggestions, use-case links and nodes (changes apply only after confirm; flowchart drafts are not edited by the assistant yet)
 - Installable Skills: read-only E-R / use-case / sequence review packs, per-account install and toggle; findings show as issue cards with jump-to-object
-- After login, workbench drafts auto-save in the browser (`localStorage`); refresh restores the spec and layout, then re-renders the preview
+- After login, workbench drafts auto-save in the browser (`localStorage`); refresh restores the spec and layout, then re-renders the preview (flowchart drafts use a separate key)
 
 The welcome page supports Chinese / English and light / dark themes.
 
@@ -79,8 +79,8 @@ The welcome page supports Chinese / English and light / dark themes.
 
 | Area | What you can do |
 | --- | --- |
-| Diagrams | Generate E-R / use-case / sequence drafts from text; retry and recover on failure |
-| Editing | Form-based specs; drag layout; import/export JSON |
+| Diagrams | Generate E-R / use-case / sequence / flowchart drafts from text; retry and recover on failure |
+| Editing | Form-based specs; drag layout (E-R / use-case / sequence); import/export JSON; flowchart SVG/PNG export in the browser |
 | Model channels | Import OpenAI-compatible / Anthropic channels in the API platform; probe gateways and list models |
 | Usage | Per-account token ledger and breakdowns (retries and continuations counted) |
 | Assistant | FAQ, review entry points, guarded knowledge; confirmable rename / attributes / cardinality / use-case links and nodes; installable read-only review Skills |
@@ -180,6 +180,7 @@ Notes:
 | [Assistant user guide](docs/assistant-user-guide.md) | Rename / attributes / use-case edit examples and acceptance checklist |
 | [Assistant Skills](docs/assistant-skills.md) | Review-pack install, JSON format, source binding, and object jump |
 | [Testing feedback](docs/testing-feedback.md) | Issue categories and recommended test scope |
+| [Flowchart workbench](docs/flowchart-workbench.md) | Flow generate / edit / local layout bounds (Chinese) |
 | [Fonts](fonts/README.md) | Local fonts vs online drag consistency |
 
 Layout benchmarks, Motif notes, and landed stage records live under [`docs/`](docs/README.md).
@@ -264,6 +265,8 @@ Layout, acceptance, and **ER Motifs (stages 1–6)** are landed, with later auto
 ├── er_aspect.py           # Aspect candidates and branch experiments
 ├── er_skeleton.py         # Balanced-skeleton experiment (off by default)
 ├── usecase_generator.py   # Use-case generation and layout
+├── sequence_generator.py  # Sequence generation and layout
+├── flow_generator.py      # Flowchart generation from text
 ├── layout_budget.py       # Web/E-R layout budget tiers
 ├── layout_quality.py      # layoutQuality field normalization
 ├── spec_acceptance.py     # Post-generate local spec acceptance
@@ -274,8 +277,8 @@ Layout, acceptance, and **ER Motifs (stages 1–6)** are landed, with later auto
 ├── docs/                  # Guides, screenshots; archive/ = landed stage notes
 ├── examples/              # Sample specs
 ├── benchmarks/            # E-R / use-case baselines and reports
-├── tests/                 # Regression
-└── frontend/              # Vite + React workbench
+├── tests/                 # Regression (includes flow fixtures)
+└── frontend/              # Vite + React workbench (+ FlowWorkbench)
 ```
 
 ### Common commands
