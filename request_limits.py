@@ -10,8 +10,8 @@ from functools import wraps
 from threading import BoundedSemaphore
 
 # Read once at startup, shared by SQLite admission and the local hard ceiling.
-MODEL_CAPACITY = max(1, min(16, int(os.getenv("ERFLOW_MODEL_CONCURRENCY", "4"))))
-RENDER_CAPACITY = max(1, min(16, int(os.getenv("ERFLOW_RENDER_CONCURRENCY", "2"))))
+MODEL_CAPACITY = max(1, min(16, int(os.getenv("SEMANTIC_SAND_MODEL_CONCURRENCY", "4"))))
+RENDER_CAPACITY = max(1, min(16, int(os.getenv("SEMANTIC_SAND_RENDER_CONCURRENCY", "2"))))
 model_slot = BoundedSemaphore(MODEL_CAPACITY)
 
 DB_PATH = Path(__file__).with_name("service-limits.sqlite3")

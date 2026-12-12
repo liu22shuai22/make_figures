@@ -2,33 +2,33 @@
 
 欢迎页和工作台共用 `POST /api/assistant/turn`。前端提交当前页面、图种、最近八条消息和当前图种的可供编辑草稿。服务端从会话令牌解析登录身份。客户端指定的页面和图种用于选择适用工具，账号权限由服务端决定。
 
-用户操作示例、能力边界和验收清单见 [助手使用说明](assistant-user-guide.md)。审查 Skills 的安装与包格式见 [助手 Skills](assistant-skills.md)。
+用户操作示例、能力边界和验收清单见 [助手使用说明](assistant-user-guide.md)。审查 / Agent Skills 的安装与包格式见 [助手 Skills](assistant-skills.md)。
 
 ## 已落地
 
 1. **执行入口和路由。** 整条消息先经过策略检查。明确的产品操作走规则；其他请求在账号有可用渠道时尝试模型路由。模型输出只接受登记过的通道和工具组合，模型失效时使用规则。草稿中存在联系不会自动触发基数修改。
 2. **工具访问控制。** 注册表在执行每个工具前检查策略。FAQ、用量说明、渠道说明可在欢迎页和工作台使用；受控百科要求登录。百科检索失败后，已登录用户可使用模型简答。结构检查在工作台可用；草稿编辑类工具（改名、属性增删、基数、用例关联/节点）要求登录，并按图种限制。当前端点数组和旧式 a/b 端点都能识别。
-3. **草稿编辑工具（只建议、确认后生效）。** `draft.propose_rename`、`draft.propose_attribute`、`draft.propose_delete_attribute`、`draft.propose_cardinality`、`draft.propose_link`、`draft.propose_node`。明确口令走规则，灵活说法走模型提取后再校验；同名目标先选择。前端确认且排版成功才提交；改名/属性/用例关联与节点共享一步撤销。
-4. **可安装审查 Skills。** 账号可安装指导型审查包（内置或自定义 JSON），经助手「技能」页管理。匹配名称/触发词或 `/skill <id>` 后执行 `skill.run`（底层复用只读模型审查），不直接改草稿；执行记录可见该工具。包校验、启停与账号隔离见 `assistant/skill_store.py` 与 `tests/test_skills.py`。
-5. **组合指令（轻量多工具）。** 输入明确的连接词或分句标点时，可在一轮内顺序执行 2–3 个**不同**的产品工具（FAQ / 用量 / 渠道 / 打开检查 / 基数建议等）。各分句只用规则路由（不拆百科外联）。`trace.combined` / `trace.tools` 标出是否组合。草稿修改仍须用户确认。
-6. **轻量 Agent 循环。** 单句请求在首个工具之后可按规则（必要时再问模型）续跑，最多 3 步、工具不重复。典型续跑：FAQ 未命中→百科、检查→基数建议、FAQ 后顺带外联。草稿编辑工具跑完即停。`trace.agent_loop` / `loop_stop` / 步骤里的 `loop` 阶段可观测。
-7. **统一权限表。** `policy.check_access` 在注册表执行前统一校验 surface / 登录 / 图种；组合与循环中每一步单独拦。
+3. **草稿编辑工具（普通对话：只建议、确认后生效）。** `draft.propose_rename`、`draft.propose_attribute`、`draft.propose_delete_attribute`、`draft.propose_cardinality`、`draft.propose_link`、`draft.propose_node`。明确口令走规则，灵活说法走模型提取后再校验；同名目标先选择。前端确认且排版成功才提交；改名/属性/用例关联与节点共享一步撤销。
+4. **可安装 Skills（审查 + 图种/通用 Agent）。** 审查包走 `skill.run`；Agent 走 `skill.agent`。通用 Skill 可在欢迎页运行；工作台有草稿时可改图并自动落库；论文类可用 `paper.*` 写入账号文稿并下载 Markdown/Word；`skill.list_references` / `skill.read_reference` 按需读包内参考；`sandbox.exec` 收集 `out/` 为 artifacts；`permissions.network` + `lit.fetch` 仅白名单 HTTPS。兼容 Claude 最小 SKILL.md 与学术仓 zip（`agents/` 存盘不执行）。见 [助手 Skills](assistant-skills.md)。
+5. **组合指令（轻量多工具）。** 输入明确的连接词或分句标点时，可在一轮内顺序执行 2–3 个**不同**的产品工具（FAQ / 用量 / 渠道 / 打开检查 / 基数建议等）。各分句只用规则路由（不拆百科外联）。`trace.combined` / `trace.tools` 标出是否组合。普通对话草稿修改仍须用户确认。
+6. **轻量 Agent 循环（普通回合）。** 单句请求在首个工具之后可按规则（必要时再问模型）续跑，最多 3 步、工具不重复。Skill Agent 另有独立预算（约 120s、最多 8 步），与普通回合隔离。
+7. **统一权限表。** `policy.check_access` 在注册表执行前统一校验 surface / 登录 / 图种；组合与循环中每一步单独拦。`sandbox.exec` 禁止作为顶层聊天工具直接调用。
 8. **百科与追问。** 使用受控 Wikipedia 检索、通用缩写消歧和短历史承接主题。回复显示来源，模型回退单独标注。
-9. **观测和回看。** 「执行记录」可展开策略 / 路由 / 续跑 / 工具状态与耗时。游客仅本页内存；登录账号经 `GET /api/assistant/traces` 回看最近 30 轮。
-10. **整轮运行预算。** `assistant/runtime.py` 为一轮共享 26 秒预算、最多 3 次模型调用尝试（含路由和续跑），工具步骤仍最多 3 步。模型及百科 I/O 使用剩余时间；预算耗尽或后续模型繁忙时保留已完成的消息和建议。`trace.runtime` 记录停止原因与模型尝试次数。
-11. **统一工具和编辑协议。** `assistant/catalog.py` 集中登记工具权限、路由分组、终止与组合能力；注册表核对实现是否齐全。编辑结果统一为 `edits`：版本号、建议 ID、操作、草稿指纹、图种和经过 Pydantic 校验的候选项。前端复用 `assistantEdits.ts` 的计划类型，继续用各操作的专门校验器构建只读建议。
+9. **观测和回看。** 「执行记录」可展开策略 / 路由 / 续跑 / 工具状态与耗时；Skill Agent 另有 `agent_steps`。游客仅本页内存；登录账号经 `GET /api/assistant/traces` 回看最近 30 轮。
+10. **整轮运行预算。** 普通回合约 26 秒、最多 3 次模型调用；审查 Skill 约 90 秒；Agent Skill 约 120 秒 / 抬高模型次数。`trace.runtime` 记录停止原因与模型尝试次数。
+11. **统一工具和编辑协议。** `assistant/catalog.py` 集中登记工具权限、路由分组、终止与组合能力；注册表核对实现是否齐全。编辑结果统一为 `edits`；Agent 自动落库另用 `actions: apply_spec`。
 
 ## 运行预算与停止边界
 
-前端助手等待上限为 96 秒，并提供「停止」按钮。停止、切换账号或图种、组件卸载会取消当前助手请求；服务端观察到断开后设置共享取消事件，在工具、模型和响应读取检查点停止后续工作。同步 DNS、连接或读操作已经阻塞时，需要等待它返回或网络超时；这是协作式停止，不强杀线程，也不保证上游立即停止计费。该按钮只取消助手对话，不取消已经确认执行的排版任务。
+前端助手等待上限约 130 秒，并提供「停止」按钮。停止、切换账号或图种、组件卸载会取消当前助手请求；服务端观察到断开后设置共享取消事件，在工具、模型和响应读取检查点停止后续工作。同步 DNS、连接或读操作已经阻塞时，需要等待它返回或网络超时；这是协作式停止，不强杀线程，也不保证上游立即停止计费。该按钮只取消助手对话，不取消已经确认执行的排版任务。
 
 整轮预算只应用于 `run_turn`，不会把普通 E-R / 用例图生成任务缩短至 26 秒。它与跨进程并发准入和每分钟速率限制同时生效。模型次数计算调用尝试，准入被拒也算一次；不是 Token 上限。模型软路由繁忙继续回退规则，明确工具在没有任何已完成结果时仍返回 429。
 
-编辑协议保留原 `actions` / `cardinality` 字段以兼容已有客户端，新客户端优先读取 `edits`。草稿指纹用于关联建议来源，不作为身份或权限凭证；真正提交仍检查当前草稿对象、目标、图种与权限，确认并成功排版后才更新。当前没有持久化可跨刷新恢复的待确认任务，也没有开放任意工具执行。
+编辑协议保留原 `actions` / `cardinality` 字段以兼容已有客户端，新客户端优先读取 `edits`。Skill Agent 自动落库通过 `apply_spec` 直接替换工作台草稿，并提供一步撤销；普通对话仍须确认卡。外部脚本仅能在 Docker 沙箱中运行，禁止宿主机直接 subprocess 兼容模式。默认 `--network=none`；仅当 Skill 声明 `permissions.network` 时沙箱可用 bridge，文献走 `lit.fetch` 白名单（聊天层仍禁止任意 URL）。可选镜像 `ASSISTANT_SANDBOX_IMAGE`（见 `docker/assistant-sandbox`）预装科学计算与 Office 生成库；不承诺本机 MATLAB 或 PowerPoint COM。
 
 ## 实施取舍
 
-组合请求与 Agent 循环都有硬上限。循环以规则优先，避免无约束的开放 ReAct。任意网址抓取仍在范围之外。Token 用量入口打开当前账号的渠道统计页，用量按账号隔离。
+组合请求与 Agent 循环都有硬上限。循环以规则优先，避免无约束的开放 ReAct。任意网址抓取仍在范围之外（`lit.fetch` 仅白名单主机）。Token 用量入口打开当前账号的渠道统计页，用量按账号隔离。
 
 ## 验收路径
 
@@ -109,7 +109,7 @@
 
 执行面位于 `assistant/plane.py`、`harness.py`、`loop.py`、`policy.py`、`router.py`、`registry.py`、`tools/`、`memory.py` 和 `trace_store.py`。HTTP 接口位于 `api.py`，界面位于 `frontend/src/components/AiAssistant.tsx`。最初四阶段的历史提交为 `5c3920a`。
 
-审查 Skill 预算补充：匹配当前账号已安装且启用的 Skill 并携带草稿时，共享回合预算为90秒，审查模型请求最多85秒；嵌套调用沿用已有截止时间。普通回合保持26秒。模型准入、调用次数与取消检查保持生效。
+Skill 预算补充：审查 Skill 约 90 秒；Agent Skill 约 120 秒且抬高模型调用上限；嵌套调用沿用已有截止时间。普通回合保持 26 秒。模型准入、调用次数与取消检查保持生效。
 
 ## 深度思考显示
 

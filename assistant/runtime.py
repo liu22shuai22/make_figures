@@ -39,11 +39,15 @@ current_budget = ContextVar("assistant_budget", default=None)
 
 
 @contextmanager
-def turn_budget(seconds=26):
+def turn_budget(seconds=26, max_model_calls=3):
     from request_scope import current_scope
     existing = current_budget.get()
     scope = current_scope.get()
-    budget = existing or TurnBudget(deadline=monotonic() + seconds, cancelled=scope.cancelled if scope else Event())
+    budget = existing or TurnBudget(
+        deadline=monotonic() + seconds,
+        max_model_calls=max_model_calls,
+        cancelled=scope.cancelled if scope else Event(),
+    )
     marker = current_budget.set(budget)
     try:
         yield budget

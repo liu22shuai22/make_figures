@@ -111,7 +111,7 @@ E-R 最终固定集 15/15 零冲突，SpecError 0；阶段1基线 P95 30.641 秒
 
 实验压力集报告 `benchmarks/usecase_generalization_compressed.json`：两组各8/8完成、无55秒超时；对同版关闭密集搜索的对照，8组几何冲突总数下降、5组有单项退步、2组面积增加、仍无零冲突结果。对上一轮默认方案，随机例5穿框/66交叉退到6/74；环状乱序70与72交叉、分层乱序66与75交叉，说明计时预算分配仍会导致结果差异。不能只报候选压缩比例而忽略整体退步。benchmark现在记录部分候选的压缩前后面积与评分；后续修线再压缩的最终图以顶层quality/width/height为准。
 
-由于尚无全面改善，**默认继续上一版有面积约束的策略**。实验开关 `ERFLOW_USECASE_SAFE_COMPRESSION=1` 仅用于开发对照，启动时读取；不需要用户为了本次改动开启它。复现实验：
+由于尚无全面改善，**默认继续上一版有面积约束的策略**。实验开关 `SEMANTIC_SAND_USECASE_SAFE_COMPRESSION=1` 仅用于开发对照，启动时读取；不需要用户为了本次改动开启它。复现实验：
 
 ```powershell
 python -X utf8 benchmark_usecase_generalization.py --safe-compression --output benchmarks/usecase_generalization_experiment.json

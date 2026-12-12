@@ -2,7 +2,7 @@ import type { DiagramKind } from '../types'
 import { useLocale } from '../LocaleContext'
 
 interface Props {
-  value: DiagramKind | "flow"
+  value: DiagramKind | 'flow' | 'papers'
   onChange: (kind: DiagramKind) => void
   onFlow?: () => void
   disabled?: boolean

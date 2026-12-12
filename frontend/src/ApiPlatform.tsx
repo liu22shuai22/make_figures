@@ -606,7 +606,7 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
       const stamp = new Date().toISOString().slice(0, 10)
       const suffix = withSecrets ? 'secrets' : 'template'
       downloadText(
-        safeFileName(`erflow-providers-${suffix}-${stamp}.json`),
+        safeFileName(`semantic-sand-providers-${suffix}-${stamp}.json`),
         `${JSON.stringify(bundle, null, 2)}\n`,
       )
       setNotice(

@@ -1,11 +1,11 @@
-export type Theme = 'light' | 'dark'
+import { THEME_STORAGE_KEY } from './brandStorage'
 
-const STORAGE_KEY = 'erflow-theme'
+export type Theme = 'light' | 'dark'
 
 /** 默认浅色（与既有视觉一致），用户选过就按记录的来 */
 export function readTheme(): Theme {
   try {
-    const saved = window.localStorage.getItem(STORAGE_KEY)
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
     if (saved === 'dark' || saved === 'light') return saved
   } catch {
     // 隐私模式下 localStorage 可能不可用，忽略即可
@@ -21,7 +21,7 @@ export function applyTheme(theme: Theme, persist = true) {
   document.documentElement.setAttribute('data-theme', theme)
   if (!persist) return
   try {
-    window.localStorage.setItem(STORAGE_KEY, theme)
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme)
   } catch {
     // 写不进去不影响本次显示
   }

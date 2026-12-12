@@ -20,7 +20,13 @@ def edit(operation, kinds):
 
 
 CATALOG = {
-    "skill.run": ToolDefinition("product_tool", login=True, kinds=frozenset({"er", "usecase", "sequence"}), workbench=True, terminal=True),
+    # Skills may run on welcome (general agents) or workbench; kind checks happen inside handlers.
+    "skill.run": ToolDefinition("product_tool", login=True, terminal=True),
+    "skill.agent": ToolDefinition("product_tool", login=True, terminal=True),
+    "sandbox.exec": ToolDefinition("product_tool", login=True, terminal=True),
+    "skill.list_references": ToolDefinition("product_tool", login=True, terminal=True),
+    "skill.read_reference": ToolDefinition("product_tool", login=True, terminal=True),
+    "lit.fetch": ToolDefinition("product_tool", login=True, terminal=True),
     "faq.answer": ToolDefinition("local_faq", loopable=True, combinable=True),
     "scope.refuse": ToolDefinition("refuse", terminal=True),
     "usage.explain_channel": ToolDefinition("local_faq", loopable=True, combinable=True),

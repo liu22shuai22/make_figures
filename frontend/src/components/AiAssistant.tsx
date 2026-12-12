@@ -21,14 +21,14 @@ import { toUseCaseJson } from '../usecaseSpec'
 import { buildRenamePlan, type EditPlan } from '../assistantEdits'
 import { buildAttributePlan, buildDeleteAttributePlan } from '../assistantAttribute'
 import { buildUseCaseLinkPlan, buildUseCaseNodePlan } from '../assistantUseCaseLink'
-
-const ASSIST_POS_KEY = 'erflow-ai-assist-pos'
+import { draftFromAppliedSpec } from '../assistantApplySpec'
+import { ASSIST_POS_STORAGE_KEY } from '../brandStorage'
 
 type AssistPos = { right: number; bottom: number }
 
 function readAssistPos(): AssistPos | null {
   try {
-    const raw = sessionStorage.getItem(ASSIST_POS_KEY)
+    const raw = sessionStorage.getItem(ASSIST_POS_STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as AssistPos
     if (typeof parsed?.right !== 'number' || typeof parsed?.bottom !== 'number') return null
@@ -60,16 +60,25 @@ interface AiAssistantProps {
   onLocate: (id: string) => void
   /** 欢迎页走「工作台」；工作台页改为「返回首页」 */
   variant?: 'welcome' | 'workbench'
+  /** Agent 写入文稿后，打开顶栏文稿面板 */
+  onPaperUpdated?: (paperId: string) => void
 }
 
 type Role = 'bot' | 'user'
 type Proposal = NonNullable<ReturnType<typeof buildCardinalityProposal>>
+
+interface AssistantArtifact {
+  id: string
+  filename: string
+  download_url: string
+}
 
 interface Message {
   context?: string
   reasoning?: string
   reasoningMs?: number
   review?: SkillReport
+  artifacts?: AssistantArtifact[]
   id: string
   role: Role
   text: string
@@ -187,7 +196,7 @@ const WARN_STATUSES = new Set([
 ])
 
 function toolSteps(steps: AssistantStep[]) {
-  return steps.filter((step) => step.stage === 'tool')
+  return steps.filter((step) => step.stage === 'tool' || step.stage === 'skill')
 }
 
 function stepTone(status: string): RecordTone {
@@ -198,7 +207,7 @@ function stepTone(status: string): RecordTone {
 
 function recordTone(steps: AssistantStep[]): RecordTone {
   const statuses = toolSteps(steps).map((step) => step.status)
-  if (statuses.some((status) => FAIL_STATUSES.has(status))) return 'fail'
+  if (statuses.some((status) => FAIL_STATUSES.has(status) || status === 'error')) return 'fail'
   if (statuses.some((status) => WARN_STATUSES.has(status))) return 'warn'
   return 'ok'
 }
@@ -244,6 +253,7 @@ export default function AiAssistant({
   token,
   onLocate,
   variant = 'welcome',
+  onPaperUpdated,
 }: AiAssistantProps) {
   const { locale, app } = useLocale()
   const a = app.assistant
@@ -356,7 +366,7 @@ export default function AiAssistant({
     setPos((current) => {
       if (!current) return current
       try {
-        sessionStorage.setItem(ASSIST_POS_KEY, JSON.stringify(current))
+        sessionStorage.setItem(ASSIST_POS_STORAGE_KEY, JSON.stringify(current))
       } catch {
         /* ignore quota / private mode */
       }
@@ -539,7 +549,51 @@ export default function AiAssistant({
         push('bot', item.text, item.band ?? turn.band, { topic, trace, review, reasoning, reasoningMs })
       }
 
-      if (renameSource && editKind) {
+      const paperAction = turn.actions.find(item => item.type === 'paper_updated')
+      if (paperAction && paperAction.paper && typeof (paperAction.paper as { id?: string }).id === 'string') {
+        onPaperUpdated?.((paperAction.paper as { id: string }).id)
+      }
+
+      const artifactAction = turn.actions.find(item => item.type === 'artifacts_ready')
+      if (artifactAction && Array.isArray(artifactAction.artifacts)) {
+        const items = (artifactAction.artifacts as AssistantArtifact[]).filter(
+          (item) => item && typeof item.id === 'string' && typeof item.download_url === 'string',
+        )
+        if (items.length) {
+          setMessages((prev) => {
+            const next = [...prev]
+            for (let index = next.length - 1; index >= 0; index -= 1) {
+              if (next[index].role === 'bot') {
+                next[index] = { ...next[index], artifacts: items }
+                break
+              }
+            }
+            return next
+          })
+        }
+      }
+
+      const applyAction = turn.actions.find(item => item.type === 'apply_spec')
+      if (applyAction && renameSource && editKind && workbench?.applyRename
+        && applyAction.diagram_kind === editKind) {
+        const nextDraft = draftFromAppliedSpec(editKind, renameSource, applyAction.spec)
+        const undoDraft = draftFromAppliedSpec(editKind, renameSource, applyAction.undo_spec)
+        if (nextDraft) {
+          const applied = await workbench.applyRename(renameSource, nextDraft, editKind)
+          if (applied && undoDraft) {
+            setRenameUndo({
+              kind: editKind,
+              source: nextDraft,
+              draft: undoDraft,
+              choice: {
+                target: editKind === 'usecase' ? 'actor:0' : editKind === 'sequence' ? 'participant:0' : 'entity:0',
+                oldName: a.skillAutoApplied,
+                newName: applyAction.summary || a.skillAutoApplied,
+              },
+            })
+          }
+        }
+      } else if (renameSource && editKind) {
         const plans = turn.actions.filter(item => ['rename', 'add_attribute', 'delete_attribute', 'usecase_link', 'usecase_node'].includes(item.type)).flatMap(item =>
           (item.choices ?? []).flatMap(choice => (item.type === 'usecase_node' ? buildUseCaseNodePlan(renameSource, choice)
             : item.type === 'usecase_link' ? buildUseCaseLinkPlan(renameSource, choice)
@@ -807,7 +861,7 @@ export default function AiAssistant({
                                 </span>
                                 {tools.length > 1 ? (
                                   <span className="ai-assist-record-tag">
-                                    {record.steps.some((step) => step.stage === 'loop')
+                                    {record.steps.some((step) => step.stage === 'loop' || step.stage === 'skill')
                                       ? a.recordLoop
                                       : a.recordCombined}
                                   </span>
@@ -825,13 +879,15 @@ export default function AiAssistant({
                           </summary>
                           <ol className="ai-assist-record-steps">
                             {record.steps.map((step, index) => {
-                              const rowTone = step.stage === 'tool' ? stepTone(step.status) : 'ok'
+                              const rowTone = step.stage === 'tool' || step.stage === 'skill'
+                                ? stepTone(step.status)
+                                : 'ok'
                               return (
                                 <li
                                   key={`${record.id}-${index}`}
                                   className={
                                     'ai-assist-record-step is-' + rowTone
-                                    + (step.stage === 'tool' ? ' is-tool' : ' is-quiet')
+                                    + (step.stage === 'tool' || step.stage === 'skill' ? ' is-tool' : ' is-quiet')
                                   }
                                 >
                                   <span className="ai-assist-record-step-rail" aria-hidden="true" />
@@ -944,6 +1000,35 @@ export default function AiAssistant({
                     token={token} busy={busy} onLocate={workbench?.onLocate ?? onLocate}
                     onRecheck={() => void ask('/skill ' + message.review!.skillId)} />
                     : <div className="ai-assist-text">{message.text}</div>}
+                  {message.artifacts?.length ? (
+                    <ul className="ai-assist-artifacts">
+                      {message.artifacts.map((item) => (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            className="ai-assist-link is-accent"
+                            onClick={() => {
+                              if (!token) return
+                              void fetch(item.download_url, { headers: { Authorization: `Bearer ${token}` } })
+                                .then(async (response) => {
+                                  if (!response.ok) throw new Error(String(response.status))
+                                  const blob = await response.blob()
+                                  const url = URL.createObjectURL(blob)
+                                  const link = document.createElement('a')
+                                  link.href = url
+                                  link.download = item.filename || 'artifact.bin'
+                                  link.click()
+                                  URL.revokeObjectURL(url)
+                                })
+                                .catch(() => undefined)
+                            }}
+                          >
+                            {item.filename || item.id}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                   {message.trace?.tool === 'usage.explain' ? (
                     <button type="button" className="ai-skills-btn is-primary" onClick={onUsage}>
                       {a.viewUsage}

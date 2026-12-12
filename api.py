@@ -86,14 +86,22 @@ async def isolate_user_requests(request: Request, call_next):
         except sqlite3.Error:
             return JSONResponse({"detail": "服务暂忙，请稍后重试"}, status_code=503)
     if request.method in {"POST", "PUT", "PATCH"}:
+        # Skill zip is JSON+base64 (~4/3 of file). Academic monorepo zip ≤12MB → allow ~18MB body.
+        skill_upload = request.url.path.rstrip('/').endswith('/api/assistant/skills')
+        max_body = 18 * 1024 * 1024 if skill_upload else 256 * 1024
+        read_timeout = 90 if skill_upload else 15
         chunks = []
         size = 0
         try:
-            with anyio.fail_after(15):
+            with anyio.fail_after(read_timeout):
                 async for chunk in request.stream():
                     size += len(chunk)
-                    if size > 256 * 1024:
-                        return JSONResponse({"detail": "请求内容过大"}, status_code=413)
+                    if size > max_body:
+                        detail = (
+                            'Skill zip 请求过大（文件约 ≤12MB；请导入仓 zip 或单 Skill zip）'
+                            if skill_upload else '请求内容过大'
+                        )
+                        return JSONResponse({"detail": detail}, status_code=413)
                     chunks.append(chunk)
         except TimeoutError:
             return JSONResponse({"detail": "上传请求超时，请重试"}, status_code=408)
@@ -101,7 +109,7 @@ async def isolate_user_requests(request: Request, call_next):
     scope = RequestScope(username)
     marker = current_scope.set(scope)
     try:
-        header = request.headers.get("x-erflow-providers", "")
+        header = request.headers.get("x-semantic-sand-providers", "")
         if header:
             if not username:
                 return JSONResponse({"detail": "请先登录"}, status_code=401)
@@ -120,7 +128,7 @@ async def isolate_user_requests(request: Request, call_next):
         kind = ("render" if path in {"/api/render", "/api/render-usecase", "/api/render-sequence"} else
                 "auth" if path in {"/api/auth/login", "/api/auth/register", "/api/auth/email-code"} else
                 "probe" if path in {"/api/providers/probe-gateway", "/api/providers/list-models"} else
-                "assistant" if path == "/api/assistant/turn" or path.startswith('/api/assistant/skills') else None)
+                "assistant" if path == "/api/assistant/turn" or path.startswith('/api/assistant/skills') or path.startswith('/api/assistant/papers') or path.startswith('/api/assistant/artifacts') else None)
         if kind:
             # Authentication is always IP-limited: switching bearer tokens must not reset it.
             owner = ("account:" + username) if username and kind != "auth" else ("ip:" + (request.client.host if request.client else "unknown"))
@@ -534,11 +542,24 @@ def assistant_skills(username: Annotated[str, Depends(require_render_account)]):
 @app.post('/api/assistant/skills')
 def assistant_install_skill(body: dict, username: Annotated[str, Depends(require_render_account)]):
     from assistant.skill_store import install
+    from assistant.skill_md import packages_from_import
+    from pydantic import ValidationError
     try:
-        install(username, body)
-    except ValueError:
-        raise HTTPException(422, 'Skill 包无效：请检查格式、字段长度、触发词和安装数量') from None
-    return {'ok': True}
+        packages = packages_from_import(body)
+        installed: list[str] = []
+        for package in packages:
+            install(username, package)
+            installed.append(str(package.get('id') or ''))
+    except ValidationError as error:
+        # Pydantic v2 ValidationError is not a ValueError — without this, bad packages 500.
+        detail = '; '.join(
+            item.get('msg', '字段无效') for item in error.errors()[:4]
+        ) or 'Skill 包字段无效'
+        raise HTTPException(422, detail) from None
+    except (ValueError, TypeError, OSError, MemoryError) as error:
+        detail = str(error).strip() or 'Skill 包无效：请检查 SKILL.md / zip、字段、权限与安装数量'
+        raise HTTPException(422, detail) from None
+    return {'ok': True, 'installed': [item for item in installed if item]}
 
 
 @app.put('/api/assistant/skills/{skill_id}')
@@ -555,6 +576,122 @@ def assistant_remove_skill(skill_id: str, username: Annotated[str, Depends(requi
     from assistant.skill_store import change
     change(username, skill_id)
     return {'ok': True}
+
+
+@app.get('/api/assistant/papers')
+def assistant_list_papers(username: Annotated[str, Depends(require_render_account)]):
+    from assistant.paper_store import list_papers
+    return {'papers': list_papers(username)}
+
+
+@app.post('/api/assistant/papers')
+def assistant_create_paper(body: dict, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.paper_store import create_paper
+    if not isinstance(body, dict):
+        raise HTTPException(422, '请求体无效')
+    try:
+        paper = create_paper(username, title=body.get('title') or '', body=body.get('body') or '')
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    return {'paper': paper}
+
+
+@app.get('/api/assistant/papers/{paper_id}')
+def assistant_get_paper(paper_id: str, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.paper_store import get_paper
+    paper = get_paper(username, paper_id)
+    if not paper:
+        raise HTTPException(404, '文稿不存在')
+    return {'paper': paper}
+
+
+@app.put('/api/assistant/papers/{paper_id}')
+def assistant_update_paper(paper_id: str, body: dict, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.paper_store import update_paper
+    if not isinstance(body, dict) or not body:
+        raise HTTPException(422, '请求体无效')
+    allowed = {'title', 'body'}
+    if set(body) - allowed:
+        raise HTTPException(422, '只能更新 title / body')
+    try:
+        paper = update_paper(
+            username,
+            paper_id,
+            title=body['title'] if 'title' in body else None,
+            body=body['body'] if 'body' in body else None,
+        )
+    except ValueError as error:
+        status = 404 if '不存在' in str(error) else 422
+        raise HTTPException(status, str(error)) from None
+    return {'paper': paper}
+
+
+@app.delete('/api/assistant/papers/{paper_id}')
+def assistant_delete_paper(paper_id: str, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.paper_store import delete_paper
+    if not delete_paper(username, paper_id):
+        raise HTTPException(404, '文稿不存在')
+    return {'ok': True}
+
+
+def _paper_disposition(filename: str, fallback: str) -> str:
+    from urllib.parse import quote
+    ascii_name = fallback if any(ord(ch) > 127 for ch in filename) else filename
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}"
+
+
+@app.get('/api/assistant/papers/{paper_id}/export.md')
+def assistant_export_paper_md(paper_id: str, username: Annotated[str, Depends(require_render_account)]):
+    from fastapi.responses import PlainTextResponse
+    from assistant.paper_export import export_markdown
+    try:
+        filename, text = export_markdown(username, paper_id)
+    except ValueError as error:
+        raise HTTPException(404, str(error)) from None
+    return PlainTextResponse(
+        text,
+        media_type='text/markdown; charset=utf-8',
+        headers={'Content-Disposition': _paper_disposition(filename, 'paper.md')},
+    )
+
+
+@app.get('/api/assistant/papers/{paper_id}/export.docx')
+def assistant_export_paper_docx(paper_id: str, username: Annotated[str, Depends(require_render_account)]):
+    from fastapi.responses import Response
+    from assistant.paper_export import export_docx
+    try:
+        filename, data = export_docx(username, paper_id)
+    except ValueError as error:
+        raise HTTPException(404, str(error)) from None
+    except ImportError:
+        raise HTTPException(503, 'Word 导出依赖未安装（python-docx）') from None
+    return Response(
+        content=data,
+        media_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        headers={'Content-Disposition': _paper_disposition(filename, 'paper.docx')},
+    )
+
+
+@app.get('/api/assistant/artifacts')
+def assistant_list_artifacts(username: Annotated[str, Depends(require_render_account)]):
+    from assistant.artifacts import list_artifacts
+    return {'artifacts': list_artifacts(username)}
+
+
+@app.get('/api/assistant/artifacts/{artifact_id}')
+def assistant_download_artifact(artifact_id: str, username: Annotated[str, Depends(require_render_account)]):
+    from fastapi.responses import Response
+    from assistant.artifacts import get_artifact
+    found = get_artifact(username, artifact_id)
+    if not found:
+        raise HTTPException(404, '生成物不存在')
+    meta, data = found
+    return Response(
+        content=data,
+        media_type=meta['media_type'],
+        headers={'Content-Disposition': _paper_disposition(meta['filename'], 'artifact.bin')},
+    )
+
 
 @app.post("/api/assistant/review", dependencies=[Depends(require_render_account)])
 def assistant_review(body: ReviewRequest):

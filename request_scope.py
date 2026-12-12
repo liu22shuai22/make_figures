@@ -11,4 +11,4 @@ class RequestScope:
     model_depth: int = 0
     cancelled: Event = field(default_factory=Event)
 
-current_scope: ContextVar[RequestScope | None] = ContextVar("erflow_request", default=None)
+current_scope: ContextVar[RequestScope | None] = ContextVar("semantic_sand_request", default=None)

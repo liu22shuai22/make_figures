@@ -1,5 +1,12 @@
 /** 渠道配置存在本机浏览器：可选记 7 天 / 仅本次浏览 / 不保存。 */
 import { loadSession } from './auth'
+import {
+  CHANNEL_PREFIX,
+  PROVIDERS_HEADER,
+  RETENTION_PREFIX,
+  channelKey,
+  retentionKey,
+} from './brandStorage'
 
 export interface BrowserProvider {
   id: string
@@ -20,8 +27,6 @@ export interface BrowserStore {
 /** 7 天本机记住 · 仅本次标签页 · 刷新即丢 */
 export type KeyRetention = 'days7' | 'session' | 'none'
 
-const CHANNEL_PREFIX = 'erflow-channels:'
-const RETENTION_PREFIX = 'erflow-key-retention:'
 const DAYS7_MS = 7 * 24 * 60 * 60 * 1000
 
 type Envelope = {
@@ -42,14 +47,6 @@ function usernameFor(token: string): string {
   return session.username
 }
 
-function channelKey(username: string) {
-  return CHANNEL_PREFIX + username
-}
-
-function retentionKey(username: string) {
-  return RETENTION_PREFIX + username
-}
-
 function parseStore(raw: unknown): BrowserStore | null {
   if (!raw || typeof raw !== 'object') return null
   const store = raw as BrowserStore
@@ -57,14 +54,6 @@ function parseStore(raw: unknown): BrowserStore | null {
     return null
   }
   return store
-}
-
-function readRaw(storage: Storage, key: string): string | null {
-  try {
-    return storage.getItem(key)
-  } catch {
-    return null
-  }
 }
 
 function writeRaw(storage: Storage, key: string, value: string) {
@@ -76,6 +65,14 @@ function removeRaw(storage: Storage, key: string) {
     storage.removeItem(key)
   } catch {
     /* ignore quota / private mode */
+  }
+}
+
+function readRaw(storage: Storage, key: string): string | null {
+  try {
+    return storage.getItem(key)
+  } catch {
+    return null
   }
 }
 
@@ -216,7 +213,7 @@ export function channelHeaders(token?: string, all = false): Record<string, stri
   const bytes = new TextEncoder().encode(JSON.stringify(store))
   const encoded = btoa(Array.from(bytes, (value) => String.fromCharCode(value)).join(''))
   if (encoded.length > 32_000) throw new Error('渠道配置过大，请减少保存的渠道')
-  return { 'X-ERFlow-Providers': encoded }
+  return { [PROVIDERS_HEADER]: encoded }
 }
 
 export function saveBrowserChannels(token: string, payload: unknown) {
@@ -243,15 +240,22 @@ export function saveBrowserChannels(token: string, payload: unknown) {
 export function clearChannelsForUser(username: string) {
   removeRaw(window.sessionStorage, channelKey(username))
   removeRaw(window.localStorage, channelKey(username))
+  removeRaw(window.localStorage, retentionKey(username))
   memoryByUser.delete(username)
 }
 
 export function clearAllChannelCaches() {
   memoryByUser.clear()
+  const prefixes = [CHANNEL_PREFIX, RETENTION_PREFIX]
   for (const storage of [window.sessionStorage, window.localStorage]) {
     try {
-      for (const key of Object.keys(storage)) {
-        if (key.startsWith(CHANNEL_PREFIX)) storage.removeItem(key)
+      const keys: string[] = []
+      for (let i = 0; i < storage.length; i += 1) {
+        const key = storage.key(i)
+        if (key != null) keys.push(key)
+      }
+      for (const key of keys) {
+        if (prefixes.some((prefix) => key.startsWith(prefix))) storage.removeItem(key)
       }
     } catch {
       /* ignore */

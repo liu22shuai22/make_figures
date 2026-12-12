@@ -552,6 +552,36 @@
   color: var(--ink-soft);
 }
 
+/* 流程图漂浮符：落在演示卡左下空隙（与参与者 / 时序错开，不被卡片盖住） */
+.hero-glyph-flow {
+  --depth-x: 20px;
+  --depth-y: 24px;
+  --rx: 16deg;
+  --ry: 18deg;
+  --spin: 5deg;
+  top: auto;
+  bottom: 20%;
+  right: 63%;
+  left: auto;
+  width: 72px;
+  height: 96px;
+  padding: 8px 8px 6px;
+  border-radius: 12px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--ink-soft);
+  animation-delay: -3.8s;
+}
+
+.hero-glyph-flow svg {
+  display: block;
+  color: var(--ink-soft);
+}
+
 .hero-glyph-usecase {
   --depth-x: 26px;
   --depth-y: 14px;
@@ -665,7 +695,8 @@
 
 [data-theme='dark'] .hero-glyph-actor,
 [data-theme='dark'] .hero-glyph-usecase,
-[data-theme='dark'] .hero-glyph-sequence {
+[data-theme='dark'] .hero-glyph-sequence,
+[data-theme='dark'] .hero-glyph-flow {
   background: var(--paper-sunk);
   border-color: var(--paper-line-strong);
 }

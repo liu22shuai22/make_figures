@@ -3,12 +3,13 @@
  * 与 api.ts 同一套错误口径——消息直接面向中文用户，可原样展示。
  */
 
+import { AUTH_CHANGE_EVENT, AUTH_STORAGE_KEY } from './brandStorage'
+
 export interface AuthSession {
   token: string
   username: string
 }
 
-const STORAGE_KEY = 'erflow-auth'
 const REQUEST_TIMEOUT_MS = 15_000
 
 class AuthHttpError extends Error {
@@ -19,7 +20,7 @@ class AuthHttpError extends Error {
 
 export function loadSession(): AuthSession | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
+    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as AuthSession
     if (typeof parsed.token === 'string' && typeof parsed.username === 'string') return parsed
@@ -41,15 +42,23 @@ function saveSession(session: AuthSession): void {
   if (previous && previous.token !== session.token) {
     wipeChannelCaches(previous.username)
   }
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
-  window.dispatchEvent(new Event('erflow-auth-change'))
+  try {
+    window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session))
+  } catch {
+    /* private mode：仍派发事件，本次会话可用 */
+  }
+  window.dispatchEvent(new Event(AUTH_CHANGE_EVENT))
 }
 
 export function clearSession(session: AuthSession): void {
   if (loadSession()?.token === session.token) {
     wipeChannelCaches(session.username)
-    window.localStorage.removeItem(STORAGE_KEY)
-    window.dispatchEvent(new Event('erflow-auth-change'))
+    try {
+      window.localStorage.removeItem(AUTH_STORAGE_KEY)
+    } catch {
+      /* private mode */
+    }
+    window.dispatchEvent(new Event(AUTH_CHANGE_EVENT))
   }
 }
 
@@ -60,7 +69,7 @@ export function invalidateSession(token?: string): void {
 
 // Logout/account switches in another tab must clear this tab's old credentials too.
 window.addEventListener('storage', (event) => {
-  if (event.key !== STORAGE_KEY && event.key !== null) return
+  if (event.key !== AUTH_STORAGE_KEY && event.key !== null) return
   if (!event.oldValue || event.key === null) {
     wipeChannelCaches()
     return

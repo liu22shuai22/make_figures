@@ -1,6 +1,6 @@
 """本机大模型渠道配置（New API 风格）：统一接入各类 OpenAI / Anthropic 兼容接口。
 
-参考 QuantumNous/new-api：先配渠道（供应商 + Key + 模型），再让 ERFlow 走当前启用项。
+参考 QuantumNous/new-api：先配渠道（供应商 + Key + 模型），再让 Semantic Sand 走当前启用项。
 配置写在 llm.local.json，不要提交。Web 出图/生成以 API 平台启用项为准。
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 from request_scope import current_scope
 
 CONFIG_PATH = Path(__file__).with_name("llm.local.json")
-BUNDLE_FORMAT = "erflow-providers"
+BUNDLE_FORMAT = "semantic-sand-providers"
 BUNDLE_VERSION = 1
 LLM_ENV_KEYS = (
     "LLM_PROVIDER",
@@ -287,7 +287,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "name": "Magpie 网关",
         "kind": "openai",
         "base_url": "http://127.0.0.1:3425/v1",
-        "api_key": "magpie-erflow",
+        "api_key": "magpie-semantic-sand",
         "model": "",
         "hint": "本机 Magpie 网关；先在 Magpie 里加好供应商，再点「探测网关」选模型。",
         "site": "",

@@ -123,7 +123,14 @@ def check_access(name: str, ctx: TurnContext) -> TurnResult | None:
             zh, en = "请先登录，再让我添加属性。", "Sign in before adding attributes."
         elif name == "draft.propose_delete_attribute":
             zh, en = "请先登录，再让我提出删除属性建议。", "Sign in before requesting attribute deletion."
-        elif name == 'skill.run':
+        elif name in {
+            'skill.run',
+            'skill.agent',
+            'sandbox.exec',
+            'skill.list_references',
+            'skill.read_reference',
+            'lit.fetch',
+        }:
             zh, en = '请先登录，再使用已安装的 Skill。', 'Sign in before using installed skills.'
         elif name in {"draft.propose_link", "draft.propose_node"}:
             zh, en = "请先登录，再让我修改用例图关联。", "Sign in before editing use-case associations."

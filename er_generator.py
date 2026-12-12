@@ -338,6 +338,28 @@ class LLMUpstreamUnavailableError(LLMError):
     pass
 
 
+def _llm_http_error_message(code: int, body: str = "") -> str:
+    """Map common upstream status codes to actionable Chinese copy."""
+    lowered = (body or "").lower()
+    balance = any(token in lowered for token in (
+        "insufficient balance",
+        "insufficient credits",
+        "account balance is insufficient",
+        "payment required",
+        "余额不足",
+        "欠费",
+    ))
+    if code == 402 or balance:
+        return "大模型渠道余额不足（HTTP 402），请到对应平台充值，或换一个有额度的渠道后重试"
+    if code == 401:
+        return "大模型 API Key 无效或未授权（HTTP 401），请到 API 平台检查密钥"
+    if code == 403:
+        return "大模型接口拒绝访问（HTTP 403），请确认账号权限或实名状态"
+    if code == 429:
+        return "大模型接口触发限流（HTTP 429），请稍后再试或换渠道"
+    return f"大模型接口返回错误（HTTP {code}）"
+
+
 SILICONFLOW_BASE_URL = "https://api.siliconflow.cn/v1"
 SILICONFLOW_RESUME_LIMIT = 12
 SILICONFLOW_PAGE_LIMIT = 24
@@ -607,10 +629,15 @@ def _http_json(url, headers, body, timeout=180, *, stream=None, on_usage=None, o
                 raise LLMError("大模型接口的响应过大")
             return _parse_chat_payload(payload, usage)
     except urllib.error.HTTPError as e:
-        e.close()
+        try:
+            body = e.read().decode("utf-8", errors="replace")[:400].strip()
+        except Exception:
+            body = ""
+        finally:
+            e.close()
         if stream is not None and e.code in (502, 503, 504):
             raise LLMUpstreamUnavailableError(f"大模型服务暂时不可用（HTTP {e.code}）") from None
-        raise LLMError(f"大模型接口返回错误（HTTP {e.code}）") from None
+        raise LLMError(_llm_http_error_message(e.code, body)) from None
     except urllib.error.URLError as e:
         if isinstance(e.reason, IncompleteRead) and e.reason.partial:
             try:
@@ -700,12 +727,17 @@ def llm_chat(messages, provider, model, api_key, base_url, *, timeout=180, syste
         if isinstance(message.get('content'), str):
             on_delta('answer', message['content'])
     try:
-        content = data["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, TypeError):
+        message = data["choices"][0]["message"]
+        content = message.get("content")
+    except (KeyError, IndexError, TypeError, AttributeError):
         raise LLMError("大模型接口未返回可用文本") from None
-    if not isinstance(content, str):
-        raise LLMError("大模型接口未返回可用文本")
-    return content
+    if isinstance(content, str) and content.strip():
+        return content
+    # Some thinking / reasoner endpoints put the answer only in reasoning_content.
+    reasoning = message.get("reasoning_content") if isinstance(message, dict) else None
+    if isinstance(reasoning, str) and reasoning.strip():
+        return reasoning
+    raise LLMError("大模型接口未返回可用文本（正文为空；若使用推理模型请换非纯思考模式或换渠道）")
 
 
 def llm_settings(args=None):
@@ -1539,7 +1571,7 @@ def _anneal_task(args):
 
 def _run_anneals(tasks, parallel=True):
     """多进程并行跑退火；失败（如受限环境）则退回串行"""
-    workers = max(1, min(16, int(os.getenv("ERFLOW_LAYOUT_WORKERS", "1"))))
+    workers = max(1, min(16, int(os.getenv("SEMANTIC_SAND_LAYOUT_WORKERS", "1"))))
     if parallel and len(tasks) > 1 and workers > 1 and (os.cpu_count() or 1) > 1:
         try:
             with concurrent.futures.ProcessPoolExecutor(max_workers=min(len(tasks), workers, os.cpu_count() or 1)) as ex:

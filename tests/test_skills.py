@@ -210,6 +210,7 @@ class SkillTests(unittest.TestCase):
         root = Path(self.temp.name)
         self.patches = [patch.object(module, 'DB_PATH', root / name) for module, name in
                         [(skills, 'skills.db'), (auth, 'auth.db'), (trace_store, 'traces.db'), (request_limits, 'limits.db')]]
+        self.patches.append(patch.object(skills, 'BUNDLE_ROOT', root / 'bundles'))
         for p in self.patches:
             p.start()
         auth._init_table()
@@ -242,11 +243,56 @@ class SkillTests(unittest.TestCase):
         self.assertEqual(skills.list_skills('skill-owner'), [])
 
     def test_invalid_packages_and_permissions_fail_closed(self):
-        for change in ({'tool': 'shell.exec'}, {'id': '../../escape'}, {'instructions': 'x' * 8001},
+        for change in ({'tool': 'shell.exec'}, {'id': '../../escape'}, {'instructions': 'x' * 48001},
                        {'triggers': ['']}, {'script': 'bad'}, {'schema_version': 9}):
             response = self.client.post('/api/assistant/skills', headers=self.headers, json={**self.package, **change})
             self.assertEqual(response.status_code, 422, response.text)
         self.assertEqual(skills.list_skills('skill-owner'), [])
+
+    def test_skill_md_import_and_rejects_bad_markdown(self):
+        from assistant.skill_md import parse_skill_md
+        markdown = """---
+name: 主键审查
+id: er-key-review
+description: 检查主键设计
+diagram_kind: er
+triggers:
+  - 主键审查
+license: ignored
+---
+
+只读检查主键是否存在。业务不明时标为待确认。
+"""
+        package = parse_skill_md(markdown)
+        self.assertEqual(package['id'], 'er-key-review')
+        self.assertEqual(package['tool'], 'draft.review_skill')
+        self.assertIn('只读检查主键', package['instructions'])
+        response = self.client.post('/api/assistant/skills', headers=self.headers, json={'markdown': markdown})
+        self.assertEqual(response.status_code, 200, response.text)
+        installed = skills.list_skills('skill-owner', details=True)
+        self.assertEqual(installed[0]['id'], 'er-key-review')
+        self.assertIn('只读检查主键', installed[0]['instructions'])
+        ascii_md = """---
+name: Key Review
+description: Check primary keys on E-R drafts.
+kind: er
+---
+
+Reject unstable identifiers.
+"""
+        ascii_pkg = parse_skill_md(ascii_md)
+        self.assertEqual(ascii_pkg['id'], 'key-review')
+        self.assertEqual(ascii_pkg['triggers'], ['Key Review'])
+        for bad in (
+            {'markdown': 'no frontmatter'},
+            {'markdown': '---\nname: x\n---\n'},
+            {'markdown': '---\nname: 中文\ndescription: d\ndiagram_kind: er\n---\nbody'},
+            {'markdown': markdown, 'extra': 1},
+        ):
+            self.assertEqual(
+                self.client.post('/api/assistant/skills', headers=self.headers, json=bad).status_code,
+                422,
+            )
 
     def test_discovery_kind_disabled_ambiguity_and_update(self):
         skills.install('skill-owner', self.package)
@@ -280,3 +326,345 @@ class SkillTests(unittest.TestCase):
             self.assertEqual(spec['entities'][0]['name'], '学生')
         finally:
             current_scope.reset(marker)
+
+    def test_agent_package_validation_and_network_rules(self):
+        from assistant.skill_md import parse_skill_md
+        from assistant.skill_package import SkillPackage
+        agent_md = """---
+name: ER Rename Agent
+id: er-rename-agent
+description: Rename entities automatically.
+diagram_kind: er
+mode: agent
+tools:
+  - draft.propose_rename
+---
+
+Rename when asked, then finish.
+"""
+        package = parse_skill_md(agent_md)
+        self.assertEqual(package['mode'], 'agent')
+        self.assertIn('draft.propose_rename', package['tools'])
+        self.assertEqual(self.client.post('/api/assistant/skills', headers=self.headers, json={'markdown': agent_md}).status_code, 200)
+        # network without lit.fetch is auto-filled; lit.fetch without network is rejected
+        with_net = SkillPackage.model_validate({
+            **package,
+            'permissions': {'exec': False, 'network': True},
+            'tools': ['draft.propose_rename'],
+        })
+        self.assertIn('lit.fetch', with_net.tools)
+        with self.assertRaises(Exception):
+            SkillPackage.model_validate({
+                **package,
+                'permissions': {'exec': False, 'network': False},
+                'tools': ['draft.propose_rename', 'lit.fetch'],
+            })
+        with self.assertRaises(Exception):
+            SkillPackage.model_validate({
+                **package,
+                'tools': ['draft.propose_rename', 'shell.hack'],
+            })
+
+    def test_zip_install_scripts_and_malicious_paths_rejected(self):
+        import base64
+        import io
+        import zipfile
+        from assistant.skill_md import parse_skill_zip
+
+        def make_zip(files: dict[str, bytes]) -> bytes:
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, 'w') as archive:
+                for name, content in files.items():
+                    archive.writestr(name, content)
+            return buffer.getvalue()
+
+        skill_md = b"""---
+name: Hello Agent
+id: hello-agent
+description: Run hello script and rename if needed.
+diagram_kind: er
+mode: agent
+tools:
+  - draft.propose_rename
+  - sandbox.exec
+permissions:
+  exec: true
+---
+
+Use sandbox.exec on scripts/hello.py when asked.
+"""
+        good = make_zip({
+            'SKILL.md': skill_md,
+            'scripts/hello.py': b'print("hi")\n',
+        })
+        package = parse_skill_zip(good)
+        self.assertEqual(package['mode'], 'agent')
+        self.assertTrue(package['permissions']['exec'])
+        self.assertTrue(any(e['path'] == 'scripts/hello.py' for e in package['entrypoints']))
+        encoded = base64.b64encode(good).decode('ascii')
+        self.assertEqual(
+            self.client.post('/api/assistant/skills', headers=self.headers, json={'zip_base64': encoded}).status_code,
+            200,
+        )
+        self.assertTrue((skills.BUNDLE_ROOT / 'skill-owner' / 'hello-agent' / 'scripts' / 'hello.py').is_file())
+
+        for bad_files in (
+            {'SKILL.md': skill_md, '../escape.py': b'x'},
+            {'SKILL.md': skill_md, 'scripts/../../etc/passwd': b'x'},
+            {'SKILL.md': skill_md, 'bin/evil.exe': b'x'},
+        ):
+            with self.assertRaises(ValueError):
+                parse_skill_zip(make_zip(bad_files))
+
+    def test_sandbox_exec_fails_closed_without_docker(self):
+        from assistant import sandbox
+        skills.install('skill-owner', {
+            'schema_version': 2,
+            'id': 'exec-skill',
+            'name': 'Exec Skill',
+            'version': '1.0.0',
+            'description': 'Has scripts',
+            'diagram_kind': 'er',
+            'triggers': ['Exec Skill'],
+            'instructions': 'run scripts/hello.sh',
+            'mode': 'agent',
+            'tools': ['draft.propose_rename', 'sandbox.exec'],
+            'permissions': {'exec': True, 'network': False},
+            'entrypoints': [{'path': 'scripts/hello.sh', 'runtime': 'sh'}],
+            'has_scripts': True,
+            '_bundle_files': {
+                'SKILL.md': b'x',
+                'scripts/hello.sh': b'echo hi\n',
+            },
+        })
+        with patch.object(sandbox, 'docker_available', return_value=False):
+            with self.assertRaises(RuntimeError) as raised:
+                sandbox.run_exec(
+                    account_id='skill-owner',
+                    skill_id='exec-skill',
+                    script='scripts/hello.sh',
+                    interpreter='sh',
+                )
+            self.assertIn('Docker', str(raised.exception))
+
+    def test_skill_agent_auto_applies_rename_with_undo_snapshot(self):
+        agent = {
+            'schema_version': 2,
+            'id': 'er-rename-agent',
+            'name': 'ER Rename Agent',
+            'version': '1.0.0',
+            'description': 'Rename entities',
+            'diagram_kind': 'er',
+            'triggers': ['ER Rename Agent'],
+            'instructions': 'rename then finish',
+            'mode': 'agent',
+            'tools': ['draft.propose_rename'],
+            'permissions': {'exec': False, 'network': False},
+            'entrypoints': [],
+            'has_scripts': False,
+        }
+        skills.install('skill-owner', agent)
+        spec = {'entities': [{'name': '学生', 'attrs': ['*编号']}], 'relations': []}
+        replies = [
+            '{"tool":"draft.propose_rename","args":{"oldName":"学生","newName":"学员"}}',
+            '{"tool":"finish","args":{"summary":"已改名"}}',
+        ]
+
+        def fake_chat(*_args, **_kwargs):
+            return replies.pop(0)
+
+        marker = current_scope.set(RequestScope('skill-owner'))
+        try:
+            with patch('er_generator.llm_settings', return_value=('openai', 'test', 'k', 'http://x')), \
+                 patch('er_generator.llm_chat', side_effect=fake_chat), \
+                 patch('token_usage.record_usage'):
+                result = run_turn('/skill er-rename-agent', surface='workbench', authenticated=True, spec=spec)
+            self.assertEqual(result.trace['tool'], 'skill.agent')
+            self.assertTrue(result.trace.get('auto_applied'))
+            apply = next(a for a in result.actions if a['type'] == 'apply_spec')
+            self.assertEqual(apply['spec']['entities'][0]['name'], '学员')
+            self.assertEqual(apply['undo_spec']['entities'][0]['name'], '学生')
+            self.assertEqual(spec['entities'][0]['name'], '学生')  # input draft not mutated in place
+        finally:
+            current_scope.reset(marker)
+
+    def test_skill_agent_surfaces_model_error_detail(self):
+        from er_generator import LLMError
+        agent = {
+            'schema_version': 2,
+            'id': 'general-writer',
+            'name': 'General Writer',
+            'version': '1.0.0',
+            'description': 'Write guidance for papers and outlines',
+            'diagram_kind': None,
+            'triggers': ['General Writer'],
+            'instructions': 'Help the user write.',
+            'mode': 'agent',
+            'tools': [],
+            'permissions': {'exec': False, 'network': False},
+            'entrypoints': [],
+            'has_scripts': False,
+        }
+        skills.install('skill-owner', agent)
+        marker = current_scope.set(RequestScope('skill-owner'))
+        try:
+            with patch('er_generator.llm_settings', return_value=('openai', 'test', 'k', 'http://x')), \
+                 patch('er_generator.llm_chat', side_effect=LLMError('大模型接口返回错误（HTTP 401）')), \
+                 patch('token_usage.record_usage'):
+                result = run_turn('/skill general-writer', surface='welcome', authenticated=True, spec=None)
+            self.assertEqual(result.trace['tool'], 'skill.agent')
+            self.assertEqual(result.trace['status'], 'llm')
+            text = result.messages[0].text
+            self.assertIn('HTTP 401', text)
+            self.assertIn('模型渠道', text)
+        finally:
+            current_scope.reset(marker)
+
+    def test_skill_apply_helpers(self):
+        from assistant.skill_apply import apply_tool
+        draft = {
+            'entities': [{'name': '学生', 'attrs': ['*编号', '姓名']}],
+            'relations': [{'name': '选课', 'entities': ['学生', '课程'], 'cards': ['1', 'n']}],
+        }
+        renamed, note = apply_tool('er', draft, 'draft.propose_rename', {'oldName': '学生', 'newName': '学员'})
+        self.assertIn('rename', note)
+        self.assertEqual(renamed['entities'][0]['name'], '学员')
+        self.assertEqual(renamed['relations'][0]['entities'][0], '学员')
+        carded, _ = apply_tool('er', renamed, 'draft.propose_cardinality', {
+            'relation': '选课', 'endpointIndex': 1, 'card': 'm',
+        })
+        self.assertEqual(carded['relations'][0]['cards'][1], 'm')
+
+    def test_claude_minimal_skill_md_installs_as_general_agent(self):
+        from assistant.skill_md import parse_skill_md
+        long_desc = 'Help users plan papers. ' * 80
+        markdown = f"""---
+name: study-coach
+description: {long_desc}
+---
+
+You are a concise study coach. Give a short plan.
+"""
+        package = parse_skill_md(markdown)
+        self.assertEqual(package['id'], 'study-coach')
+        self.assertEqual(package['mode'], 'agent')
+        self.assertIsNone(package['diagram_kind'])
+        self.assertLessEqual(len(package['description']), 1024)
+        self.assertIn('study coach', package['instructions'].lower())
+        self.assertEqual(
+            self.client.post('/api/assistant/skills', headers=self.headers, json={'markdown': markdown}).status_code,
+            200,
+        )
+        installed = skills.list_skills('skill-owner')[0]
+        self.assertIsNone(installed.get('diagram_kind'))
+        self.assertEqual(installed['mode'], 'agent')
+
+    def test_general_agent_runs_on_welcome_without_draft(self):
+        skills.install('skill-owner', {
+            'schema_version': 2,
+            'id': 'study-coach',
+            'name': 'study-coach',
+            'version': '1.0.0',
+            'description': 'Coach',
+            'diagram_kind': None,
+            'triggers': ['study-coach'],
+            'instructions': 'Help the user study.',
+            'mode': 'agent',
+            'tools': [],
+            'permissions': {'exec': False, 'network': False},
+            'entrypoints': [],
+            'has_scripts': False,
+        })
+        marker = current_scope.set(RequestScope('skill-owner'))
+        try:
+            with patch('er_generator.llm_settings', return_value=('openai', 'test', 'k', 'http://x')), \
+                 patch('er_generator.llm_chat', return_value='{"tool":"finish","args":{"summary":"先复习核心概念"}}'), \
+                 patch('token_usage.record_usage'):
+                result = run_turn('/skill study-coach', surface='welcome', authenticated=True, spec=None)
+            self.assertEqual(result.trace['tool'], 'skill.agent')
+            self.assertTrue(result.trace.get('general'))
+            self.assertFalse(result.trace.get('auto_applied'))
+            self.assertIn('复习', result.messages[0].text)
+        finally:
+            current_scope.reset(marker)
+
+    def test_general_agent_can_rename_on_workbench_draft(self):
+        skills.install('skill-owner', {
+            'schema_version': 2,
+            'id': 'general-rename',
+            'name': 'general-rename',
+            'version': '1.0.0',
+            'description': 'Rename when useful',
+            'diagram_kind': None,
+            'triggers': ['general-rename'],
+            'instructions': 'Rename entities when asked.',
+            'mode': 'agent',
+            'tools': [],
+            'permissions': {'exec': False, 'network': False},
+            'entrypoints': [],
+            'has_scripts': False,
+        })
+        spec = {'entities': [{'name': '学生', 'attrs': ['*编号']}], 'relations': []}
+        replies = [
+            '{"tool":"draft.propose_rename","args":{"oldName":"学生","newName":"学员"}}',
+            '{"tool":"finish","args":{"summary":"done"}}',
+        ]
+
+        def fake_chat(*_a, **_k):
+            return replies.pop(0)
+
+        marker = current_scope.set(RequestScope('skill-owner'))
+        try:
+            with patch('er_generator.llm_settings', return_value=('openai', 'test', 'k', 'http://x')), \
+                 patch('er_generator.llm_chat', side_effect=fake_chat), \
+                 patch('token_usage.record_usage'):
+                result = run_turn(
+                    '/skill general-rename',
+                    surface='workbench',
+                    authenticated=True,
+                    diagram_kind='er',
+                    spec=spec,
+                )
+            apply = next(a for a in result.actions if a['type'] == 'apply_spec')
+            self.assertEqual(apply['spec']['entities'][0]['name'], '学员')
+            self.assertEqual(apply['undo_spec']['entities'][0]['name'], '学生')
+        finally:
+            current_scope.reset(marker)
+
+    def test_zip_allows_references_directory(self):
+        import base64
+        import io
+        import zipfile
+        from assistant.skill_md import parse_skill_zip
+
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, 'w') as archive:
+            archive.writestr('SKILL.md', """---
+name: ref-skill
+description: Uses references
+---
+
+Read references when helpful.
+""")
+            archive.writestr('references/guide.md', '# Guide\n')
+        package = parse_skill_zip(buffer.getvalue())
+        self.assertEqual(package['mode'], 'agent')
+        self.assertIsNone(package['diagram_kind'])
+        encoded = base64.b64encode(buffer.getvalue()).decode('ascii')
+        self.assertEqual(
+            self.client.post('/api/assistant/skills', headers=self.headers, json={'zip_base64': encoded}).status_code,
+            200,
+        )
+        self.assertTrue((skills.BUNDLE_ROOT / 'skill-owner' / 'ref-skill' / 'references' / 'guide.md').is_file())
+
+    def test_review_still_requires_diagram_kind(self):
+        from assistant.skill_md import parse_skill_md
+        with self.assertRaises(ValueError):
+            parse_skill_md("""---
+name: bad-review
+description: Missing kind
+mode: review
+---
+
+Review something.
+""")

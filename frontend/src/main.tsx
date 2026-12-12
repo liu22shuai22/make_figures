@@ -10,7 +10,8 @@ import type { Theme } from './theme'
 import { LocaleProvider, useLocale } from './LocaleContext'
 import { clearSession, loadSession, logoutSession, verifySession } from './auth'
 import type { AuthSession } from './auth'
-import type { DiagramKind, WorkbenchCommand } from './types'
+import { AUTH_CHANGE_EVENT, AUTH_STORAGE_KEY } from './brandStorage'
+import type { DiagramKind, FlowWorkbenchCommand, WorkbenchCommand } from './types'
 
 const TokenUsage = lazy(() => import('./TokenUsage'))
 const ApiPlatform = lazy(() => import('./ApiPlatform'))
@@ -33,7 +34,9 @@ if (!container) throw new Error('找不到 #root 挂载点')
 
 const WORKBENCH = '/workbench'
 const FLOW = '/workbench/flow'
+const PAPERS = '/workbench/papers'
 const FlowWorkbench = lazy(() => import('./FlowWorkbench'))
+const PapersWorkbench = lazy(() => import('./PapersWorkbench'))
 const USAGE = '/usage'
 const API_PLATFORM = '/api-platform'
 const LOGIN = '/login'
@@ -42,20 +45,39 @@ const HOME = '/'
 
 const normalize = (pathname: string) => {
   const path = pathname.replace(/\/+$/, '')
-  if (path === FLOW || path === WORKBENCH || path === USAGE || path === API_PLATFORM || path === LOGIN || path === REGISTER) {
+  if (
+    path === FLOW
+    || path === PAPERS
+    || path === WORKBENCH
+    || path === USAGE
+    || path === API_PLATFORM
+    || path === LOGIN
+    || path === REGISTER
+  ) {
     return path
   }
   return HOME
 }
 
-type Route = typeof FLOW | typeof HOME | typeof WORKBENCH | typeof USAGE | typeof API_PLATFORM | typeof LOGIN | typeof REGISTER
+type Route =
+  | typeof FLOW
+  | typeof PAPERS
+  | typeof HOME
+  | typeof WORKBENCH
+  | typeof USAGE
+  | typeof API_PLATFORM
+  | typeof LOGIN
+  | typeof REGISTER
 function Root() {
   const { locale, welcome, app } = useLocale()
   const [route, setRoute] = useState<Route>(() => normalize(window.location.pathname))
   const [command, setCommand] = useState<WorkbenchCommand | null>(null)
+  const [flowCommand, setFlowCommand] = useState<FlowWorkbenchCommand | null>(null)
   const [theme, setTheme] = useState<Theme>(readTheme)
   const [auth, setAuth] = useState<AuthSession | null>(() => loadSession())
   const [assistantOpen, setAssistantOpen] = useState(false)
+  const [paperFocusId, setPaperFocusId] = useState<string>()
+  const [paperFocusNonce, setPaperFocusNonce] = useState(0)
   const [reviewRequest, setReviewRequest] = useState<{ nonce: number; token?: string }>()
   const [assistantDraft, setAssistantDraft] = useState<AssistantDraft>()
   const [assistantTarget, setAssistantTarget] = useState<string>()
@@ -85,17 +107,21 @@ function Root() {
       return
     }
     document.title =
-      route === FLOW ? (locale === 'zh' ? '流程图工作台' : 'Flowchart workbench') : route === USAGE
-        ? app.usage.pageTitle
-        : route === API_PLATFORM
-          ? app.api.pageTitle
-          : route === WORKBENCH
-            ? app.pageTitleWorkbench
-            : route === LOGIN
-              ? app.pageTitleLogin
-              : route === REGISTER
-                ? app.pageTitleRegister
-                : welcome.pageTitle
+      route === FLOW
+        ? (locale === 'zh' ? '流程图工作台' : 'Flowchart workbench')
+        : route === PAPERS
+          ? app.pageTitlePapers
+          : route === USAGE
+            ? app.usage.pageTitle
+            : route === API_PLATFORM
+              ? app.api.pageTitle
+              : route === WORKBENCH
+                ? app.pageTitleWorkbench
+                : route === LOGIN
+                  ? app.pageTitleLogin
+                  : route === REGISTER
+                    ? app.pageTitleRegister
+                    : welcome.pageTitle
   }, [route, locale, welcome.pageTitle, app])
 
   useEffect(() => {
@@ -125,13 +151,13 @@ function Root() {
   useEffect(() => {
     const sync = () => setAuth(loadSession())
     const onStorage = (event: StorageEvent) => {
-      if (event.key === 'erflow-auth' || event.key === null) sync()
+      if (event.key === AUTH_STORAGE_KEY || event.key === null) sync()
     }
     window.addEventListener('storage', onStorage)
-    window.addEventListener('erflow-auth-change', sync)
+    window.addEventListener(AUTH_CHANGE_EVENT, sync)
     return () => {
       window.removeEventListener('storage', onStorage)
-      window.removeEventListener('erflow-auth-change', sync)
+      window.removeEventListener(AUTH_CHANGE_EVENT, sync)
     }
   }, [])
 
@@ -154,6 +180,14 @@ function Root() {
     }
   }
 
+  const openPapers = (paperId?: string) => {
+    if (paperId) {
+      setPaperFocusId(paperId)
+      setPaperFocusNonce((n) => n + 1)
+    }
+    go(PAPERS)
+  }
+
   useLayoutEffect(() => {
     if (route !== WORKBENCH || !assistantTarget || !assistantDraft) return
     assistantDraft.onLocate(assistantTarget)
@@ -168,9 +202,20 @@ function Root() {
           onSample={() => go(WORKBENCH, 'sample')}
           onUseCaseSample={() => go(WORKBENCH, 'usecase-sample')}
           onSequenceSample={() => go(WORKBENCH, 'sequence-sample')}
-          onDescribe={(text, diagramKind) =>
+          onFlowSample={() => {
+            nonce.current += 1
+            setFlowCommand({ type: 'sample', nonce: nonce.current })
+            go(FLOW)
+          }}
+          onDescribe={(text, diagramKind) => {
+            if (diagramKind === 'flow') {
+              nonce.current += 1
+              setFlowCommand({ type: 'describe', text, nonce: nonce.current })
+              go(FLOW)
+              return
+            }
             go(WORKBENCH, { type: 'describe', text, diagramKind })
-          }
+          }}
           onOpen={() => go(WORKBENCH)}
           onOpenApiPlatform={() => go(API_PLATFORM)}
           onLogin={() => go(LOGIN)}
@@ -193,9 +238,10 @@ function Root() {
           onOpenApiPlatform={() => go(API_PLATFORM)}
           onAssistantDraft={setAssistantDraft}
           onReview={() => { setReviewRequest({ nonce: Date.now(), token: auth?.token }); setAssistantOpen(true) }}
+          onPapers={() => openPapers()}
         />
       </div>
-      <div hidden={route !== HOME && route !== WORKBENCH && route !== FLOW}>
+      <div hidden={route !== HOME && route !== WORKBENCH && route !== FLOW && route !== PAPERS}>
         <AiAssistant
           reviewRequest={reviewRequest}
           key={auth?.token ?? 'guest'}
@@ -204,13 +250,14 @@ function Root() {
           onOpenChange={setAssistantOpen}
           workbench={assistantDraft}
           token={auth?.token}
-          variant={route === WORKBENCH || route === FLOW ? 'workbench' : 'welcome'}
+          variant={route === WORKBENCH || route === FLOW || route === PAPERS ? 'workbench' : 'welcome'}
+          onPaperUpdated={(paperId) => openPapers(paperId)}
           onStart={() => {
             setAssistantOpen(false)
             go(WORKBENCH, 'focus')
           }}
           onSample={() => go(WORKBENCH, 'sample')}
-          onOpen={() => go(route === WORKBENCH || route === FLOW ? HOME : WORKBENCH)}
+          onOpen={() => go(route === WORKBENCH || route === FLOW || route === PAPERS ? HOME : WORKBENCH)}
           onLocate={(id) => {
             setAssistantOpen(false)
             setAssistantTarget(id)
@@ -224,6 +271,7 @@ function Root() {
             key={auth?.username}
             token={auth?.token}
             username={auth?.username ?? null}
+            command={flowCommand}
             onKind={(kind) => {
               setSelectedKind({ kind, nonce: ++nonce.current })
               go(WORKBENCH)
@@ -232,6 +280,26 @@ function Root() {
             onLogin={() => go(LOGIN)}
             onChannel={() => go(API_PLATFORM)}
             onUsage={() => go(USAGE)}
+            onPapers={() => openPapers()}
+          />
+        </div>
+        <div hidden={route !== PAPERS}>
+          <PapersWorkbench
+            key={auth?.username}
+            token={auth?.token}
+            username={auth?.username ?? null}
+            focusPaperId={paperFocusId}
+            focusNonce={paperFocusNonce}
+            onHome={() => go(HOME)}
+            onKind={(kind) => {
+              setSelectedKind({ kind, nonce: ++nonce.current })
+              go(WORKBENCH)
+            }}
+            onFlow={() => go(FLOW)}
+            onLogin={() => go(LOGIN)}
+            onUsage={() => go(USAGE)}
+            onChannel={() => go(API_PLATFORM)}
+            onBack={() => go(WORKBENCH)}
           />
         </div>
         {route === USAGE && <TokenUsage onBack={() => go(WORKBENCH)} />}

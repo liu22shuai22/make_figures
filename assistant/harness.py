@@ -94,6 +94,16 @@ def _run_sequence(ctx, clauses, steps, start, eligible, record, *, agent_loop: b
                 status = tool_status(result)
                 record("tool", tool, status, called_at)
                 tools_run.append(tool)
+                for item in result.trace.get("agent_steps") or []:
+                    if not isinstance(item, dict):
+                        continue
+                    steps.append({
+                        "stage": "skill",
+                        "name": str(item.get("tool") or "step"),
+                        "status": "ok" if item.get("ok") else "error",
+                        "startMs": round((perf_counter() - start) * 1000),
+                        "durationMs": 0,
+                    })
                 for message in result.messages:
                     message.band, message.trace = result.band, dict(result.trace)
                 merged.band = result.band

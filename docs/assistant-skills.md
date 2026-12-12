@@ -1,71 +1,88 @@
 # 助手 Skills
 
-第一版支持账号独立安装的指导型审查 Skill。它们通过现有的只读模型审查工具执行，不安装 Python、Shell 或第三方依赖，也不直接改草稿。当前版本不兼容任意第三方 SKILL.md 文件或压缩插件包。
+支持三类包：
+
+- **审查（review）**：绑定图种，只读建议，不改草稿。
+- **图种 Agent**：绑定图种，可自动改草稿，可选沙箱脚本。
+- **通用 Agent**：不绑图种；欢迎页/工作台均可对话指导；工作台有草稿时可改图；可选沙箱脚本。
+
+兼容 **Claude Code 最小 SKILL.md**（仅 `name` + `description` + 正文）与自家扩展字段。完整第三方生态（MCP、任意网络、宿主机路径）不保证。
 
 ## 页面使用
 
-1. 登录，在 API 平台接通自己的模型渠道。
-2. 打开助手 →「技能」，安装「E-R 设计审查」或「UML 用例审查」。安装后默认启用。
-3. 在对应图种打开草稿，点击 Skill 的「使用」，或在对话输入名称，例如「ER设计审查」。时序图可安装「UML 时序审查」，输入 `/skill uml-sequence-review`，对照原文核对参与者、消息方向和先后顺序。也可精确输入 `/skill er-design-review`。
-4. 助手返回只读审查意见（问题卡）；需要人工核对，再到表单修改。没有模型渠道时明确报错，不生成假的审查意见。
-5. 在「技能」页可停用、重新启用或卸载。安装相同 ID 的新包会更新版本并重新启用。
+1. 登录并接通模型渠道。
+2. 助手 →「技能」：安装内置审查包，或导入 `.md` / `.zip`。
+3. 点「使用」或输入 `/skill <id>` / 触发词。
+4. 通用 Agent 在欢迎页也可运行；改图仅在工作台有草稿时生效，并可一步撤销。
+5. 脚本执行需要 Docker；默认 `--network=none`。可选科研镜像见下文。
 
-每个账号最多安装 20 个包；安装、停用和卸载仅影响该账号。数据保存在 `assistant-skills.sqlite3`，生产环境需将其纳入持久化与备份。旧账号的 Skill 不会展示给新账号。
+## 最小可安装示例（Claude 风格）
 
-## 自定义包
+```markdown
+---
+name: study-coach
+description: Help the user plan a short study session and quiz them gently.
+---
 
-把下面内容存成 UTF-8 JSON，在「技能」→「导入 Skill JSON」安装。页面文件大小限制 40 KB，详细指导最多 8000 字符。包不需要也不应包含密钥。
-
-```json
-{
-  "schema_version": 1,
-  "id": "er-key-review",
-  "name": "主键审查",
-  "version": "1.0.0",
-  "description": "检查 E-R 草稿的主键与标识字段设计。",
-  "diagram_kind": "er",
-  "triggers": ["主键审查"],
-  "instructions": "只读检查主键是否存在、是否可能重复或不稳定。明确指出对象与依据。业务条件不明确时标为待确认，不臆造业务规则。",
-  "tool": "draft.review_skill"
-}
+You are a concise study coach. Ask one clarifying question if needed, then give a 3-step plan.
 ```
 
-`diagram_kind` 只能为 `er`、`usecase` 或 `sequence`；`tool` 只能为 `draft.review_skill`。未知字段、代码工具、路径型 ID 和超限包均拒绝。包只是配置和指导数据，不能覆盖服务端权限、改变工具清单或读取用户密钥。
+导入后：`mode=agent`，`diagram_kind=null`，触发词默认为 `name`。
 
-## 执行方式与边界
+## 自家扩展字段
 
-审查结果以结构化 JSON 校验后展示。Skill 请求会携带与当前草稿绑定的生成原文。引用原文须逐字匹配；遗漏意见还须包含原文明示的对象名称，草稿中不存在该名称且不含条件/否定表述，才允许保留模型的「问题」分类。业务、基数或职责的未证实判断继续标为「待确认」。服务端直接验证的结构错误（当前为同类对象名称重复）可标为「问题」。名称同义或业务语义仍可能误判，这不是正确性证明。无法解析的结果不采纳，明确提示重试，不把自由文本当作已验证报告。这是保守分类，不代表所有设计错误都可自动判断。
+| 字段 | 说明 |
+|------|------|
+| `id` / `version` / `triggers` | 可选；`id` 可从 `name` 生成 |
+| `diagram_kind` | `er` / `usecase` / `sequence`；缺省或 `any` = 通用 |
+| `mode` | `review` 或 `agent`；无图种时默认 `agent` |
+| `tools` | 可选白名单；空列表时由运行时按上下文放开 |
+| `permissions.exec` | 沙箱脚本 |
+| `permissions.network` | 显式开启后才可用 `lit.fetch`，沙箱可选用 bridge 网络 |
+| `entrypoints` | 脚本入口；`scripts/` 与 `references/**/scripts/*.{py,js,sh}` 自动登记（忽略 `.ps1`） |
 
-每轮仅匹配启用、图种一致的 Skill，先通过名称/触发词发现摘要，再加载唯一匹配包的详细指导。多个包命中时不擅自选择，应在「技能」页点「使用」精确调用。未指定 Skill 的原有问答、检查与编辑流程继续使用原有工具。
+zip 允许：`SKILL.md`、`scripts/`、`assets/`、`references/`、`agents/`（`agents/` 仅存盘，不执行）。
 
-执行沿用请求级渠道、Token 统计、并发限流、整轮预算与协作式停止。详细指导和草稿作为模型输入数据；输出仅展示文本，不自动执行模型所说的操作。执行记录显示 `skill.run`，回复携带名称和版本；建议可能有误，需要用户复核。
+限额：zip ≤ 12MB、整包 ≤ 900 文件、每个 Skill ≤ 320 文件、单文件 ≤ 1MB；SKILL.md ≤ 64KB；指导正文 ≤ 48000 字；`description` ≤ 1024（过长截断，余量并入正文）。
 
-当前支持的是安装审查指导后复用已授权工具，不是安装提示词就获得数据库、Word 导出或任意脚本执行能力。这些底层能力仍须实现和登记工具后才能开放。
+可直接导入 GitHub 学术仓整包 zip（如 `codex-claude-academic-skills-main.zip`）：服务端会识别多个 `*/SKILL.md` 并一次安装全部。
+
+## 学术仓深度兼容（三阶段）
+
+目标仓库示例：[zLanqing/codex-claude-academic-skills](https://github.com/zLanqing/codex-claude-academic-skills)。
+
+1. **能装 + 写作**：原 zip（含 `agents/`）可导入；`skill.list_references` / `skill.read_reference` 按需读包内参考；写作走 `paper.*` → 顶栏文稿工作台。
+2. **平台内 Office**：沙箱把 `/work/out/` 下 docx/pptx/图片收成账号 **artifacts**（`GET /api/assistant/artifacts`）；不跑 Windows COM / `.ps1`。可用预装 `python-docx` / `python-pptx` 的沙箱镜像生成简报 PPT，不保证答辩模板像素级克隆。
+3. **科研 + 受控联网**：构建 `docker/assistant-sandbox` 镜像并设置 `ASSISTANT_SANDBOX_IMAGE`（numpy/scipy/pandas/matplotlib/seaborn + docx/pptx）。`lit.fetch` 仅 HTTPS 白名单（CrossRef / OpenAlex / arXiv / PubMed / Semantic Scholar）。**不提供**本机 MATLAB。
+
+### 非目标
+
+- Windows PowerPoint COM / 原仓 `.ps1` 溢出检查
+- 本机 MATLAB 二进制
+- MCP、任意网址抓取、宿主机直接跑 skill 脚本
+
+## Agent 运行时工具（包内）
+
+| 工具 | 说明 |
+|------|------|
+| `paper.*` | 文稿读写 |
+| `skill.list_references` / `skill.read_reference` | 列/读 `references/`、`agents/` |
+| `sandbox.exec` | Docker 沙箱；产物写 `out/` |
+| `lit.fetch` | 需 `permissions.network` |
+| `finish` | 结束 |
+
+## 匹配规则
+
+1. `/skill <id>` 精确优先  
+2. 触发词：图种包需图种一致；通用包任意表面  
+3. 同时命中：图种专用优先于通用；仍歧义则不自动选  
+
+## 论文文稿与生成物
+
+顶栏「文稿」进入独立文稿工作台（`/workbench/papers`）：左侧文稿库、右侧编辑/分栏预览，可下载 `.md` 或 **Word（.docx）**。
+
+Skill 沙箱产物经 `artifacts_ready` 动作返回下载链接；也可 `GET /api/assistant/artifacts` 列表。
 
 ## 验证
 
-`tests/test_skills.py` 覆盖真实 HTTP 管理接口、账号隔离、包校验、启停卸载、图种限制、歧义、更新与缺失渠道。测试不会伪造成功的外部模型回复。真实模型审查效果和浏览器交互仍需使用自己的渠道验收。
-
-## 生成原文的保存
-
-E-R 与 UML 各自保存已采纳生成结果的原文，随账号本地草稿快照恢复；输入下一份描述不会覆盖它，生成失败且未采纳结果也不会替换旧原文。载入样例、导入规格或清空草稿会清空该图种的旧原文。普通表单编辑继续使用原始需求作为参考。已有旧草稿没有原文时保持为空，不能从当前输入框推测或补造。原文不会存入执行记录；JSON 规格导出目前不携带原文。新原文传递链路通过自动测试，尚需真实模型端到端验收。
-
-## 问题定位与报告过期
-
-新生成的审查回复以问题卡展示，展开「引用的业务原文」或「草稿依据」查看依据。可精确匹配的实体、联系、属性、参与者与用例提供定位按钮，点击后展开左侧编辑区并滚动、高亮对应对象；同名对象提供多个明确的选项，不自动猜测。遗漏对象尚不存在时不能定位，需在表单核对或补充。
-
-报告绑定发出请求时的草稿对象、业务原文、图种和账号会话。等待期间或返回后修改草稿、切换图种/账号，都会让原报告过期并禁用定位。可以点击「重新审查」重新运行该 Skill；图种不一致时须先切回对应图种。重新排版而未改规格不会让报告失效。旧聊天中的纯文字报告不补造定位数据，需重新审查获得卡片。
-
-## 重复意见与明确列表
-
-报告优先展示程序可验证的结构问题。模型对同一对象同一依据的重复意见会合并，重复的空端点报告不再同时作为问题与待确认展示；同一对象独立的业务疑问仍可保留。原文有明确“实体包含”“参与者包括”“角色包含”等类型化列表时，程序可逐项检查缺少的同名对象，统一显示核对提示；示例、条件、否定需求不用于确定遗漏，名称近似时降为待确认。该规则不意味着业务角色必然要成为 E-R 实体，也不声称能识别所有同义词。自由业务描述仍以模型建议为主，措辞可能波动。
-
-## 流式回复与思考显示
-
-助手页面通过 Accept: text/event-stream 请求真实 SSE 事件。Skill 审查与百科模型简答使用上游 OpenAI 兼容流式接口；思考内容仅在服务商返回 reasoning_content 时单独折叠显示，服务商不返回则不显示，不虚构思考过程。是否支持思考、是否启用由上游模型与渠道决定，网页不推断模型名强制开启思考。原有生成图表调用的思考参数保持原有策略。
-
-审查流仅在完整接收到一条候选意见后展示临时文本，不把中途 JSON 当成正式卡片；最终校验通过后才显示可定位的报告。路由、改名和基数等内部结构化模型输出不向用户实时暴露，仍返回经过检查的最终建议。FAQ 等本地回复直接返回，不做假打字动画。
-
-当前 Anthropic 路径保持完整回复兼容，不保证上游逐字流式。上游忽略 stream 并返回普通 JSON 时仍可展示最终结果。思考内容仅保存在当前页面消息内存，不写入执行记录，也不作为后续对话历史。浏览器仍有 32 秒上限，服务端仍共用 26 秒预算；长时间思考可能触发超时，不代表模型一定故障。流中断必须收到最终结果才能采用操作建议，停止按钮继续使用原有协作式取消。拥塞时可丢弃临时增量，但最终结果单独保留。
-
-此改动通过 SSE HTTP、鉴权、有/无思考的流解析与草稿预览单元测试；外部服务商及浏览器逐字显示需分别实测，不能把单元事件数据当作真实模型验收。
+`tests/test_skills.py` / `tests/test_papers.py` / `tests/test_academic_skills_compat.py` 覆盖 Claude 最小包、`agents/` zip、references 读取、嵌套 py entrypoints、artifacts API、`lit.fetch` 白名单与超限拒绝。

@@ -65,11 +65,19 @@ export interface EditSuggestion {
   choices: Array<import('./assistantEdits').EditChoice | CardinalityChoice>
 }
 
+export interface AssistantApplySpecAction {
+  type: 'apply_spec'
+  diagram_kind: 'er' | 'usecase' | 'sequence'
+  spec: unknown
+  undo_spec: unknown
+  summary?: string
+}
+
 export interface AssistantTurnResult {
   edits?: EditSuggestion[]
   band: AssistantBand
   messages: Array<{ role: 'bot'; text: string; band?: AssistantBand; trace?: Record<string, unknown> }>
-  actions: Array<{ type: string; choices?: import('./assistantEdits').EditChoice[] }>
+  actions: Array<{ type: string; choices?: import('./assistantEdits').EditChoice[]; diagram_kind?: string; spec?: unknown; undo_spec?: unknown; summary?: string; paper?: { id: string; title?: string; body?: string; updated_at?: string } }>
   cardinality: { choices: CardinalityChoice[]; model: string } | null
   trace?: Record<string, unknown>
 }
@@ -123,7 +131,7 @@ export async function assistantTurn(input: {
       token: input.token,
       onEvent: input.onEvent,
       signal: input.signal,
-      timeoutMs: 96_000,
+      timeoutMs: 130_000,
       timeoutMessage: '助手响应超时，请稍后重试。',
     },
   )

@@ -1,0 +1,283 @@
+/* ---------- 文稿工作台 ---------- */
+
+.papers-wb .workspace.papers-wb-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.papers-wb-shell {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.papers-wb-side,
+.papers-wb-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: calc(100vh - 118px);
+}
+
+.papers-wb-side-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  min-height: 0;
+  flex: 1;
+}
+
+.papers-wb-side-meta {
+  margin: 0;
+  font-size: 12px;
+}
+
+.papers-wb-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.papers-wb-item {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  background: var(--panel-soft, var(--panel));
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
+.papers-wb-item strong {
+  font-size: 13px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.papers-wb-item span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.papers-wb-item:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+
+.papers-wb-item.is-active {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+}
+
+.papers-wb-empty {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.papers-wb-editor-head {
+  align-items: center;
+  gap: 10px;
+}
+
+.papers-wb-title {
+  flex: 1;
+  min-width: 160px;
+  font-size: 16px;
+  font-weight: 700;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding-left: 0;
+}
+
+.papers-wb-title:focus {
+  outline: none;
+}
+
+.papers-wb-mode {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 88%, var(--border));
+  gap: 1px;
+}
+
+.papers-wb-mode .kind-switch-btn {
+  padding: 6px 10px;
+  font-size: 11px;
+}
+
+.papers-wb-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.papers-wb-stage.is-write {
+  grid-template-columns: 1fr;
+}
+
+.papers-wb-stage.is-preview {
+  grid-template-columns: 1fr;
+}
+
+.papers-wb-stage.is-split {
+  grid-template-columns: 1fr 1fr;
+}
+
+.papers-wb-body {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  resize: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--panel-soft, var(--panel)) 70%, transparent);
+  padding: 18px 20px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.papers-wb-body:focus {
+  outline: none;
+  background: var(--panel);
+}
+
+.papers-wb-preview {
+  overflow: auto;
+  padding: 20px 24px 28px;
+  background: var(--panel);
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.papers-wb-stage.is-split .papers-wb-body {
+  border-right: 1px solid var(--border);
+}
+
+.papers-wb-preview h1,
+.papers-wb-preview h2,
+.papers-wb-preview h3,
+.papers-wb-preview h4,
+.papers-wb-preview h5,
+.papers-wb-preview h6 {
+  margin: 0.85em 0 0.35em;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.papers-wb-preview h1 { font-size: 1.55em; }
+.papers-wb-preview h2 { font-size: 1.3em; }
+.papers-wb-preview h3 { font-size: 1.12em; }
+
+.papers-wb-preview p,
+.papers-wb-preview ul {
+  margin: 0 0 0.85em;
+}
+
+.papers-wb-preview ul {
+  padding-left: 1.25em;
+}
+
+.papers-wb-preview li {
+  margin: 0.2em 0;
+}
+
+.papers-wb-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  font-size: 12px;
+}
+
+.papers-wb-dirty {
+  color: color-mix(in srgb, #b45309 80%, var(--ink));
+  font-weight: 600;
+}
+
+.papers-wb-blank,
+.papers-wb-login {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+  padding: 48px 24px;
+  min-height: calc(100vh - 160px);
+}
+
+.papers-wb-blank h2,
+.papers-wb-login h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.toolbar .btn.is-on {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .papers-wb-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .papers-wb-side {
+    height: auto;
+    max-height: 280px;
+  }
+
+  .papers-wb-editor {
+    height: auto;
+    min-height: 60vh;
+  }
+
+  .papers-wb-stage.is-split {
+    grid-template-columns: 1fr;
+  }
+
+  .papers-wb-stage.is-split .papers-wb-body {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    min-height: 240px;
+  }
+
+  .papers-wb-editor-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .papers-wb-editor-head .panel-tools {
+    margin-left: 0;
+  }
+}

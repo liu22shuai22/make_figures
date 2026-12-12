@@ -6,14 +6,30 @@ interface Skill {
   name: string
   version: string
   description: string
-  diagram_kind: string
+  diagram_kind?: string | null
   enabled?: boolean
+  mode?: 'review' | 'agent'
+  has_scripts?: boolean
+  permissions?: { exec?: boolean; network?: boolean }
 }
 
 type SkillRow = Skill & {
   installed: boolean
   enabled: boolean
   custom: boolean
+}
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = String(reader.result || '')
+      const comma = result.indexOf(',')
+      resolve(comma >= 0 ? result.slice(comma + 1) : result)
+    }
+    reader.onerror = () => reject(reader.error || new Error('read failed'))
+    reader.readAsDataURL(file)
+  })
 }
 
 export default function AssistantSkills({
@@ -44,7 +60,24 @@ export default function AssistantSkills({
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
     if (!response.ok) {
-      throw new Error(response.status === 401 ? copy.skillsRelogin : copy.skillsOpFailStatus(response.status))
+      if (response.status === 401) throw new Error(copy.skillsRelogin)
+      let detail = ''
+      try {
+        const payload = await response.json()
+        if (typeof payload?.detail === 'string') detail = payload.detail
+        else if (Array.isArray(payload?.detail)) {
+          detail = payload.detail
+            .map((item: { msg?: string }) => item?.msg)
+            .filter(Boolean)
+            .join('; ')
+        }
+      } catch {
+        detail = ''
+      }
+      if (!detail && response.status >= 500) {
+        throw new Error(copy.skillsOpFailRetry)
+      }
+      throw new Error(detail || copy.skillsOpFailStatus(response.status))
     }
     return response.json()
   }
@@ -90,9 +123,13 @@ export default function AssistantSkills({
       const local = installed.find((skill) => skill.id === item.id)
       byId.set(item.id, {
         ...item,
+        ...local,
         version: local?.version || item.version,
         description: local?.description || item.description,
         name: local?.name || item.name,
+        mode: local?.mode || item.mode || 'review',
+        has_scripts: local?.has_scripts ?? item.has_scripts,
+        permissions: local?.permissions || item.permissions,
         installed: Boolean(local),
         enabled: local ? local.enabled !== false : false,
         custom: false,
@@ -105,6 +142,7 @@ export default function AssistantSkills({
         installed: true,
         enabled: item.enabled !== false,
         custom: true,
+        mode: item.mode || 'review',
       })
     }
     return [...byId.values()]
@@ -125,7 +163,7 @@ export default function AssistantSkills({
           {copy.skillsPickFile}
           <input
             type="file"
-            accept=".json,application/json"
+            accept=".md,.markdown,.zip,text/markdown,application/zip"
             disabled={busy}
             hidden
             onChange={async (event) => {
@@ -133,14 +171,37 @@ export default function AssistantSkills({
               event.target.value = ''
               if (!file) return
               setFileLabel(file.name)
-              if (file.size > 40000) {
+              const lower = file.name.toLowerCase()
+              const isZip = lower.endsWith('.zip')
+              const isMd = lower.endsWith('.md') || lower.endsWith('.markdown')
+              if (!isZip && !isMd) {
+                setError(copy.skillsBadPackage)
+                return
+              }
+              if (isMd && file.size > 64000) {
                 setError(copy.skillsTooLarge)
                 return
               }
+              if (isZip && file.size > 12_000_000) {
+                setError(copy.skillsTooLarge)
+                return
+              }
+              setBusy(true)
+              setError('')
               try {
-                await mutate('', 'POST', JSON.parse(await file.text()))
-              } catch {
-                setError(copy.skillsBadJson)
+                if (isZip) {
+                  await request('', 'POST', { zip_base64: await fileToBase64(file) })
+                } else {
+                  await request('', 'POST', { markdown: await file.text() })
+                }
+                await refresh()
+              } catch (caught) {
+                if (identity.current === token) {
+                  const message = caught instanceof Error ? caught.message : copy.skillsBadPackage
+                  setError(message || copy.skillsBadPackage)
+                }
+              } finally {
+                setBusy(false)
               }
             }}
           />
@@ -157,6 +218,7 @@ export default function AssistantSkills({
 
       <ul className="ai-skills-list">
         {rows.map((skill) => {
+          const isGeneral = !skill.diagram_kind
           const kindMismatch = Boolean(kind && skill.diagram_kind && kind !== skill.diagram_kind)
           const status = !skill.installed
             ? 'missing'
@@ -169,6 +231,7 @@ export default function AssistantSkills({
               : status === 'disabled'
                 ? copy.skillsStatusDisabled
                 : copy.skillsStatusMissing
+          const mode = skill.mode === 'agent' || isGeneral ? 'agent' : 'review'
 
           return (
             <li key={skill.id} className={'ai-skills-card is-' + status}>
@@ -178,6 +241,14 @@ export default function AssistantSkills({
                   {skill.version ? <span className="ai-skills-version">{skill.version}</span> : null}
                 </div>
                 <span className={'ai-skills-badge is-' + status}>{statusLabel}</span>
+              </div>
+              <div className="ai-skills-meta">
+                <span className={'ai-skills-chip is-' + mode}>
+                  {mode === 'agent' ? copy.skillsModeAgent : copy.skillsModeReview}
+                </span>
+                {isGeneral ? <span className="ai-skills-chip is-general">{copy.skillsModeGeneral}</span> : null}
+                {skill.has_scripts ? <span className="ai-skills-chip">{copy.skillsBadgeScripts}</span> : null}
+                {skill.permissions?.exec ? <span className="ai-skills-chip">{copy.skillsBadgeExec}</span> : null}
               </div>
               {skill.description ? <p className="ai-skills-desc">{skill.description}</p> : null}
               {skill.installed && skill.enabled && kindMismatch ? (

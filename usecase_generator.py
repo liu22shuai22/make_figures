@@ -15,7 +15,7 @@ import re
 import time
 
 _USECASE_DEADLINE = ContextVar('usecase_layout_deadline', default=math.inf)
-USECASE_SAFE_COMPRESSION = os.environ.get('ERFLOW_USECASE_SAFE_COMPRESSION', '0') == '1'
+USECASE_SAFE_COMPRESSION = os.environ.get('SEMANTIC_SAND_USECASE_SAFE_COMPRESSION', '0') == '1'
 
 
 def _layout_deadline_reached():

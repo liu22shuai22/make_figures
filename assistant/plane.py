@@ -31,6 +31,9 @@ def run_turn(
     )
     from .runtime import turn_budget
     from .skill_store import select_skill
-    # Only an installed, enabled, account-scoped review gets the longer budget.
-    with turn_budget(seconds=90 if ctx.spec and select_skill(ctx) else 26):
+    skill = select_skill(ctx) if ctx.spec else None
+    if skill and skill.get('mode') == 'agent':
+        with turn_budget(seconds=120, max_model_calls=10):
+            return execute_turn(ctx)
+    with turn_budget(seconds=90 if skill else 26):
         return execute_turn(ctx)

@@ -29,6 +29,7 @@ interface WorkbenchTopbarProps {
   onOpenApiPlatform: () => void
   onUsage: () => void
   onLogin: () => void
+  onPapers?: () => void
 }
 
 export default function WorkbenchTopbar({
@@ -51,8 +52,10 @@ export default function WorkbenchTopbar({
   onOpenApiPlatform,
   onUsage,
   onLogin,
+  onPapers,
 }: WorkbenchTopbarProps) {
   const { locale, app: t } = useLocale()
+  const a = t.assistant
   const subtitle =
     diagramKind === 'flow'
       ? locale === 'zh'
@@ -170,6 +173,17 @@ export default function WorkbenchTopbar({
         <button type="button" className="btn btn-ghost" onClick={onUsage}>
           {t.tokenUsage}
         </button>
+        {onPapers ? (
+          <button
+            type="button"
+            className="btn"
+            onClick={onPapers}
+            data-testid="open-papers"
+            title={a.papersHint}
+          >
+            {a.tabPapers}
+          </button>
+        ) : null}
         {!username && (
           <button type="button" className="btn btn-primary" onClick={onLogin} data-testid="login-entry">
             {t.login}

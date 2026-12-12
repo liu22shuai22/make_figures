@@ -1,1 +1,1 @@
-"""Assistant tools — thin wrappers over existing ERFlow capabilities."""
+"""Assistant tools — thin wrappers over existing Semantic Sand capabilities."""

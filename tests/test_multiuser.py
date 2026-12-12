@@ -32,7 +32,7 @@ def store(secret, name="own"):
 def header(token, config=None):
     headers = {"Authorization": "Bearer " + token}
     if config is not None:
-        headers["X-ERFlow-Providers"] = base64.b64encode(json.dumps(config).encode()).decode()
+        headers["X-Semantic-Sand-Providers"] = base64.b64encode(json.dumps(config).encode()).decode()
     return headers
 
 
@@ -294,9 +294,10 @@ class MultiuserTests(unittest.TestCase):
         b = self.client.get("/api/providers/export?secrets=true", headers=header(self.b, store("beta")))
         self.assertEqual(a.json()["providers"][0]["api_key"], "alpha")
         self.assertEqual(b.json()["providers"][0]["api_key"], "beta")
-        legacy = self.client.get("/api/providers/export?secrets=true&include_keys=false",
-                                 headers=header(self.a, store("gamma")))
-        self.assertEqual(legacy.json()["providers"][0]["api_key"], "gamma")
+        self.assertEqual(a.json()["format"], "semantic-sand-providers")
+        renamed = self.client.get("/api/providers/export?secrets=true&include_keys=false",
+                                  headers=header(self.a, store("gamma")))
+        self.assertEqual(renamed.json()["providers"][0]["api_key"], "gamma")
         self.assertEqual(self.client.get("/api/providers", headers=header(self.a)).json()["providers"], [])
         saved = self.client.post("/api/providers", headers=header(self.a, store("alpha")),
                                  json={"name": "second", "base_url": "https://api.deepseek.com/v1",
@@ -377,8 +378,23 @@ class MultiuserTests(unittest.TestCase):
                                     content=b"x" * (256 * 1024 + 1))
         self.assertEqual(response.status_code, 413)
         headers = header(self.a)
-        headers["X-ERFlow-Providers"] = "invalid-base64"
+        headers["X-Semantic-Sand-Providers"] = "invalid-base64"
         self.assertEqual(self.client.get("/api/providers", headers=headers).status_code, 422)
+
+    def test_assistant_skills_upload_allows_large_zip_body(self):
+        # Ordinary routes stay at 256KB; skills install accepts larger JSON+base64 bodies.
+        tiny = self.client.post(
+            "/api/assistant/skills",
+            headers=header(self.a),
+            content=b'{"markdown":"' + (b'x' * (256 * 1024)) + b'"}',
+        )
+        self.assertNotEqual(tiny.status_code, 413, tiny.text)
+        huge = self.client.post(
+            "/api/assistant/skills",
+            headers=header(self.a),
+            content=b'{"zip_base64":"' + (b'A' * (18 * 1024 * 1024 + 1)) + b'"}',
+        )
+        self.assertEqual(huge.status_code, 413, huge.text)
 
     def test_validation_does_not_echo_secrets_and_errors_cannot_be_cached(self):
         secret = "sensitive-do-not-echo"
@@ -387,8 +403,11 @@ class MultiuserTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
         self.assertNotIn(secret, response.text)
         self.assertTrue(all("input" not in item for item in response.json()["detail"]))
-        for response in (response, self.client.get("/api/providers", headers={"X-ERFlow-Providers": "bad"}),
-                         self.client.post("/api/providers", content=b"x" * (256 * 1024 + 1))):
+        for response in (
+            response,
+            self.client.get("/api/providers", headers={"X-Semantic-Sand-Providers": "bad"}),
+            self.client.post("/api/providers", content=b"x" * (256 * 1024 + 1)),
+        ):
             self.assertEqual(response.headers["cache-control"], "no-store")
             self.assertEqual(response.headers["x-content-type-options"], "nosniff")
 

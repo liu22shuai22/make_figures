@@ -45,9 +45,11 @@ class TurnResult:
     trace: dict[str, Any] = field(default_factory=dict)
 
     edits: list[dict[str, Any]] = field(default_factory=list)
+    applied_spec: dict[str, Any] | None = None
+    undo_spec: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload = {
             "band": self.band,
             "messages": [{"role": item.role, "text": item.text, "band": item.band or self.band,
                           "trace": item.trace} for item in self.messages],
@@ -56,3 +58,8 @@ class TurnResult:
             "trace": self.trace,
             "edits": self.edits,
         }
+        if self.applied_spec is not None:
+            payload["applied_spec"] = self.applied_spec
+        if self.undo_spec is not None:
+            payload["undo_spec"] = self.undo_spec
+        return payload

@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { fetchRenderFonts, generateFlowSpec, SAFE_FONT_FALLBACK, type RenderFontOption } from './api'
+import { flowDraftKey } from './brandStorage'
 import CanvasRatioSelect from './components/CanvasRatioSelect'
 import WorkbenchTopbar from './components/WorkbenchTopbar'
 import { useLocale } from './LocaleContext'
 import { fetchProviders, type ProviderPublic } from './providersApi'
-import { CANVAS_RATIOS, DEFAULT_RENDER_STYLE, type CanvasRatio, type DiagramKind, type ImageFormat, type RenderStyle } from './types'
+import { CANVAS_RATIOS, DEFAULT_RENDER_STYLE, type CanvasRatio, type DiagramKind, type FlowWorkbenchCommand, type ImageFormat, type RenderStyle } from './types'
 
-import { textWidth, type FlowLayout } from './flowLayout'
+import { layoutFlowFixed, textWidth, type FlowLayout, type FlowPositions } from './flowLayout'
 import { asFlowSpec, type FlowSpec, type FlowNode, type FlowEdge, type NodeKind } from './flowSpec'
 
 const FLOW_LIMITS = { nodes: 32, edges: 64, label: 24, title: 80, describe: 4000 } as const
@@ -69,7 +70,7 @@ function isEmptyFlow(flow: FlowSpec) {
 function readFlowDraft(username: string | null) {
   if (!username) return null
   try {
-    const raw = localStorage.getItem('erflow-flow-draft:' + username)
+    const raw = localStorage.getItem(flowDraftKey(username))
     if (!raw) return null
     const saved = JSON.parse(raw)
     const spec = asFlowSpec(saved.spec)
@@ -87,10 +88,24 @@ function readFlowDraft(username: string | null) {
     }
     const ratio: CanvasRatio = CANVAS_RATIOS.includes(saved.ratio) ? saved.ratio : 'auto'
     const format: ImageFormat = saved.format === 'svg' ? 'svg' : 'png'
-    return { spec, describe: saved.describe.slice(0, FLOW_LIMITS.describe) as string, renderStyle, ratio, format }
+    const positionsById = parseFlowPositions(saved.positionsById, spec)
+    return { spec, describe: saved.describe.slice(0, FLOW_LIMITS.describe) as string, renderStyle, ratio, format, positionsById }
   } catch {
     return null
   }
+}
+
+function parseFlowPositions(raw: unknown, spec: FlowSpec): FlowPositions | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const entries: FlowPositions = {}
+  for (const node of spec.nodes) {
+    const point = (raw as Record<string, unknown>)[node.id]
+    if (!point || typeof point !== 'object' || Array.isArray(point)) return undefined
+    const x = (point as { x?: unknown }).x, y = (point as { y?: unknown }).y
+    if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return undefined
+    entries[node.id] = { x, y }
+  }
+  return Object.keys(entries).length === spec.nodes.length ? entries : undefined
 }
 
 function saveBlob(blob: Blob, filename: string) {
@@ -108,24 +123,43 @@ function FlowDiagram({
   style,
   ratio,
   onLayoutPending,
+  positionsById,
+  onPositionsChange,
+  adjusting,
 }: {
   flow: FlowSpec
   svgRef: RefObject<SVGSVGElement>
   style: RenderStyle
   ratio: CanvasRatio
   onLayoutPending: (pending: boolean) => void
+  positionsById?: FlowPositions
+  onPositionsChange: (positions: FlowPositions) => void
+  adjusting: boolean
 }) {
-  const [result, setResult] = useState<{ layout: FlowLayout; nodes: FlowNode[]; edges: FlowEdge[]; fontSize: number }>()
+  type DragState = { id: string; originX: number; originY: number; pointerId: number; grabX: number; grabY: number }
+  const [result, setResult] = useState<{ layout: FlowLayout; nodes: FlowNode[]; edges: FlowEdge[]; fontSize: number; positionsKey: string }>()
   const [layoutError, setLayoutError] = useState(false)
-  const ready = result?.nodes === flow.nodes && result?.edges === flow.edges && result?.fontSize === style.fontSize
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 })
+  const dragRef = useRef<DragState | null>(null)
+  const skipWorkerRef = useRef(false)
+  const positionsKey = positionsById ? JSON.stringify(positionsById) : ''
+  const ready = result?.nodes === flow.nodes && result?.edges === flow.edges
+    && result?.fontSize === style.fontSize && result?.positionsKey === positionsKey
+
   useEffect(() => {
+    if (skipWorkerRef.current) {
+      skipWorkerRef.current = false
+      onLayoutPending(false)
+      return
+    }
     onLayoutPending(true)
     setLayoutError(false)
     const worker = new Worker(new URL('./flowLayout.worker.ts', import.meta.url), { type: 'module' })
     let active = true
     worker.onmessage = (event: MessageEvent<FlowLayout>) => {
       if (!active) return
-      setResult({ layout: event.data, nodes: flow.nodes, edges: flow.edges, fontSize: style.fontSize })
+      setResult({ layout: event.data, nodes: flow.nodes, edges: flow.edges, fontSize: style.fontSize, positionsKey })
       onLayoutPending(false)
       worker.terminate()
     }
@@ -136,9 +170,14 @@ function FlowDiagram({
       }
       worker.terminate()
     }
-    worker.postMessage({ spec: { title: '', nodes: flow.nodes, edges: flow.edges }, fontSize: style.fontSize })
+    worker.postMessage({
+      spec: { title: flow.title, nodes: flow.nodes, edges: flow.edges },
+      fontSize: style.fontSize,
+      positions: positionsById,
+    })
     return () => { active = false; worker.terminate() }
-  }, [flow.nodes, flow.edges, style.fontSize, onLayoutPending])
+  }, [flow.nodes, flow.edges, flow.title, style.fontSize, onLayoutPending, positionsById, positionsKey])
+
   const layout = result?.layout ?? { nodes: [], edges: [], bounds: { xmin: -80, ymin: 0, width: 160, height: 80 } }
   const strokeWidth = style.lineWidth * 96 / 72
   let { xmin, ymin, width, height } = layout.bounds
@@ -158,6 +197,63 @@ function FlowDiagram({
     ymin -= (height - naturalHeight) / 2
   }
   const fontFamily = FONT_CSS[style.font] || FONT_CSS.simsun
+
+  function clientToSvg(event: ReactPointerEvent<SVGGElement>) {
+    const svg = svgRef.current
+    if (!svg) return null
+    const point = svg.createSVGPoint()
+    point.x = event.clientX
+    point.y = event.clientY
+    const matrix = svg.getScreenCTM()
+    if (!matrix) return null
+    return point.matrixTransform(matrix.inverse())
+  }
+
+  function beginNodeDrag(event: ReactPointerEvent<SVGGElement>, nodeId: string, nodeX: number, nodeY: number) {
+    if (!adjusting || event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const point = clientToSvg(event)
+    if (!point) return
+    dragRef.current = {
+      id: nodeId,
+      originX: nodeX,
+      originY: nodeY,
+      pointerId: event.pointerId,
+      grabX: point.x - nodeX,
+      grabY: point.y - nodeY,
+    }
+    setDragId(nodeId)
+    setDragOffset({ x: 0, y: 0 })
+  }
+
+  function onNodePointerMove(event: ReactPointerEvent<SVGGElement>) {
+    const active = dragRef.current
+    if (!active || active.pointerId !== event.pointerId) return
+    const point = clientToSvg(event)
+    if (!point) return
+    setDragOffset({ x: point.x - active.grabX - active.originX, y: point.y - active.grabY - active.originY })
+  }
+
+  function onNodePointerUp(event: ReactPointerEvent<SVGGElement>) {
+    const active = dragRef.current
+    if (!active || active.pointerId !== event.pointerId) return
+    const point = clientToSvg(event)
+    dragRef.current = null
+    setDragId(null)
+    setDragOffset({ x: 0, y: 0 })
+    if (!point || !result?.layout) return
+    const nextX = point.x - active.grabX
+    const nextY = point.y - active.grabY
+    if (Math.hypot(nextX - active.originX, nextY - active.originY) < 2) return
+    const base: FlowPositions = Object.fromEntries(result.layout.nodes.map(node => [node.id, { x: node.x, y: node.y }]))
+    base[active.id] = { x: nextX, y: nextY }
+    const nextLayout = layoutFlowFixed(flow, style.fontSize, base)
+    skipWorkerRef.current = true
+    setResult({ layout: nextLayout, nodes: flow.nodes, edges: flow.edges, fontSize: style.fontSize, positionsKey: JSON.stringify(base) })
+    onPositionsChange(base)
+  }
 
   return (
     <>
@@ -193,23 +289,39 @@ function FlowDiagram({
         {layout.nodes.map(node => {
           const data = flow.nodes.find(item => item.id === node.id)
           if (!data) return null
-          return <g key={node.id} transform={`translate(${node.x} ${node.y})`}>
-            {data.type === 'decision' ? (
-              <polygon points={`0,${-node.height / 2} ${node.width / 2},0 0,${node.height / 2} ${-node.width / 2},0`}
-                fill="#fff" stroke="currentColor" strokeWidth={strokeWidth} />
-            ) : (
-              <rect x={-node.width / 2} y={-node.height / 2} width={node.width} height={node.height}
-                rx={data.type === 'process' ? 2 : node.height / 2} fill="#fff" stroke="currentColor" strokeWidth={strokeWidth} />
-            )}
-            <text textAnchor="middle" dominantBaseline="central" fontSize={style.fontSize}>{data.label}</text>
-          </g>
+          const dragging = dragId === node.id
+          const x = dragging ? node.x + dragOffset.x : node.x
+          const y = dragging ? node.y + dragOffset.y : node.y
+          return (
+            <g
+              key={node.id}
+              transform={`translate(${x} ${y})`}
+              style={{ cursor: adjusting ? (dragging ? 'grabbing' : 'grab') : undefined }}
+              onPointerDown={(event) => beginNodeDrag(event, node.id, node.x, node.y)}
+              onPointerMove={onNodePointerMove}
+              onPointerUp={onNodePointerUp}
+              onPointerCancel={onNodePointerUp}
+              data-testid={`flow-node-${node.id}`}
+            >
+              {data.type === 'decision' ? (
+                <polygon points={`0,${-node.height / 2} ${node.width / 2},0 0,${node.height / 2} ${-node.width / 2},0`}
+                  fill="#fff" stroke="currentColor" strokeWidth={strokeWidth} />
+              ) : (
+                <rect x={-node.width / 2} y={-node.height / 2} width={node.width} height={node.height}
+                  rx={data.type === 'process' ? 2 : node.height / 2} fill="#fff" stroke="currentColor" strokeWidth={strokeWidth} />
+              )}
+              <text textAnchor="middle" dominantBaseline="central" fontSize={style.fontSize}>{data.label}</text>
+            </g>
+          )
         })}
         {layout.edges.filter(edge => edge.label && flow.edges[edge.index]).map(edge => {
           const label = edge.label!
-          return <g key={edge.index}>
-            <rect x={label.x - label.width / 2} y={label.y - label.height / 2} width={label.width} height={label.height} fill="#fff" />
-            <text x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central" fontSize={style.fontSize}>{flow.edges[edge.index].label}</text>
-          </g>
+          return (
+            <g key={edge.index}>
+              <rect x={label.x - label.width / 2} y={label.y - label.height / 2} width={label.width} height={label.height} fill="#fff" />
+              <text x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central" fontSize={style.fontSize}>{flow.edges[edge.index].label}</text>
+            </g>
+          )
         })}
       </svg>
     </>
@@ -219,21 +331,25 @@ function FlowDiagram({
 interface FlowWorkbenchProps {
   token?: string
   username?: string | null
+  command?: FlowWorkbenchCommand | null
   onKind: (kind: DiagramKind) => void
   onHome: () => void
   onLogin: () => void
   onChannel: () => void
   onUsage: () => void
+  onPapers?: () => void
 }
 
 export default function FlowWorkbench({
   token,
   username = null,
+  command = null,
   onKind,
   onHome,
   onLogin,
   onChannel,
   onUsage,
+  onPapers,
 }: FlowWorkbenchProps) {
   const { locale, app: t } = useLocale()
   const kindLabels = locale === 'zh' ? NODE_KIND_LABELS_ZH : NODE_KIND_LABELS_EN
@@ -250,6 +366,8 @@ export default function FlowWorkbench({
   const [renderStyle, setRenderStyle] = useState<RenderStyle>(() => savedDraft?.renderStyle ?? DEFAULT_RENDER_STYLE)
   const [fontOptions, setFontOptions] = useState<RenderFontOption[]>(SAFE_FONT_FALLBACK)
   const [activeChannel, setActiveChannel] = useState<ProviderPublic | null>(null)
+  const [positionsById, setPositionsById] = useState<FlowPositions | undefined>(() => savedDraft?.positionsById)
+  const [adjusting, setAdjusting] = useState(false)
   const svgRef = useRef<SVGSVGElement>(null!)
   const fileInput = useRef<HTMLInputElement>(null!)
   const abortRef = useRef<AbortController | null>(null)
@@ -257,14 +375,14 @@ export default function FlowWorkbench({
   useEffect(() => {
     if (!username) return
     try {
-      localStorage.setItem('erflow-flow-draft:' + username, JSON.stringify({
+      localStorage.setItem(flowDraftKey(username), JSON.stringify({
         version: 1, spec: flow, describe, renderStyle, ratio, format,
+        ...(positionsById ? { positionsById } : {}),
       }))
     } catch {
       setError(locale === 'zh' ? '本地草稿保存失败，请导出 JSON 备份。' : 'Could not save the draft locally. Export JSON as a backup.')
     }
-  }, [username, flow, describe, renderStyle, ratio, format, locale])
-
+  }, [username, flow, describe, renderStyle, ratio, format, positionsById, locale])
   const emptyDraft = isEmptyFlow(flow)
   const cold = emptyDraft && !manualOpen
   const loggedIn = Boolean(token)
@@ -313,6 +431,33 @@ export default function FlowWorkbench({
   }, [])
 
   useEffect(() => () => abortRef.current?.abort(), [])
+
+  useEffect(() => {
+    if (!command) return
+    if (command.type === 'sample') {
+      setFlow(SAMPLE_FLOW)
+      setDescribe(SAMPLE_DESCRIBE)
+      setPositionsById(undefined)
+      setAdjusting(false)
+      setManualOpen(true)
+      setError(null)
+      setNotice({
+        title: locale === 'zh' ? '已载入请假审批样例' : 'Leave-approval sample loaded',
+        items: [
+          locale === 'zh'
+            ? `${SAMPLE_FLOW.nodes.length} 个节点、${SAMPLE_FLOW.edges.length} 条连线`
+            : `${SAMPLE_FLOW.nodes.length} nodes, ${SAMPLE_FLOW.edges.length} links`,
+        ],
+      })
+      return
+    }
+    if (command.type === 'describe' && typeof command.text === 'string') {
+      setDescribe(command.text.slice(0, FLOW_LIMITS.describe))
+      setManualOpen(false)
+      setError(null)
+      setNotice(null)
+    }
+  }, [command, locale])
 
   const starters = [
     {
@@ -363,6 +508,8 @@ export default function FlowWorkbench({
     }
     setFlow(SAMPLE_FLOW)
     setDescribe(SAMPLE_DESCRIBE)
+    setPositionsById(undefined)
+    setAdjusting(false)
     setManualOpen(true)
     setError(null)
     setNotice({
@@ -400,6 +547,8 @@ export default function FlowWorkbench({
       const incoming = asFlowSpec(object)
       if (!incoming) throw new Error(locale === 'zh' ? '流程图规格无法使用。' : 'Flowchart spec is invalid.')
       setFlow(incoming)
+      setPositionsById(undefined)
+      setAdjusting(false)
       setManualOpen(true)
       setError(null)
       setNotice({
@@ -427,6 +576,8 @@ export default function FlowWorkbench({
       const spec = asFlowSpec(result.spec)
       if (!spec) throw new Error(locale === 'zh' ? '返回的流程图规格无效' : 'Invalid flowchart spec')
       setFlow(spec)
+      setPositionsById(undefined)
+      setAdjusting(false)
       setManualOpen(true)
       setNotice({
         title: locale === 'zh' ? '流程图规格已生成' : 'Flowchart spec generated',
@@ -501,6 +652,7 @@ export default function FlowWorkbench({
         onOpenApiPlatform={onChannel}
         onUsage={onUsage}
         onLogin={onLogin}
+        onPapers={onPapers}
       />
 
       <main className="workspace">
@@ -956,7 +1108,42 @@ export default function FlowWorkbench({
                   {locale === 'zh' ? '流程图' : 'Flowchart'}
                 </button>
               </div>
+              {!emptyDraft ? (
+                <div className="preview-tools">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    aria-pressed={adjusting}
+                    disabled={busy}
+                    title={locale === 'zh' ? '拖动节点微调位置；松手后重连线' : 'Drag nodes to adjust; edges reroute on release'}
+                    onClick={() => setAdjusting((current) => !current)}
+                    data-testid="flow-adjust-toggle"
+                  >
+                    {adjusting ? t.preview.endAdjust : t.preview.startAdjust}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={busy || !positionsById}
+                    onClick={() => {
+                      setPositionsById(undefined)
+                      setAdjusting(false)
+                    }}
+                    data-testid="flow-reset-layout"
+                  >
+                    {t.preview.resetLayout}
+                  </button>
+                </div>
+              ) : null}
             </div>
+
+            {adjusting && !emptyDraft ? (
+              <p className="layout-hint" data-testid="flow-adjust-hint">
+                {locale === 'zh'
+                  ? '可拖动节点。松手后保留坐标并重算正交连线；点「恢复自动排版」可回到自动分层。'
+                  : 'Drag nodes. On release, positions stay and orthogonal edges reroute. Use “Reset auto layout” to restore automatic layering.'}
+              </p>
+            ) : null}
 
             <div className={`stage${emptyDraft ? ' is-empty' : ''}${busy ? ' is-busy' : ''}`} aria-busy={busy}>
               {emptyDraft ? (
@@ -1003,7 +1190,16 @@ export default function FlowWorkbench({
                 </div>
               ) : (
                 <div className="preview-figure">
-                  <FlowDiagram flow={flow} svgRef={svgRef} style={renderStyle} ratio={ratio} onLayoutPending={setLayoutPending} />
+                  <FlowDiagram
+                    flow={flow}
+                    svgRef={svgRef}
+                    style={renderStyle}
+                    ratio={ratio}
+                    onLayoutPending={setLayoutPending}
+                    positionsById={positionsById}
+                    onPositionsChange={setPositionsById}
+                    adjusting={adjusting}
+                  />
                 </div>
               )}
 

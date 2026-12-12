@@ -1,4 +1,4 @@
-"""Local ERFlow model usage, by calendar day and provider channel."""
+"""Local Semantic Sand model usage, by calendar day and provider channel."""
 from contextlib import closing
 from datetime import date, timedelta
 import logging

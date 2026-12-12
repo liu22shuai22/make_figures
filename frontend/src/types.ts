@@ -222,6 +222,13 @@ export interface WorkbenchCommand {
   diagramKind?: DiagramKind
 }
 
+/** 欢迎页跳到流程图工作台时携带的一次性指令 */
+export interface FlowWorkbenchCommand {
+  type: 'sample' | 'describe'
+  nonce: number
+  text?: string
+}
+
 export interface RenderResult {
   style?: RenderStyle
   format: ImageFormat

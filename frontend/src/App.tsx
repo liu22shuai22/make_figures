@@ -79,9 +79,10 @@ interface AppProps {
   onOpenApiPlatform: () => void
   onAssistantDraft: (draft: AssistantDraft) => void
   onReview: () => void
+  onPapers?: () => void
 }
 
-export default function App({ command, selectedKind, onFlow, onHome, onUsage, onLogin, username, token, onOpenApiPlatform, onAssistantDraft, onReview }: AppProps) {
+export default function App({ command, selectedKind, onFlow, onHome, onUsage, onLogin, username, token, onOpenApiPlatform, onAssistantDraft, onReview, onPapers }: AppProps) {
   const { app: t } = useLocale()
   const [acceptances, setAcceptances] = useState<Partial<Record<DiagramKind, { acceptance: Acceptance; report: SkillReport }>>>({})
   const [layoutFeedback, setLayoutFeedback] = useState<Partial<Record<DiagramKind, LayoutQuality>>>({})
@@ -778,6 +779,7 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
         onOpenApiPlatform={onOpenApiPlatform}
         onUsage={onUsage}
         onLogin={onLogin}
+        onPapers={onPapers}
       />
 
       <main className="workspace">

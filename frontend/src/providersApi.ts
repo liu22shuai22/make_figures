@@ -1,3 +1,4 @@
+import { PROVIDERS_BUNDLE_FORMAT } from './brandStorage'
 import { channelHeaders, loadBrowserChannels, saveBrowserChannels } from './channelSession'
 import { invalidateSession } from './auth'
 /** API 平台：New API 风格多模型渠道接入 */
@@ -124,7 +125,7 @@ export type ProviderBundle = {
 export function exportProviders(token: string, includeSecrets = false): ProviderBundle {
   const store = loadBrowserChannels(token)
   return {
-    format: 'erflow-providers',
+    format: PROVIDERS_BUNDLE_FORMAT,
     version: 1,
     exported_at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
     include_secrets: includeSecrets,

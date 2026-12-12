@@ -30,7 +30,7 @@ A self-hostable workbench for E-R, UML use-case, sequence, and flowchart diagram
 
 Semantic Sand is a self-hosted diagram workbench: describe a system or scenario in natural language, generate an editable E-R / use-case / sequence / flowchart draft, adjust the model (and drag the layout for E-R / use-case / sequence) in the browser, then export images and JSON.
 
-It includes multi-provider model channels, per-account token usage, and the Semantic Sand assistant (Q&A, structure checks, confirm-before-apply draft edits). The public brand is Semantic Sand; storage keys and protocol fields such as `X-ERFlow-Providers` still use the historical ERFlow name so existing clients keep working.
+It includes multi-provider model channels, per-account token usage, and the Semantic Sand assistant (Q&A, structure checks, confirm-before-apply draft edits). Protocol headers, browser storage keys, and provider export bundles use the Semantic Sand name (`X-Semantic-Sand-Providers`, `semantic-sand-*`).
 
 > [!NOTE]
 > - Use your own lawfully obtained upstream API keys and follow each provider’s terms and local regulations.
@@ -168,7 +168,7 @@ Notes:
 - Model egress must be public HTTPS:443; private networks and insecure redirects are rejected  
 - In mainland China, domain access usually needs ICP filing; unfiled domains may be blocked—use an IP for self-test, or an overseas node / Tunnel  
 - Chart fonts: [`fonts/README.md`](fonts/README.md) and [`deploy/install-fonts.sh`](deploy/install-fonts.sh)  
-- Concurrency and rate limits: `ERFLOW_MODEL_CONCURRENCY` / `ERFLOW_RENDER_CONCURRENCY`, see [Configuration](#configuration)  
+- Concurrency and rate limits: `SEMANTIC_SAND_MODEL_CONCURRENCY` / `SEMANTIC_SAND_RENDER_CONCURRENCY`, see [Configuration](#configuration)  
 
 ---
 
@@ -178,7 +178,7 @@ Notes:
 | --- | --- |
 | [Docs index](docs/README.md) | Full map: user guides, layout notes, and archived stage write-ups |
 | [Assistant user guide](docs/assistant-user-guide.md) | Rename / attributes / use-case edit examples and acceptance checklist |
-| [Assistant Skills](docs/assistant-skills.md) | Review-pack install, JSON format, source binding, and object jump |
+| [Assistant Skills](docs/assistant-skills.md) | Review-pack install, SKILL.md import, source binding, and object jump |
 | [Testing feedback](docs/testing-feedback.md) | Issue categories and recommended test scope |
 | [Flowchart workbench](docs/flowchart-workbench.md) | Flow generate / edit / local layout bounds (Chinese) |
 | [Fonts](fonts/README.md) | Local fonts vs online drag consistency |
@@ -208,7 +208,7 @@ Please use the [9 Issue templates](https://github.com/liu22shuai22/make_figures/
 cp smtp.local.example.json smtp.local.json
 ```
 
-**Web channels:** Import in the API platform; keys stay in this browser per account (default ~7 days; optional this-tab-only or do-not-save). Requests carry `X-Erflow-Providers` to the backend with request-level isolation. Export packages locally in the browser (optional plaintext key). Render requests do not send model keys.
+**Web channels:** Import in the API platform; keys stay in this browser per account (default ~7 days; optional this-tab-only or do-not-save). Requests carry `X-Semantic-Sand-Providers` to the backend with request-level isolation. Export packages locally in the browser (optional plaintext key). Render requests do not send model keys.
 
 **Egress:** Public HTTPS:443 with certificate verification. If system DNS returns a `198.18/15` proxy virtual address, resolution falls back through Cloudflare HTTPS DNS.
 

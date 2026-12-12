@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flowLayoutQuality, passesThroughNode, layoutFlow, type Box, type Point } from './flowLayout'
+import { flowLayoutQuality, passesThroughNode, layoutFlow, layoutFlowFixed, type Box, type Point } from './flowLayout'
 import type { FlowSpec, NodeKind } from './flowSpec'
 
 function graph(types: NodeKind[], pairs: Array<[number, number, string?]>): FlowSpec {
@@ -45,11 +45,76 @@ describe('flow layout geometry', () => {
     for (const index of [0, 3, 4]) expect(layout.edges[index].points).toHaveLength(2)
     for (const index of [1, 2]) {
       const { points, label } = layout.edges[index]
-      expect(points).toHaveLength(3)
-      const [corner, end] = points.slice(1)
-      expect(label!.y).toBeGreaterThan(corner.y)
-      expect(label!.y).toBeLessThan(end.y)
-      expect(Math.abs(label!.x - end.x) - label!.width / 2).toBeCloseTo(7)
+      expect(label).toBeTruthy()
+      expect(points.length).toBeGreaterThanOrEqual(2)
+      expect(points.length).toBeLessThanOrEqual(3)
+      const verticalSeg = points.slice(1).map((point, i) => ({ a: points[i], b: point }))
+        .find(segment => segment.a.x === segment.b.x)
+      expect(verticalSeg).toBeTruthy()
+      expect(label!.y).toBeGreaterThan(Math.min(verticalSeg!.a.y, verticalSeg!.b.y))
+      expect(label!.y).toBeLessThan(Math.max(verticalSeg!.a.y, verticalSeg!.b.y))
+      expect(Math.abs(label!.x - verticalSeg!.a.x) - label!.width / 2).toBeCloseTo(7)
+    }
+  })
+  it('keeps same-column forward edges vertical even when a side return shares the node', () => {
+    const spec = graph(
+      ['start', 'process', 'process', 'decision', 'decision', 'process', 'end'],
+      [
+        [0, 1], [1, 2], [2, 3], [3, 4, '不受影响'], [3, 6, '受影响'],
+        [4, 5, '超过规定天数'], [4, 1, '修改后重新提交'], [5, 6],
+      ],
+    )
+    spec.nodes = spec.nodes.map((node, i) => ({
+      ...node,
+      label: ['员工提交请假申请', '填写类型时间事由并上传证明', '直属主管审批', '工作安排是否受影响',
+        '请假是否超过规定天数', '提交至更高层级审批', '结束'][i],
+    }))
+    const layout = layoutFlow(spec, 10.5)
+    expect(flowLayoutQuality(layout)).toEqual({ crossings: 0, overlaps: 0, labelConflicts: 0, nodePenetrations: 0 })
+    for (const index of [0, 1, 2]) {
+      const points = layout.edges.find(edge => edge.index === index)!.points
+      expect(points).toHaveLength(2)
+      expect(points[0].x).toBe(points[1].x)
+    }
+  })
+  it('keeps the main merge parent straight while side branches enter aside', () => {
+    const spec = graph(
+      ['start', 'decision', 'process', 'process', 'end'],
+      [
+        [0, 1], [1, 2, '超过规定天数'], [1, 3, '未超过规定天数'], [2, 3], [3, 4],
+      ],
+    )
+    spec.nodes = spec.nodes.map((node, i) => ({
+      ...node,
+      label: ['开始', '请假是否超过规定天数', '部门负责人审批', 'HR审核余额证明合规性', '结束'][i],
+    }))
+    const layout = layoutFlow(spec, 10.5)
+    expect(flowLayoutQuality(layout)).toEqual({ crossings: 0, overlaps: 0, labelConflicts: 0, nodePenetrations: 0 })
+    const main = layout.edges.find(edge => edge.index === 3)!
+    expect(main.points).toHaveLength(2)
+    expect(main.points[0].x).toBe(main.points[1].x)
+    const side = layout.edges.find(edge => edge.index === 2)!
+    expect(side.points.length).toBeGreaterThan(2)
+  })
+  it('aligns single-parent branch chains so their drops stay vertical', () => {
+    const spec = graph(
+      ['start', 'decision', 'process', 'process', 'process', 'process', 'end'],
+      [
+        [0, 1], [1, 2, '通过'], [1, 3, '驳回'], [2, 4], [3, 5], [4, 6], [5, 6],
+      ],
+    )
+    const layout = layoutFlow(spec, 10.5)
+    expect(flowLayoutQuality(layout)).toEqual({ crossings: 0, overlaps: 0, labelConflicts: 0, nodePenetrations: 0 })
+    const left = layout.nodes.find(node => node.id === 'n2')!
+    const leftChild = layout.nodes.find(node => node.id === 'n4')!
+    const right = layout.nodes.find(node => node.id === 'n3')!
+    const rightChild = layout.nodes.find(node => node.id === 'n5')!
+    expect(leftChild.x).toBe(left.x)
+    expect(rightChild.x).toBe(right.x)
+    for (const index of [3, 4]) {
+      const points = layout.edges.find(edge => edge.index === index)!.points
+      expect(points).toHaveLength(2)
+      expect(points[0].x).toBe(points[1].x)
     }
   })
   for (const [name, spec] of Object.entries(cases)) {
@@ -139,8 +204,9 @@ describe('flow layout batch regression', () => {
       expect(quality.labelConflicts).toBe(0)
       if (seed === 24) {
         console.info('maximum dense geometry', quality)
-        expect(quality.crossings).toBeLessThanOrEqual(172)
-        expect(quality.overlaps).toBeLessThanOrEqual(78)
+        // Dense random graphs trade a bit more crossing/overlap for straighter business spines.
+        expect(quality.crossings).toBeLessThanOrEqual(190)
+        expect(quality.overlaps).toBeLessThanOrEqual(100)
       }
       expect(layout.edges).toHaveLength(pairs.length)
       for (const route of layout.edges) for (let i = 1; i < route.points.length; i++) {
@@ -150,6 +216,46 @@ describe('flow layout batch regression', () => {
       }
     }, 10000)
   }
+})
+
+describe('flow fixed positions', () => {
+  it('keeps given node centers and still routes orthogonal edges without penetrating boxes', () => {
+    const spec = graph(['start', 'process', 'end'], [[0, 1], [1, 2]])
+    const positions = {
+      n0: { x: -40, y: 80 },
+      n1: { x: 120, y: 220 },
+      n2: { x: 40, y: 360 },
+    }
+    const layout = layoutFlowFixed(spec, 10.5, positions)
+    for (const node of layout.nodes) {
+      expect(node.x).toBe(positions[node.id as keyof typeof positions].x)
+      expect(node.y).toBe(positions[node.id as keyof typeof positions].y)
+    }
+    expect(layout.edges).toHaveLength(2)
+    for (const edge of layout.edges) {
+      expect(edge.points.length).toBeGreaterThanOrEqual(2)
+      for (let i = 1; i < edge.points.length; i++) {
+        const a = edge.points[i - 1], b = edge.points[i]
+        expect(a.x === b.x || a.y === b.y).toBe(true)
+        for (const node of layout.nodes) {
+          expect(passesThroughNode(a, b, node)).toBe(false)
+        }
+      }
+    }
+    expect(flowLayoutQuality(layout).nodePenetrations).toBe(0)
+  })
+
+  it('layoutFlow with partial positions overrides only those nodes', () => {
+    const spec = graph(['start', 'process', 'end'], [[0, 1], [1, 2]])
+    const auto = layoutFlow(spec, 10.5)
+    const moved = { n1: { x: auto.nodes[1].x + 80, y: auto.nodes[1].y + 40 } }
+    const layout = layoutFlow(spec, 10.5, moved)
+    expect(layout.nodes.find(node => node.id === 'n1')).toMatchObject(moved.n1)
+    expect(layout.nodes.find(node => node.id === 'n0')).toMatchObject({
+      x: auto.nodes[0].x,
+      y: auto.nodes[0].y,
+    })
+  })
 })
 
 describe('flow conflict counters', () => {

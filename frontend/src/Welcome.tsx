@@ -17,8 +17,10 @@ interface WelcomeProps {
   onUseCaseSample: () => void
   /** 进入工作台并载入时序图样例 */
   onSequenceSample: () => void
-  /** 进入工作台并预填描述框（场景一键载入） */
-  onDescribe: (text: string, kind: 'er' | 'usecase' | 'sequence') => void
+  /** 进入流程图工作台并载入请假审批样例 */
+  onFlowSample: () => void
+  /** 进入工作台并预填描述框（场景一键载入）；流程图走独立工作台 */
+  onDescribe: (text: string, kind: 'er' | 'usecase' | 'sequence' | 'flow') => void
   /** 直接进入工作台，保留已有草稿 */
   onOpen: () => void
   /** 打开 API 平台（已登录时） */
@@ -152,14 +154,15 @@ function DemoSketch({
  */
 const TRY_SAMPLES: {
   id: string
-  labelKey: 'tryEr' | 'tryUsecase' | 'trySequence'
+  labelKey: 'tryEr' | 'tryUsecase' | 'trySequence' | 'tryFlow'
   testId: string
   /** 对应 WelcomeProps 里的样例回调 */
-  action: 'er' | 'usecase' | 'sequence'
+  action: 'er' | 'usecase' | 'sequence' | 'flow'
 }[] = [
   { id: 'er', labelKey: 'tryEr', testId: 'try-sample', action: 'er' },
   { id: 'usecase', labelKey: 'tryUsecase', testId: 'try-usecase-sample', action: 'usecase' },
   { id: 'sequence', labelKey: 'trySequence', testId: 'try-sequence-sample', action: 'sequence' },
+  { id: 'flow', labelKey: 'tryFlow', testId: 'try-flow-sample', action: 'flow' },
 ]
 
 type CapIcon = 'diagram' | 'layers' | 'sliders' | 'download'
@@ -193,6 +196,14 @@ const DEMO_FIGURES = [
     width: 1152,
     height: 975,
     altKey: 'demoAltSequence' as const,
+  },
+  {
+    key: 'flow' as const,
+    kind: 'flow' as const,
+    src: '/sample-flow.png',
+    width: 956,
+    height: 1392,
+    altKey: 'demoAltFlow' as const,
   },
 ]
 
@@ -254,6 +265,10 @@ type NotationFig =
   | 'async'
   | 'return'
   | 'activation'
+  | 'flow-start'
+  | 'flow-process'
+  | 'flow-decision'
+  | 'flow-arrow'
 
 function NotationGlyph({
   fig,
@@ -392,6 +407,38 @@ function NotationGlyph({
       </svg>
     )
   }
+  if (fig === 'flow-start') {
+    return (
+      <svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true">
+        <rect x="14" y="10" width="36" height="14" rx="7" {...s} />
+      </svg>
+    )
+  }
+  if (fig === 'flow-process') {
+    return (
+      <svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true">
+        <rect x="12" y="9" width="40" height="16" rx="1.5" {...s} />
+      </svg>
+    )
+  }
+  if (fig === 'flow-decision') {
+    return (
+      <svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true">
+        <path d="M32 5 50 17 32 29 14 17Z" {...s} strokeLinejoin="round" />
+      </svg>
+    )
+  }
+  if (fig === 'flow-arrow') {
+    return (
+      <svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true">
+        <path d="M18 8v10h20" {...s} strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M34 14.5 42 18 34 21.5" {...s} strokeLinejoin="round" />
+        <text x="28" y="12" textAnchor="middle" fontSize="7.5" fill="currentColor" stroke="none">
+          Y
+        </text>
+      </svg>
+    )
+  }
   return (
     <svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true">
       <ellipse cx="14" cy="17" rx="10" ry="7" {...s} />
@@ -410,6 +457,7 @@ export default function Welcome({
   onSample,
   onUseCaseSample,
   onSequenceSample,
+  onFlowSample,
   onDescribe,
   onOpen,
   onOpenApiPlatform,
@@ -437,17 +485,22 @@ export default function Welcome({
     if (demoFigure.key === 'sequence') {
       return { label: t.demoSequence, meta: t.demoMetaSequence, title: t.demoTitleLogin }
     }
+    if (demoFigure.key === 'flow') {
+      return { label: t.demoFlow, meta: t.demoMetaFlow, title: t.demoTitleLeave }
+    }
     return { label: t.demoUsecase, meta: t.demoMetaUsecase, title: t.demoTitleLibrary }
   })()
   const trySampleRun: Record<(typeof TRY_SAMPLES)[number]['action'], () => void> = {
     er: onSample,
     usecase: onUseCaseSample,
     sequence: onSequenceSample,
+    flow: onFlowSample,
   }
   const notationGroups = [
     { id: 'er', title: t.notationEr, items: t.notationItems.er },
     { id: 'usecase', title: t.notationUc, items: t.notationItems.usecase },
     { id: 'sequence', title: t.notationSeq, items: t.notationItems.sequence },
+    { id: 'flow', title: t.notationFlow, items: t.notationItems.flow },
   ]
   const notationLabels = {
     keySample: t.notationKeySample,
@@ -462,17 +515,21 @@ export default function Welcome({
     student: t.demoSketchStudent,
   }
   const demoSentence =
-    demoFigure.kind === 'sequence'
-      ? t.demoSeqSentence
-      : demoFigure.kind === 'usecase'
-        ? t.demoUcSentence
-        : t.demoErSentence
+    demoFigure.kind === 'flow'
+      ? t.demoFlowSentence
+      : demoFigure.kind === 'sequence'
+        ? t.demoSeqSentence
+        : demoFigure.kind === 'usecase'
+          ? t.demoUcSentence
+          : t.demoErSentence
   const demoMarks =
-    demoFigure.kind === 'sequence'
-      ? [...t.demoSeqMarks]
-      : demoFigure.kind === 'usecase'
-        ? [...t.demoUcMarks]
-        : [...t.demoErMarks]
+    demoFigure.kind === 'flow'
+      ? [...t.demoFlowMarks]
+      : demoFigure.kind === 'sequence'
+        ? [...t.demoSeqMarks]
+        : demoFigure.kind === 'usecase'
+          ? [...t.demoUcMarks]
+          : [...t.demoErMarks]
 
   useEffect(() => () => {
     if (copyTimer.current) window.clearTimeout(copyTimer.current)
@@ -642,7 +699,7 @@ export default function Welcome({
       </header>
 
       <main className="hero" ref={heroRef}>
-        {/* 景深层：E-R 与用例符号漂在演示卡周围，建立前后景深 */}
+        {/* 景深层：E-R / 用例 / 时序 / 流程符号漂在演示卡周围，建立前后景深 */}
         <div className="hero-space" aria-hidden="true">
           <span className="hero-glyph hero-glyph-entity">
             <i />
@@ -681,6 +738,16 @@ export default function Welcome({
               <path d="M26 17.5 23 20 26 22.5" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
             </svg>
             {t.glyphSequence}
+          </span>
+          <span className="hero-glyph hero-glyph-flow" title={t.glyphFlow}>
+            <svg width="36" height="52" viewBox="0 0 36 52" fill="none" aria-hidden="true">
+              <rect x="8" y="1" width="20" height="9" rx="4.5" stroke="currentColor" strokeWidth="1.3" />
+              <path d="M18 10v5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+              <rect x="6" y="15" width="24" height="10" rx="1.2" stroke="currentColor" strokeWidth="1.3" />
+              <path d="M18 25v5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+              <path d="M18 30 28 38 18 46 8 38Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+            </svg>
+            {t.glyphFlow}
           </span>
           <span className="hero-glyph hero-glyph-card">
             <b />
@@ -811,7 +878,7 @@ export default function Welcome({
             </div>
           </div>
 
-          {/* 图索引：E-R / 用例 / 时序 */}
+          {/* 图索引：E-R / 用例 / 时序 / 流程 */}
           <div className="demo-files" role="group" aria-label={t.demoFilesAria}>
             {DEMO_FIGURES.map((fig, i) => {
               const label =
@@ -819,13 +886,17 @@ export default function Welcome({
                   ? t.demoOverview
                   : fig.key === 'sequence'
                     ? t.demoSequence
-                    : t.demoUsecase
+                    : fig.key === 'flow'
+                      ? t.demoFlow
+                      : t.demoUsecase
               const meta =
                 fig.key === 'overview'
                   ? t.demoMetaOverview
                   : fig.key === 'sequence'
                     ? t.demoMetaSequence
-                    : t.demoMetaUsecase
+                    : fig.key === 'flow'
+                      ? t.demoMetaFlow
+                      : t.demoMetaUsecase
               return (
               <button
                 type="button"
@@ -879,9 +950,22 @@ export default function Welcome({
           {t.scenes.map((scene) => {
             const isUseCase = scene.kind === 'usecase'
             const isSequence = scene.kind === 'sequence'
-            const kindLabel = isSequence ? t.trySequence : isUseCase ? t.tryUsecase : t.tryEr
-            const leftLabel = isSequence ? t.glyphParticipant : isUseCase ? t.glyphActor : t.heroSpecEntity
-            const rightLabel = isSequence ? t.glyphMessage : isUseCase ? t.glyphUsecase : t.heroSpecRelation
+            const isFlow = scene.kind === 'flow'
+            const kindLabel = isFlow ? t.tryFlow : isSequence ? t.trySequence : isUseCase ? t.tryUsecase : t.tryEr
+            const leftLabel = isFlow
+              ? t.glyphFlowNode
+              : isSequence
+                ? t.glyphParticipant
+                : isUseCase
+                  ? t.glyphActor
+                  : t.heroSpecEntity
+            const rightLabel = isFlow
+              ? t.glyphFlowBranch
+              : isSequence
+                ? t.glyphMessage
+                : isUseCase
+                  ? t.glyphUsecase
+                  : t.heroSpecRelation
             return (
             <li key={scene.id} className="scene-card">
               <div className="scene-top">

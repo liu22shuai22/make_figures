@@ -1,41 +1,43 @@
-"""Account-scoped declarative skills. Packages contain data, never Python or shell."""
+"""Account-scoped skills: review packs and agent packages (with optional script bundles)."""
 import json
 import logging
+import shutil
 from time import monotonic
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Any
+
+from .skill_package import SkillPackage
+
+__all__ = ['SkillPackage', 'builtin_packages', 'list_skills', 'install', 'change', 'select_skill', 'execute_skill', 'bundle_dir']
 
 DB_PATH = Path(__file__).resolve().parents[1] / 'assistant-skills.sqlite3'
+BUNDLE_ROOT = Path(__file__).resolve().parents[1] / 'assistant-skill-bundles'
 logger = logging.getLogger(__name__)
 
 
-class SkillPackage(BaseModel):
-    model_config = ConfigDict(extra='forbid', strict=True)
-    schema_version: Literal[1] = 1
-    id: str = Field(pattern=r'^[a-z][a-z0-9-]{2,63}$')
-    name: str = Field(min_length=1, max_length=60)
-    version: str = Field(pattern=r'^\d+\.\d+\.\d+$')
-    description: str = Field(min_length=1, max_length=240)
-    diagram_kind: Literal['er', 'usecase', 'sequence']
-    triggers: list[str] = Field(min_length=1, max_length=8)
-    instructions: str = Field(min_length=1, max_length=8000)
-    tool: Literal['draft.review_skill'] = 'draft.review_skill'
-
-
 def builtin_packages():
-    return [SkillPackage(id='er-design-review', name='E-R 设计审查', version='1.0.0',
-        description='只读检查实体、属性、联系与基数；不凭常识补充业务需求。', diagram_kind='er',
-        triggers=['E-R 设计审查', 'ER设计审查'], instructions='检查重复建模、主键与联系端点、基数的一致性。区分确定的结构问题与需要业务确认的问题；不要凭常识认定遗漏。'),
-        SkillPackage(id='uml-usecase-review', name='UML 用例审查', version='1.0.0',
-        description='只读检查角色职责、用例目标和依赖语义。', diagram_kind='usecase',
-        triggers=['UML 用例审查', '用例设计审查'], instructions='检查参与者职责、孤立节点与 include/extend/generalize 的语义。没有业务原文支持的判断标为待确认。不要将先后发生误当成 extend。'),
-        SkillPackage(id='uml-sequence-review', name='UML 时序审查', version='1.0.0',
-        description='只读检查参与者、消息标签与交互顺序的一致性。', diagram_kind='sequence',
-        triggers=['UML 时序审查', '时序图审查', '时序设计审查'],
-        instructions='检查参与者命名、消息方向与标签是否与业务原文一致。没有原文支持的判断标为待确认；不要凭常识补造交互步骤。')]
+    return [
+        SkillPackage(
+            id='er-design-review', name='E-R 设计审查', version='1.0.0',
+            description='只读检查实体、属性、联系与基数；不凭常识补充业务需求。', diagram_kind='er',
+            triggers=['E-R 设计审查', 'ER设计审查'],
+            instructions='检查重复建模、主键与联系端点、基数的一致性。区分确定的结构问题与需要业务确认的问题；不要凭常识认定遗漏。',
+        ),
+        SkillPackage(
+            id='uml-usecase-review', name='UML 用例审查', version='1.0.0',
+            description='只读检查角色职责、用例目标和依赖语义。', diagram_kind='usecase',
+            triggers=['UML 用例审查', '用例设计审查'],
+            instructions='检查参与者职责、孤立节点与 include/extend/generalize 的语义。没有业务原文支持的判断标为待确认。不要将先后发生误当成 extend。',
+        ),
+        SkillPackage(
+            id='uml-sequence-review', name='UML 时序审查', version='1.0.0',
+            description='只读检查参与者、消息标签与交互顺序的一致性。', diagram_kind='sequence',
+            triggers=['UML 时序审查', '时序图审查', '时序设计审查'],
+            instructions='检查参与者命名、消息方向与标签是否与业务原文一致。没有原文支持的判断标为待确认；不要凭常识补造交互步骤。',
+        ),
+    ]
 
 
 def _connect():
@@ -47,42 +49,129 @@ def _connect():
 def list_skills(owner, *, details=False):
     with closing(_connect()) as db:
         rows = db.execute('SELECT package,enabled FROM skills WHERE owner=? ORDER BY id', (owner,)).fetchall()
-    return [{**{k: v for k, v in json.loads(raw).items() if details or k != 'instructions'}, 'enabled': bool(enabled)} for raw, enabled in rows]
+    hidden = {'instructions'} if not details else set()
+    result = []
+    for raw, enabled in rows:
+        data = json.loads(raw)
+        item = {k: v for k, v in data.items() if k not in hidden}
+        item['enabled'] = bool(enabled)
+        result.append(item)
+    return result
+
+
+def bundle_dir(owner: str, skill_id: str) -> Path:
+    return BUNDLE_ROOT / owner / skill_id
+
+
+def installed_package(owner: str, skill_id: str) -> SkillPackage | None:
+    with closing(_connect()) as db:
+        row = db.execute(
+            'SELECT package,enabled FROM skills WHERE owner=? AND id=?',
+            (owner, skill_id),
+        ).fetchone()
+    if not row or not row[1]:
+        return None
+    return SkillPackage.model_validate(json.loads(row[0]))
 
 
 def install(owner, package):
+    files = None
+    if isinstance(package, dict):
+        files = package.pop('_bundle_files', None)
+        package.pop('_bundle_assets', None)
     package = SkillPackage.model_validate(package)
-    if any(not t.strip() or len(t) > 60 for t in package.triggers):
-        raise ValueError('触发词长度须为 1–60 字')
     with closing(_connect()) as db, db:
         count = db.execute('SELECT COUNT(*) FROM skills WHERE owner=?', (owner,)).fetchone()[0]
         exists = db.execute('SELECT 1 FROM skills WHERE owner=? AND id=?', (owner, package.id)).fetchone()
         if count >= 20 and not exists:
             raise ValueError('每个账号最多安装 20 个 Skill')
-        db.execute('INSERT INTO skills VALUES (?,?,?,1) ON CONFLICT(owner,id) DO UPDATE SET package=excluded.package,enabled=1',
-                   (owner, package.id, package.model_dump_json()))
+        target = bundle_dir(owner, package.id)
+        if target.exists():
+            shutil.rmtree(target, ignore_errors=True)
+        if files:
+            target.mkdir(parents=True, exist_ok=True)
+            try:
+                for rel, content in files.items():
+                    path = (target / rel.replace('\\', '/')).resolve()
+                    if not str(path).startswith(str(target.resolve())):
+                        raise ValueError('bundle 路径非法')
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(content if isinstance(content, (bytes, bytearray)) else bytes(content))
+            except OSError as error:
+                shutil.rmtree(target, ignore_errors=True)
+                raise ValueError(f'Skill bundle 写入失败：{error}') from error
+        elif package.has_scripts or package.permissions.exec:
+            raise ValueError('声明了脚本权限但未提供 bundle 文件')
+        db.execute(
+            'INSERT INTO skills VALUES (?,?,?,1) ON CONFLICT(owner,id) DO UPDATE SET package=excluded.package,enabled=1',
+            (owner, package.id, package.model_dump_json()),
+        )
 
 
 def change(owner, skill_id, enabled=None):
     with closing(_connect()) as db, db:
         if enabled is None:
             db.execute('DELETE FROM skills WHERE owner=? AND id=?', (owner, skill_id))
+            shutil.rmtree(bundle_dir(owner, skill_id), ignore_errors=True)
         else:
             db.execute('UPDATE skills SET enabled=? WHERE owner=? AND id=?', (int(enabled), owner, skill_id))
 
 
 def select_skill(ctx):
+    """Pick one enabled skill. General skills work on welcome/workbench; diagram skills need kind match."""
     from request_scope import current_scope
     scope = current_scope.get()
-    if not ctx.authenticated or ctx.surface != 'workbench' or not scope or not scope.username:
+    if not ctx.authenticated or not scope or not scope.username:
         return None
-    # Discovery reads metadata only; detailed instructions load only after a unique match.
-    matches = [s for s in list_skills(scope.username) if s['enabled'] and s['diagram_kind'] == ctx.diagram_kind
-               and (ctx.message.strip() == '/skill ' + s['id'] or any(t.casefold() in ctx.message.casefold() for t in s['triggers']))]
-    return matches[0] if len(matches) == 1 else None
+    if ctx.surface not in {'welcome', 'workbench'}:
+        return None
+    message = ctx.message.strip()
+    exact_id = message[7:].strip() if message.startswith('/skill ') else None
+    enabled = [s for s in list_skills(scope.username) if s.get('enabled')]
+    if exact_id:
+        hits = [s for s in enabled if s['id'] == exact_id]
+        if len(hits) == 1:
+            skill = hits[0]
+            kind = skill.get('diagram_kind')
+            if kind and ctx.surface == 'workbench' and kind != ctx.diagram_kind:
+                return None
+            if kind and skill.get('mode') == 'review' and ctx.surface != 'workbench':
+                return None
+            return skill
+        return None
+
+    def triggered(skill):
+        return any(t.casefold() in message.casefold() for t in (skill.get('triggers') or []))
+
+    diagram_hits = [
+        s for s in enabled
+        if s.get('diagram_kind') and s['diagram_kind'] == ctx.diagram_kind and triggered(s)
+        and (ctx.surface == 'workbench' or s.get('mode') == 'agent')
+    ]
+    general_hits = [
+        s for s in enabled
+        if not s.get('diagram_kind') and triggered(s)
+    ]
+    # Prefer diagram-specific over general when both match.
+    if len(diagram_hits) == 1 and not general_hits:
+        return diagram_hits[0]
+    if len(diagram_hits) == 1 and general_hits:
+        return diagram_hits[0]
+    if not diagram_hits and len(general_hits) == 1:
+        return general_hits[0]
+    return None
 
 
 def execute_skill(ctx):
+    """Dispatch review or agent skill."""
+    skill = select_skill(ctx)
+    if skill and skill.get('mode') == 'agent':
+        from .skill_agent import execute_skill_agent
+        return execute_skill_agent(ctx, skill)
+    return _execute_review_skill(ctx, skill)
+
+
+def _execute_review_skill(ctx, skill: dict[str, Any] | None):
     from .types import TurnMessage, TurnResult
     from .runtime import check_budget
     from request_scope import current_scope
@@ -90,10 +179,20 @@ def execute_skill(ctx):
     from token_usage import record_usage
     from .skill_review import REVIEW_PROMPT, parse_review, format_review
     from .streaming import review_delta, sink
-    skill = select_skill(ctx)
+
     def result(text, status):
-        return TurnResult('product_tool', [TurnMessage('bot', text)], trace={'tool': 'skill.run', 'skill': skill['id'] if skill else '', 'version': skill['version'] if skill else '', 'status': status,
-                          **({'error': status} if status in {'llm', 'no_match', 'shape'} else {})})
+        return TurnResult(
+            'product_tool',
+            [TurnMessage('bot', text)],
+            trace={
+                'tool': 'skill.run',
+                'skill': skill['id'] if skill else '',
+                'version': skill['version'] if skill else '',
+                'status': status,
+                **({'error': status} if status in {'llm', 'no_match', 'shape'} else {}),
+            },
+        )
+
     if not skill or not ctx.spec:
         return result('请在对应图种打开草稿，并指定一个已启用的 Skill。', 'no_match')
     owner = current_scope.get().username
@@ -104,19 +203,31 @@ def execute_skill(ctx):
     started = monotonic()
     try:
         provider, model, key, url = llm_settings()
-        reply = llm_chat([{'role': 'user', 'content': json.dumps({'skill_instructions': package['instructions'], 'request': ctx.message, 'draft': ctx.spec, 'description': ctx.source_text}, ensure_ascii=False)}],
-                        provider, model, key, url, timeout=85, stream=bool(sink.get()), on_usage=record_usage,
-                        on_delta=review_delta() if sink.get() else None,
-                        system_prompt=REVIEW_PROMPT)
+        reply = llm_chat(
+            [{'role': 'user', 'content': json.dumps({
+                'skill_instructions': package['instructions'],
+                'request': ctx.message,
+                'draft': ctx.spec,
+                'description': ctx.source_text,
+            }, ensure_ascii=False)}],
+            provider, model, key, url, timeout=85, stream=bool(sink.get()), on_usage=record_usage,
+            on_delta=review_delta() if sink.get() else None,
+            system_prompt=REVIEW_PROMPT,
+        )
     except LLMError as error:
         reason = 'timeout' if isinstance(error, LLMTimeoutError) else 'connection_closed' if isinstance(error, LLMConnectionClosedError) else 'model_error'
-        # Never log exception messages, prompts, model output, URLs or credentials.
-        logger.warning('Skill review failed: reason=%s elapsed=%.1fs', reason, monotonic() - started)
-        message = {'timeout': 'Skill 审查等待超时，请稍后重试。草稿未修改。',
-                   'connection_closed': 'Skill 模型连接提前断开，请稍后重试。草稿未修改。',
-                   'model_error': 'Skill 未完成审查，请检查当前模型渠道后重试。草稿未修改。'}[reason]
+        detail = str(error).strip()[:240]
+        logger.warning('Skill review failed: reason=%s elapsed=%.1fs error=%s', reason, monotonic() - started, detail)
+        message = {
+            'timeout': 'Skill 审查等待超时，请稍后重试。草稿未修改。',
+            'connection_closed': 'Skill 模型连接提前断开，请稍后重试。草稿未修改。',
+            'model_error': 'Skill 未完成审查，请检查当前模型渠道后重试。草稿未修改。',
+        }[reason]
+        if detail:
+            message = f'{message}（{detail}）'
         outcome = result(message, 'llm')
         outcome.trace['failure_reason'] = reason
+        outcome.trace['failure_detail'] = detail
         return outcome
     try:
         findings = parse_review(reply, ctx.spec, ctx.diagram_kind, ctx.source_text)

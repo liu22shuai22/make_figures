@@ -20,6 +20,11 @@ venv/
 node_modules/
 .DS_Store
 *.log
+.vite/
+frontend/dist/
+
+# Per-account token usage DBs (runtime)
+user-usage/
 
 # Optional server-side CJK fonts copied from Windows (see fonts/README.md)
 fonts/*.ttc
@@ -28,6 +33,8 @@ fonts/*.otf
 fonts/*.otc
 
 assistant-skills.sqlite3*
+assistant-artifact-blobs/
+assistant-skill-bundles/
 
 # Regenerable layout benchmark / stage renders (scripts rewrite these)
 benchmarks/unseen/*.png

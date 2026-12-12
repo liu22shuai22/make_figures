@@ -1,11 +1,11 @@
-export type Locale = 'zh' | 'en'
+import { LOCALE_STORAGE_KEY } from './brandStorage'
 
-const STORAGE_KEY = 'erflow-locale'
+export type Locale = 'zh' | 'en'
 
 /** 默认中文；用户选过就按记录的来 */
 export function readLocale(): Locale {
   try {
-    const saved = window.localStorage.getItem(STORAGE_KEY)
+    const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY)
     if (saved === 'zh' || saved === 'en') return saved
   } catch {
     /* 隐私模式忽略 */
@@ -17,7 +17,7 @@ export function applyLocale(locale: Locale, persist = true) {
   document.documentElement.setAttribute('lang', locale === 'en' ? 'en' : 'zh-CN')
   if (!persist) return
   try {
-    window.localStorage.setItem(STORAGE_KEY, locale)
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, locale)
   } catch {
     /* 写不进去不影响本次显示 */
   }
@@ -36,12 +36,13 @@ export const welcomeCopy = {
     heroBrand: '语义沙',
     heroSgi: '通向SGI',
     heroSub: '描述你的系统，生成可编辑的图，并导出 PNG 或 SVG。',
-    heroSubLine: '图种在工作台切换，右侧是选课示例。',
+    heroSubLine: '图种在工作台切换，含 E-R、用例、时序与流程图；右侧是示例。',
     startDrawing: '开始绘图',
     trySample: '体验示例',
     tryEr: 'E-R 图',
     tryUsecase: '用例图',
     trySequence: '时序图',
+    tryFlow: '流程图',
     steps: ['描述系统', '核对与微调', '下载图片'] as string[],
     stepsLabel: '使用流程',
     heroSpecEntity: '实体',
@@ -55,14 +56,19 @@ export const welcomeCopy = {
     glyphActor: '参与者',
     glyphUsecase: '用例',
     glyphSequence: '时序',
+    glyphFlow: '流程',
     glyphParticipant: '参与者',
     glyphMessage: '消息',
+    glyphFlowNode: '节点',
+    glyphFlowBranch: '分支',
     demoTitleCourse: '选课系统',
     demoTitleLibrary: '图书借阅系统',
     demoTitleLogin: '用户登录',
+    demoTitleLeave: '请假审批',
     demoOverview: '整体 E-R 图',
     demoUsecase: '用例图',
     demoSequence: '时序图',
+    demoFlow: '流程图',
     demoWrite: '写下描述',
     demoDrawing: '正在生成',
     demoGenerate: '生成',
@@ -72,6 +78,8 @@ export const welcomeCopy = {
     demoUcMarks: ['读者', '借书', '还书', '查询馆藏', '验证身份', '续借'] as string[],
     demoSeqSentence: '用户在前端输入账号密码；前端请求后端，后端查询数据库校验后返回令牌，前端提示登录成功。',
     demoSeqMarks: ['用户', '前端', '后端', '数据库', '登录请求', '返回令牌'] as string[],
+    demoFlowSentence: '员工提交请假申请后进入审批；审批通过则归档备案并结束，驳回则修改后重新提交再走审批。',
+    demoFlowMarks: ['提交', '审批', '归档', '修改', '重提'] as string[],
     demoSketchCourse: '课程',
     demoSketchElective: '选修',
     demoSketchGrade: '成绩',
@@ -79,6 +87,7 @@ export const welcomeCopy = {
     demoAltOverview: '选课示例生成的整体 E-R 图：学生与课程经「选修」联系相连，联系带「成绩」属性',
     demoAltUsecase: '图书借阅用例图：读者与管理员关联借书、还书、查询馆藏；借还含验证身份 include',
     demoAltSequence: '用户登录时序图：用户、前端、后端与数据库之间的请求与返回消息',
+    demoAltFlow: '请假审批流程图：提交申请后判断是否通过，通过则归档结束，驳回则修改后重提',
     notationKeySample: '学号',
     notationUcSample: '借书',
     notationSystemSample: '系统',
@@ -86,32 +95,33 @@ export const welcomeCopy = {
     capsTitle: '一次描述，按图种出图',
     capsLead: '从描述到成图，再到微调与导出——同一条工作流。',
     caps: [
-      { title: '多种图种', desc: '工作台顶栏切换 E-R、用例、时序图；描述一次，按当前图种出图。' },
+      { title: '多种图种', desc: '工作台顶栏切换 E-R、用例、时序与流程图；描述一次，按当前图种出图。' },
       { title: '实体属性图', desc: 'E-R 下每个实体单独出属性图，主键带下划线，字段多也不挤乱整体图。' },
       { title: '生成后仍可编辑', desc: '初稿是表单不是图片：改字段、调关系、拖动布局，再重新排版出图。' },
       { title: '导出与存档', desc: 'PNG / SVG 一键下载；规格可导出 JSON，下次直接导入接着改。' },
     ],
     scenesTitle: '不知道怎么写？先拿走一个场景',
-    scenesLead: 'E-R、用例与时序场景都有：可复制描述，或一键载入工作台描述框。',
+    scenesLead: 'E-R、用例、时序与流程场景都有：可复制描述，或一键载入工作台描述框。',
     sceneCopy: '复制这段描述',
     sceneCopied: '已复制',
     sceneGo: '去工作台粘贴 →',
     sceneLoad: '载入工作台',
     notationTitle: '图形记法',
-    notationLead: 'E-R、用例与时序图均按教材画法，导出即可贴进课程设计文档。',
+    notationLead: 'E-R、用例、时序与流程图均按教材画法，导出即可贴进课程设计文档。',
     notationEr: 'E-R 图',
     notationUc: '用例图',
     notationSeq: '时序图',
+    notationFlow: '流程图',
     faqTitle: '常被问到的问题',
     faqLead: '规模、图种、渠道密钥、修改、导出，以及描述会被怎么处理。',
     faq: [
       {
         q: '一个系统最多能画多大？',
-        a: '各图种有各自上限（例如 E-R 最多 24 实体 / 40 联系，用例图最多 12 参与者 / 24 用例，时序图最多 12 参与者 / 36 消息）。超出时工作台会提示具体原因。',
+        a: '各图种有各自上限（例如 E-R 最多 24 实体 / 40 联系，用例图最多 12 参与者 / 24 用例，时序图最多 12 参与者 / 36 消息，流程图最多 32 节点 / 64 连线）。超出时工作台会提示具体原因。',
       },
       {
         q: '支持哪些图？怎么切换？',
-        a: '当前有 E-R、UML 用例图与时序图；工作台顶栏切换图种。本页「体验示例」可按图种载入样例。以后上新图种会出现在同一入口。',
+        a: '当前有 E-R、UML 用例图、时序图与流程图；工作台顶栏切换图种，流程图有独立工作台。本页「体验示例」可按图种载入样例。',
       },
       {
         q: '怎么接通自己的模型渠道？',
@@ -151,6 +161,12 @@ export const welcomeCopy = {
         { fig: 'async', name: '异步消息', desc: '开放箭头，发出后不必等待' },
         { fig: 'return', name: '返回消息', desc: '虚线箭头，带回处理结果' },
         { fig: 'activation', name: '激活条', desc: '生命线上的窄矩形，表示正在执行' },
+      ],
+      flow: [
+        { fig: 'flow-start', name: '开始 / 结束', desc: '圆角胶囊，流程的入口或出口' },
+        { fig: 'flow-process', name: '处理', desc: '直角矩形，表示处理步骤' },
+        { fig: 'flow-decision', name: '判断', desc: '菱形，表示分支条件' },
+        { fig: 'flow-arrow', name: '连线', desc: '正交折线，可带是 / 否等标签' },
       ],
     },
     scenes: [
@@ -231,12 +247,35 @@ export const welcomeCopy = {
           '用户提交订单支付：客户端请求支付网关，网关通知商户后端入账，后端写库后返回支付成功。',
         figures: 1,
       },
+      {
+        id: 'leave-flow',
+        kind: 'flow' as const,
+        name: '请假审批',
+        brief: '提交后进入审批；通过则归档结束，驳回则修改后重提。',
+        entities: ['开始', '提交申请', '审批通过？', '归档备案', '修改后重提', '结束'],
+        relations: ['是', '否'],
+        prompt:
+          '员工提交请假申请后进入审批；审批通过则归档备案并结束，驳回则修改后重新提交再走审批。',
+        figures: 1,
+      },
+      {
+        id: 'order-flow',
+        kind: 'flow' as const,
+        name: '下单支付',
+        brief: '选支付方式后成功则发货结束，失败则提示重试。',
+        entities: ['开始', '提交订单', '支付成功？', '通知发货', '重新支付', '结束'],
+        relations: ['成功', '失败'],
+        prompt:
+          '用户提交订单后选择支付方式；支付成功则通知仓库发货并结束，失败则提示重新支付。',
+        figures: 1,
+      },
     ],
     sceneFigures: '张图',
     copyError: '浏览器没允许自动复制。可改用「载入工作台」，或手动全选场景描述后再复制。',
     demoMetaOverview: '联系带「成绩」属性',
     demoMetaUsecase: 'include · extend',
     demoMetaSequence: '同步 · 返回',
+    demoMetaFlow: '判断 · 回边',
     demoFilesAria: '示例生成的图',
     signedIn: '已登录',
     closeTitle: '准备好了就动手',
@@ -268,12 +307,13 @@ export const welcomeCopy = {
     heroBrand: 'Semantic Sand',
     heroSgi: 'To SGI',
     heroSub: 'Describe your system, get editable diagrams, export PNG or SVG.',
-    heroSubLine: 'Switch diagram kinds in the workbench. Sample on the right.',
+    heroSubLine: 'Switch E-R, use case, sequence, or flowchart in the workbench. Sample on the right.',
     startDrawing: 'Start drawing',
     trySample: 'Try a sample',
     tryEr: 'E-R',
     tryUsecase: 'Use case',
     trySequence: 'Sequence',
+    tryFlow: 'Flowchart',
     steps: ['Describe', 'Review & tweak', 'Download'] as string[],
     stepsLabel: 'How it works',
     heroSpecEntity: 'entities',
@@ -287,14 +327,19 @@ export const welcomeCopy = {
     glyphActor: 'Actor',
     glyphUsecase: 'Use case',
     glyphSequence: 'Sequence',
+    glyphFlow: 'Flow',
     glyphParticipant: 'Participants',
     glyphMessage: 'Messages',
+    glyphFlowNode: 'Nodes',
+    glyphFlowBranch: 'Branches',
     demoTitleCourse: 'Course system',
     demoTitleLibrary: 'Library system',
     demoTitleLogin: 'User login',
+    demoTitleLeave: 'Leave approval',
     demoOverview: 'E-R overview',
     demoUsecase: 'Use case',
     demoSequence: 'Sequence',
+    demoFlow: 'Flowchart',
     demoWrite: 'Writing',
     demoDrawing: 'Drawing',
     demoGenerate: 'Generate',
@@ -307,6 +352,9 @@ export const welcomeCopy = {
     demoSeqSentence:
       'A user signs in on the front end; the front end asks the backend, which checks the database and returns a token before the UI confirms success.',
     demoSeqMarks: ['user', 'front end', 'backend', 'database', 'login request', 'token'] as string[],
+    demoFlowSentence:
+      'An employee submits a leave request for approval; if approved it is archived and ends, otherwise they revise and resubmit for another review.',
+    demoFlowMarks: ['submit', 'approval', 'archive', 'revise', 'resubmit'] as string[],
     demoSketchCourse: 'Course',
     demoSketchElective: 'Enroll',
     demoSketchGrade: 'Grade',
@@ -317,6 +365,8 @@ export const welcomeCopy = {
       'Library use-case diagram: reader and librarian linked to borrow, return, and search; borrow/return include identity check',
     demoAltSequence:
       'Login sequence diagram: sync and return messages among user, front end, backend, and database',
+    demoAltFlow:
+      'Leave-approval flowchart: submit, decide pass/fail, archive on pass, revise and loop on reject',
     notationKeySample: 'ID',
     notationUcSample: 'Borrow',
     notationSystemSample: 'System',
@@ -324,32 +374,33 @@ export const welcomeCopy = {
     capsTitle: 'One description, many diagram kinds',
     capsLead: 'From description to figures, then edit and export—one workflow.',
     caps: [
-      { title: 'Multiple kinds', desc: 'Switch E-R, use case, and sequence in the workbench toolbar.' },
+      { title: 'Multiple kinds', desc: 'Switch E-R, use case, sequence, and flowchart in the workbench toolbar.' },
       { title: 'Entity attribute diagrams', desc: 'Each entity gets its own attribute figure; primary keys are underlined.' },
       { title: 'Editable after generation', desc: 'You edit forms, not pixels—then re-layout to refresh the figure.' },
       { title: 'Export & archive', desc: 'Download PNG/SVG; export JSON specs and import them later.' },
     ],
     scenesTitle: 'Need a prompt? Grab a scene',
-    scenesLead: 'E-R, use-case, and sequence scenes—copy the text, or load it straight into the workbench.',
+    scenesLead: 'E-R, use-case, sequence, and flowchart scenes—copy the text, or load it straight into the workbench.',
     sceneCopy: 'Copy description',
     sceneCopied: 'Copied',
     sceneGo: 'Paste in workbench →',
     sceneLoad: 'Load in workbench',
     notationTitle: 'Notation',
-    notationLead: 'Textbook-style E-R, use case, and sequence symbols—ready for course reports.',
+    notationLead: 'Textbook-style E-R, use case, sequence, and flowchart symbols—ready for course reports.',
     notationEr: 'E-R',
     notationUc: 'Use case',
     notationSeq: 'Sequence',
+    notationFlow: 'Flowchart',
     faqTitle: 'FAQ',
     faqLead: 'Limits, diagram kinds, API keys, editing, export, and what we store.',
     faq: [
       {
         q: 'How large can one system be?',
-        a: 'Each diagram kind has its own caps (e.g. E-R up to 24 entities / 40 relations; use case up to 12 actors / 24 use cases; sequence up to 12 participants / 36 messages). The workbench explains when you exceed them.',
+        a: 'Each diagram kind has its own caps (e.g. E-R up to 24 entities / 40 relations; use case up to 12 actors / 24 use cases; sequence up to 12 participants / 36 messages; flowchart up to 32 nodes / 64 links). The workbench explains when you exceed them.',
       },
       {
         q: 'Which diagrams are supported?',
-        a: 'E-R, UML use case, and sequence today. Switch kinds in the workbench toolbar. Try a sample above by kind. New kinds will share the same entry.',
+        a: 'E-R, UML use case, sequence, and flowchart today. Switch kinds in the workbench toolbar; flowcharts have their own workbench. Try a sample above by kind.',
       },
       {
         q: 'How do I connect my own model channel?',
@@ -389,6 +440,12 @@ export const welcomeCopy = {
         { fig: 'async', name: 'Async message', desc: 'Open arrow that does not wait' },
         { fig: 'return', name: 'Return', desc: 'Dashed arrow carrying a result' },
         { fig: 'activation', name: 'Activation', desc: 'Narrow bar on a lifeline while busy' },
+      ],
+      flow: [
+        { fig: 'flow-start', name: 'Start / End', desc: 'Rounded capsule for entry or exit' },
+        { fig: 'flow-process', name: 'Process', desc: 'Rectangle for a processing step' },
+        { fig: 'flow-decision', name: 'Decision', desc: 'Diamond for a branch condition' },
+        { fig: 'flow-arrow', name: 'Connector', desc: 'Orthogonal polyline, optionally labeled yes/no' },
       ],
     },
     scenes: [
@@ -469,12 +526,35 @@ export const welcomeCopy = {
           'A user submits order payment. The client asks the payment gateway; the gateway notifies the merchant backend to settle, the backend writes the ledger, then returns payment success.',
         figures: 1,
       },
+      {
+        id: 'leave-flow',
+        kind: 'flow' as const,
+        name: 'Leave approval',
+        brief: 'Submit for approval; pass archives and ends, reject revises and resubmits.',
+        entities: ['Start', 'Submit', 'Approved?', 'Archive', 'Revise', 'End'],
+        relations: ['Yes', 'No'],
+        prompt:
+          'An employee submits a leave request for approval; if approved it is archived and ends, otherwise they revise and resubmit for another review.',
+        figures: 1,
+      },
+      {
+        id: 'order-flow',
+        kind: 'flow' as const,
+        name: 'Order payment flow',
+        brief: 'Choose payment; success ships and ends, failure prompts a retry.',
+        entities: ['Start', 'Place order', 'Paid?', 'Ship', 'Retry pay', 'End'],
+        relations: ['Success', 'Fail'],
+        prompt:
+          'A user submits an order and chooses a payment method; on success notify warehouse shipping and end, otherwise prompt to pay again.',
+        figures: 1,
+      },
     ],
     sceneFigures: 'figures',
     copyError: 'Clipboard permission denied. Use “Load in workbench”, or select the scene text manually.',
     demoMetaOverview: 'Relation has “grade”',
     demoMetaUsecase: 'include · extend',
     demoMetaSequence: 'sync · return',
+    demoMetaFlow: 'decision · loopback',
     demoFilesAria: 'Sample figures',
     signedIn: 'Signed in',
     closeTitle: 'Ready when you are',

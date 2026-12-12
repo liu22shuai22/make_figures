@@ -24,6 +24,9 @@ def route(ctx: TurnContext) -> RoutePlan:
     """Prefer model router when eligible; always safe to call repeatedly."""
     from .skill_store import select_skill
     if ctx.message.strip().startswith('/skill ') or select_skill(ctx):
+        skill = select_skill(ctx)
+        if skill and skill.get('mode') == 'agent':
+            return RoutePlan('product_tool', 'skill.agent', 'installed_skill_agent')
         return RoutePlan('product_tool', 'skill.run', 'installed_skill')
     forced = force_plan(ctx)
     # Keep cheap deterministic intents off the model (check / identity / clear edit).

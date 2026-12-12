@@ -1,5 +1,6 @@
 /** 工作台草稿：按登录账号写入 localStorage，刷新后恢复。不含渠道密钥。 */
 
+import { workbenchDraftKey } from './brandStorage'
 import { CANVAS_RATIOS, DEFAULT_RENDER_STYLE, type CanvasRatio, type DiagramKind, type DiagramPositions, type ImageFormat, type RenderStyle, type SequenceSpecDraft, type SpecDraft, type UseCaseSpecDraft } from './types'
 import { EMPTY_SEQUENCE_SPEC } from './sequenceSpec'
 import { EMPTY_USECASE_SPEC } from './usecaseSpec'
@@ -37,10 +38,6 @@ export interface WorkbenchDraftSnapshot {
 }
 
 const EMPTY_ER: SpecDraft = { title: '', entities: [], relations: [] }
-
-function storageKey(username: string) {
-  return 'erflow-workbench-draft:' + username
-}
 
 function isPoint(value: unknown): value is [number, number] {
   return Array.isArray(value)
@@ -256,7 +253,7 @@ export function parseWorkbenchDraft(raw: string): WorkbenchDraftSnapshot | null 
 
 export function loadWorkbenchDraft(username: string): WorkbenchDraftSnapshot | null {
   try {
-    const raw = window.localStorage.getItem(storageKey(username))
+    const raw = window.localStorage.getItem(workbenchDraftKey(username))
     if (!raw) return null
     return parseWorkbenchDraft(raw)
   } catch {
@@ -267,7 +264,7 @@ export function loadWorkbenchDraft(username: string): WorkbenchDraftSnapshot | n
 export function saveWorkbenchDraft(username: string, snapshot: WorkbenchDraftSnapshot): boolean {
   try {
     if (isEmptyWorkbenchSnapshot(snapshot)) {
-      window.localStorage.removeItem(storageKey(username))
+      window.localStorage.removeItem(workbenchDraftKey(username))
       return true
     }
     // 只写入约定字段，避免把渠道密钥等额外属性带进 localStorage
@@ -304,7 +301,7 @@ export function saveWorkbenchDraft(username: string, snapshot: WorkbenchDraftSna
       format: snapshot.format,
       ratio: snapshot.ratio,
     }
-    window.localStorage.setItem(storageKey(username), JSON.stringify(payload))
+    window.localStorage.setItem(workbenchDraftKey(username), JSON.stringify(payload))
     return true
   } catch {
     return false
@@ -313,7 +310,7 @@ export function saveWorkbenchDraft(username: string, snapshot: WorkbenchDraftSna
 
 export function clearWorkbenchDraft(username: string): void {
   try {
-    window.localStorage.removeItem(storageKey(username))
+    window.localStorage.removeItem(workbenchDraftKey(username))
   } catch {
     // 隐私模式等忽略
   }
