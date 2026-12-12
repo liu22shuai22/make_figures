@@ -178,6 +178,7 @@ export default function WorkbenchTopbar({
             type="button"
             className="btn"
             onClick={onPapers}
+            disabled={generating || loading}
             data-testid="open-papers"
             title={a.papersHint}
           >

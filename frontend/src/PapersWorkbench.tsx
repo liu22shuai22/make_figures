@@ -50,6 +50,16 @@ function previewHtml(markdown: string) {
   }).join('')
 }
 
+function isAbortError(caught: unknown) {
+  return Boolean(caught && typeof caught === 'object' && (caught as { name?: string }).name === 'AbortError')
+}
+
+function isNetworkFailure(caught: unknown) {
+  if (caught instanceof TypeError) return true
+  if (!(caught instanceof Error)) return false
+  return /Failed to fetch|NetworkError|Load failed|网络/i.test(caught.message)
+}
+
 export default function PapersWorkbench({
   token,
   username = null,
@@ -90,21 +100,50 @@ export default function PapersWorkbench({
   const identity = useRef(token)
   identity.current = token
   const bodyRef = useRef<HTMLTextAreaElement>(null)
+  const openGen = useRef(0)
+  const dirtyRef = useRef(dirty)
+  dirtyRef.current = dirty
+  const focusPaperIdRef = useRef(focusPaperId)
+  focusPaperIdRef.current = focusPaperId
+
+  const failMessage = useCallback((caught: unknown) => {
+    if (isAbortError(caught)) return null
+    if (isNetworkFailure(caught)) return copy.papersNetworkHint
+    if (caught instanceof Error && caught.message) return caught.message
+    return copy.papersOpFail
+  }, [copy.papersNetworkHint, copy.papersOpFail])
+
+  const confirmDiscard = useCallback(() => {
+    if (!dirtyRef.current) return true
+    return window.confirm(copy.papersDiscardConfirm)
+  }, [copy.papersDiscardConfirm])
+
+  const leaveIfClean = useCallback((action: () => void) => {
+    if (!confirmDiscard()) return
+    action()
+  }, [confirmDiscard])
 
   const request = useCallback(async (path = '', method = 'GET', payload?: unknown, signal?: AbortSignal) => {
-    const response = await fetch('/api/assistant/papers' + path, {
-      method,
-      signal,
-      cache: 'no-store',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
-    })
+    let response: Response
+    try {
+      response = await fetch('/api/assistant/papers' + path, {
+        method,
+        signal,
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
+      })
+    } catch (caught) {
+      if (isAbortError(caught)) throw caught
+      if (isNetworkFailure(caught)) throw new Error(copy.papersNetworkHint)
+      throw caught
+    }
     if (!response.ok) {
       throw new Error(response.status === 401 ? copy.skillsRelogin : copy.papersOpFailStatus(response.status))
     }
     if (method === 'DELETE') return null
     return response.json()
-  }, [token, copy.skillsRelogin, copy.papersOpFailStatus])
+  }, [token, copy.skillsRelogin, copy.papersOpFailStatus, copy.papersNetworkHint])
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     const data = await request('', 'GET', undefined, signal)
@@ -114,22 +153,30 @@ export default function PapersWorkbench({
     return next
   }, [request, token])
 
-  const openPaper = useCallback(async (id: string) => {
+  const openPaper = useCallback(async (id: string, opts?: { force?: boolean }) => {
+    // 含同篇：助手回写服务端后若仍强制打开，也会盖掉本地未保存修改
+    if (!opts?.force && dirtyRef.current) {
+      if (!window.confirm(copy.papersDiscardConfirm)) return
+    }
+    const gen = ++openGen.current
     setBusy(true)
     setError('')
     try {
       const data = await request('/' + id)
+      if (gen !== openGen.current) return
       const paper = data.paper as PaperDoc
       setCurrent(paper)
       setTitle(paper.title)
       setBody(paper.body)
       setDirty(false)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : copy.papersOpFail)
+      if (gen !== openGen.current) return
+      const message = failMessage(caught)
+      if (message) setError(message)
     } finally {
-      setBusy(false)
+      if (gen === openGen.current) setBusy(false)
     }
-  }, [request, copy.papersOpFail])
+  }, [request, copy.papersDiscardConfirm, failMessage])
 
   useEffect(() => {
     setPapers([])
@@ -138,18 +185,22 @@ export default function PapersWorkbench({
     setBody('')
     setDirty(false)
     setError('')
+    openGen.current += 1
     if (!token) return
     const controller = new AbortController()
     refresh(controller.signal)
       .then((list) => {
         if (controller.signal.aborted || identity.current !== token) return
-        if (!focusPaperId && list.length) void openPaper(list[0].id)
+        // 有助手指定焦点时交给下方 focus 效果，避免这里强行清稿绕过 dirty 确认
+        if (!focusPaperIdRef.current && list.length) void openPaper(list[0].id, { force: true })
       })
       .catch((caught) => {
-        if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : copy.papersOpFail)
+        if (controller.signal.aborted) return
+        const message = failMessage(caught)
+        if (message) setError(message)
       })
     return () => controller.abort()
-  }, [token, refresh, copy.papersOpFail, focusPaperId, openPaper])
+  }, [token, refresh, failMessage, openPaper])
 
   useEffect(() => {
     if (!token || !focusPaperId) return
@@ -162,6 +213,16 @@ export default function PapersWorkbench({
     return () => window.clearTimeout(timer)
   }, [savedFlash])
 
+  useEffect(() => {
+    if (!dirty) return
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [dirty])
+
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()
     if (!needle) return papers
@@ -169,6 +230,7 @@ export default function PapersWorkbench({
   }, [papers, query])
 
   const createPaper = async () => {
+    if (!confirmDiscard()) return
     setBusy(true)
     setError('')
     try {
@@ -182,14 +244,15 @@ export default function PapersWorkbench({
       setMode('write')
       window.setTimeout(() => bodyRef.current?.focus(), 0)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : copy.papersOpFail)
+      const message = failMessage(caught)
+      if (message) setError(message)
     } finally {
       setBusy(false)
     }
   }
 
   const savePaper = async () => {
-    if (!current || !dirty) return
+    if (!current || !dirty) return false
     setBusy(true)
     setError('')
     try {
@@ -201,8 +264,11 @@ export default function PapersWorkbench({
       setDirty(false)
       setSavedFlash(true)
       await refresh()
+      return true
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : copy.papersOpFail)
+      const message = failMessage(caught)
+      if (message) setError(message)
+      return false
     } finally {
       setBusy(false)
     }
@@ -210,6 +276,11 @@ export default function PapersWorkbench({
 
   const download = async (format: 'md' | 'docx') => {
     if (!current) return
+    if (dirty) {
+      if (!window.confirm(copy.papersSaveBeforeExport)) return
+      const saved = await savePaper()
+      if (!saved) return
+    }
     try {
       const response = await fetch(`/api/assistant/papers/${current.id}/export.${format}`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -223,7 +294,8 @@ export default function PapersWorkbench({
       link.click()
       URL.revokeObjectURL(url)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : copy.papersOpFail)
+      const message = failMessage(caught)
+      if (message) setError(message)
     }
   }
 
@@ -238,9 +310,10 @@ export default function PapersWorkbench({
       setBody('')
       setDirty(false)
       const list = await refresh()
-      if (list[0]) await openPaper(list[0].id)
+      if (list[0]) await openPaper(list[0].id, { force: true })
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : copy.papersOpFail)
+      const message = failMessage(caught)
+      if (message) setError(message)
     } finally {
       setBusy(false)
     }
@@ -259,7 +332,7 @@ export default function PapersWorkbench({
           href="/"
           onClick={(event) => {
             event.preventDefault()
-            onHome()
+            leaveIfClean(onHome)
           }}
           title={t.homeTitle}
           data-testid="go-home"
@@ -272,20 +345,20 @@ export default function PapersWorkbench({
         </a>
 
         <DiagramKindSwitch
-          onFlow={onFlow}
+          onFlow={() => leaveIfClean(onFlow)}
           value="papers"
-          onChange={onKind}
+          onChange={(kind) => leaveIfClean(() => onKind(kind))}
           disabled={busy}
         />
 
         <div className="toolbar">
-          <button type="button" className="btn" onClick={onBack} data-testid="papers-back">
+          <button type="button" className="btn" onClick={() => leaveIfClean(onBack)} data-testid="papers-back">
             {t.backWorkbench}
           </button>
-          <button type="button" className="btn btn-ghost" onClick={onChannel}>
+          <button type="button" className="btn btn-ghost" onClick={() => leaveIfClean(onChannel)}>
             {t.apiPlatform}
           </button>
-          <button type="button" className="btn btn-ghost" onClick={onUsage}>
+          <button type="button" className="btn btn-ghost" onClick={() => leaveIfClean(onUsage)}>
             {t.tokenUsage}
           </button>
           <button type="button" className="btn is-on" disabled title={copy.papersHint} data-testid="open-papers">

@@ -248,9 +248,10 @@ function Root() {
           onUsage={() => { setAssistantOpen(false); go(USAGE) }}
           open={assistantOpen}
           onOpenChange={setAssistantOpen}
-          workbench={assistantDraft}
+          // 仅图工作台绑定草稿；流程图/文稿页若仍传 workbench，会静默改背后的 E-R/用例/时序图
+          workbench={route === WORKBENCH ? assistantDraft : undefined}
           token={auth?.token}
-          variant={route === WORKBENCH || route === FLOW || route === PAPERS ? 'workbench' : 'welcome'}
+          variant={route === WORKBENCH ? 'workbench' : 'welcome'}
           onPaperUpdated={(paperId) => openPapers(paperId)}
           onStart={() => {
             setAssistantOpen(false)
