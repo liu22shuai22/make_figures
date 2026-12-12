@@ -76,13 +76,15 @@ interface AppProps {
   /** 当前登录用户名；null 表示未登录。工作台不展示用户名，只在未登录时给出登录入口 */
   username: string | null
   token?: string
+  /** False while keep-alive shell hides this workbench. */
+  active?: boolean
   onOpenApiPlatform: () => void
   onAssistantDraft: (draft: AssistantDraft) => void
   onReview: () => void
   onPapers?: () => void
 }
 
-export default function App({ command, selectedKind, onFlow, onHome, onUsage, onLogin, username, token, onOpenApiPlatform, onAssistantDraft, onReview, onPapers }: AppProps) {
+export default function App({ command, selectedKind, onFlow, onHome, onUsage, onLogin, username, token, active = true, onOpenApiPlatform, onAssistantDraft, onReview, onPapers }: AppProps) {
   const { app: t } = useLocale()
   const [acceptances, setAcceptances] = useState<Partial<Record<DiagramKind, { acceptance: Acceptance; report: SkillReport }>>>({})
   const [layoutFeedback, setLayoutFeedback] = useState<Partial<Record<DiagramKind, LayoutQuality>>>({})
@@ -523,6 +525,7 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
   const { draftHint, handleClearLocalDraft } = useWorkbenchDraft({
     username,
     token,
+    active,
     buildSnapshot: buildDraftSnapshot,
     relayoutFromSnapshot,
     applyHydratedSnapshot,

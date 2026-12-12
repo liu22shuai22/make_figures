@@ -235,6 +235,7 @@ function Root() {
           onLogin={() => go(LOGIN)}
           username={auth?.username ?? null}
           token={auth?.token}
+          active={route === WORKBENCH}
           onOpenApiPlatform={() => go(API_PLATFORM)}
           onAssistantDraft={setAssistantDraft}
           onReview={() => { setReviewRequest({ nonce: Date.now(), token: auth?.token }); setAssistantOpen(true) }}

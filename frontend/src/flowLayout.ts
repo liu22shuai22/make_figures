@@ -133,8 +133,10 @@ function crossingCost(a: Point, b: Point, routes: Point[][]) {
 function routeBetween(start: Point, end: Point, boxes: Box[], routes: Point[][], extraX: number[]) {
   const xs = [...new Set([start.x, end.x, ...extraX, ...boxes.flatMap(box => [box.x, box.x - box.width / 2 - 16, box.x + box.width / 2 + 16])])].sort((a, b) => a - b)
   const ys = [...new Set([start.y, end.y, ...boxes.flatMap(box => [box.y, box.y - box.height / 2 - 16, box.y + box.height / 2 + 16])])].sort((a, b) => a - b)
+  const xIndex = new Map(xs.map((value, index) => [value, index]))
+  const yIndex = new Map(ys.map((value, index) => [value, index]))
   const pointAt = (key: number): Point => ({ x: xs[Math.floor(key / ys.length)], y: ys[key % ys.length] })
-  const id = (point: Point) => xs.indexOf(point.x) * ys.length + ys.indexOf(point.y)
+  const id = (point: Point) => (xIndex.get(point.x) ?? -1) * ys.length + (yIndex.get(point.y) ?? -1)
   const startId = id(start), endId = id(end)
   const distances = new Map<number, number>([[startId * 3, 0]])
   const previous = new Map<number, number>()
@@ -475,36 +477,61 @@ export function flowLayoutQuality(layout: FlowLayout) {
 
 /** Evaluate complete routing plans so a locally shorter return cannot worsen the whole graph. */
 export function layoutFlow(flow: FlowSpec, fontSize: number, positions?: FlowPositions): FlowLayout {
-  const initial = buildFlow(flow, fontSize, 'left', false, DEFAULT_PORT_POLICY, false, positions)
-  const simple = !initial.edges.some(edge => edge.backward) && !flowLayoutQuality(initial).crossings
-  const candidates = [initial, buildFlow(flow, fontSize, 'left', false, DEFAULT_PORT_POLICY, true, positions)]
-  if (!simple) candidates.push(
-    buildFlow(flow, fontSize, 'right', false, DEFAULT_PORT_POLICY, false, positions),
-    buildFlow(flow, fontSize, 'balanced', false, DEFAULT_PORT_POLICY, false, positions),
-    buildFlow(flow, fontSize, 'left', true, DEFAULT_PORT_POLICY, false, positions),
-    buildFlow(flow, fontSize, 'right', true, DEFAULT_PORT_POLICY, false, positions),
-    buildFlow(flow, fontSize, 'balanced', true, DEFAULT_PORT_POLICY, false, positions),
-  )
-  if (!simple && flow.nodes.length <= 12) {
-    candidates.push(buildFlow(flow, fontSize, 'right', false, DEFAULT_PORT_POLICY, true, positions))
-    for (const returnsFirst of [true, false]) for (const strategy of ['left', 'right'] as const) {
-      candidates.push(buildFlow(flow, fontSize, strategy, false, { ...DEFAULT_PORT_POLICY, legacy: false, returnsFirst }, true, positions))
-    }
-    // Limit the broader port search to small workflows to keep dense graphs bounded.
-    for (const reverseDepth of [false, true]) for (const returnsFirst of [true, false]) for (const bottomBranches of [false, true]) {
-      const ports = { legacy: false, reverseDepth, returnsFirst, bottomBranches }
-      for (const strategy of ['left', 'right', 'balanced'] as const) {
-        candidates.push(buildFlow(flow, fontSize, strategy, false, ports, false, positions))
-      }
-    }
-  }
   const score = (layout: FlowLayout) => {
     const quality = flowLayoutQuality(layout)
     return (flow.edges.length - layout.edges.length) * 1e9 + quality.nodePenetrations * 1e8 +
       quality.labelConflicts * 1e6 + quality.crossings * 200 + quality.overlaps * 100
   }
-  return candidates.map(layout => ({ layout, score: score(layout), bends: layout.edges.reduce((sum, edge) => sum + edge.points.length - 2, 0) }))
-    .sort((a, b) => a.score - b.score || a.bends - b.bends || a.layout.bounds.width * a.layout.bounds.height - b.layout.bounds.width * b.layout.bounds.height)[0].layout
+  const bendsOf = (layout: FlowLayout) => layout.edges.reduce((sum, edge) => sum + edge.points.length - 2, 0)
+  let best: FlowLayout | null = null
+  let bestScore = Infinity
+  let bestBends = Infinity
+  let bestArea = Infinity
+  const consider = (layout: FlowLayout) => {
+    const value = score(layout)
+    const bends = bendsOf(layout)
+    const area = layout.bounds.width * layout.bounds.height
+    if (
+      value < bestScore
+      || (value === bestScore && bends < bestBends)
+      || (value === bestScore && bends === bestBends && area < bestArea)
+    ) {
+      best = layout
+      bestScore = value
+      bestBends = bends
+      bestArea = area
+    }
+    return value
+  }
+
+  const initial = buildFlow(flow, fontSize, 'left', false, DEFAULT_PORT_POLICY, false, positions)
+  consider(initial)
+  const simple = !initial.edges.some(edge => edge.backward) && !flowLayoutQuality(initial).crossings
+  consider(buildFlow(flow, fontSize, 'left', false, DEFAULT_PORT_POLICY, true, positions))
+  if (!simple) {
+    consider(buildFlow(flow, fontSize, 'right', false, DEFAULT_PORT_POLICY, false, positions))
+    consider(buildFlow(flow, fontSize, 'balanced', false, DEFAULT_PORT_POLICY, false, positions))
+    consider(buildFlow(flow, fontSize, 'left', true, DEFAULT_PORT_POLICY, false, positions))
+    consider(buildFlow(flow, fontSize, 'right', true, DEFAULT_PORT_POLICY, false, positions))
+    consider(buildFlow(flow, fontSize, 'balanced', true, DEFAULT_PORT_POLICY, false, positions))
+  }
+  // Broader port search only when the core set still has defects; stop once a clean layout appears.
+  if (!simple && bestScore > 0 && flow.nodes.length <= 12) {
+    const extras: FlowLayout[] = [
+      buildFlow(flow, fontSize, 'right', false, DEFAULT_PORT_POLICY, true, positions),
+    ]
+    for (const returnsFirst of [true, false]) for (const strategy of ['left', 'right'] as const) {
+      extras.push(buildFlow(flow, fontSize, strategy, false, { ...DEFAULT_PORT_POLICY, legacy: false, returnsFirst }, true, positions))
+    }
+    for (const reverseDepth of [false, true]) for (const returnsFirst of [true, false]) for (const bottomBranches of [false, true]) {
+      const ports = { legacy: false, reverseDepth, returnsFirst, bottomBranches }
+      for (const strategy of ['left', 'right', 'balanced'] as const) {
+        extras.push(buildFlow(flow, fontSize, strategy, false, ports, false, positions))
+      }
+    }
+    for (const layout of extras) consider(layout)
+  }
+  return best!
 }
 
 /** Keep node centers fixed (drag fine-tune) and only re-route orthogonal edges. */

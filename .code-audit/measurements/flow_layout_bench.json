@@ -1,0 +1,312 @@
+{
+  "commit": "9c5a9ea3c4a3fa02a48a5282fcd835167bc94d3d",
+  "entry": "frontend/src/flowLayout.ts::layoutFlow",
+  "sizes": [
+    4,
+    8,
+    12,
+    16
+  ],
+  "reps": 5,
+  "warmup": 1,
+  "environment": {
+    "platform": "win32",
+    "node": "v24.19.0"
+  },
+  "summary": [
+    {
+      "n": 4,
+      "edges": 3,
+      "median_ms": 1.114,
+      "min_ms": 0.925,
+      "max_ms": 1.303,
+      "ok": true
+    },
+    {
+      "n": 8,
+      "edges": 8,
+      "median_ms": 7.939,
+      "min_ms": 6.453,
+      "max_ms": 14.638,
+      "ok": true
+    },
+    {
+      "n": 12,
+      "edges": 12,
+      "median_ms": 10.452,
+      "min_ms": 8.412,
+      "max_ms": 11.707,
+      "ok": true
+    },
+    {
+      "n": 16,
+      "edges": 16,
+      "median_ms": 14.694,
+      "min_ms": 14.589,
+      "max_ms": 16.851,
+      "ok": true
+    }
+  ],
+  "samples": [
+    {
+      "n": 4,
+      "m": 3,
+      "rep": 0,
+      "ms": 1.3034999999999854,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 3
+    },
+    {
+      "n": 4,
+      "m": 3,
+      "rep": 1,
+      "ms": 0.9245999999999981,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 3
+    },
+    {
+      "n": 4,
+      "m": 3,
+      "rep": 2,
+      "ms": 0.976099999999974,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 3
+    },
+    {
+      "n": 4,
+      "m": 3,
+      "rep": 3,
+      "ms": 1.1141000000000076,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 3
+    },
+    {
+      "n": 4,
+      "m": 3,
+      "rep": 4,
+      "ms": 1.1441000000000372,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 3
+    },
+    {
+      "n": 8,
+      "m": 8,
+      "rep": 0,
+      "ms": 14.637700000000109,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 8
+    },
+    {
+      "n": 8,
+      "m": 8,
+      "rep": 1,
+      "ms": 14.431299999999965,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 8
+    },
+    {
+      "n": 8,
+      "m": 8,
+      "rep": 2,
+      "ms": 7.939300000000003,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 8
+    },
+    {
+      "n": 8,
+      "m": 8,
+      "rep": 3,
+      "ms": 6.453499999999963,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 8
+    },
+    {
+      "n": 8,
+      "m": 8,
+      "rep": 4,
+      "ms": 6.637299999999982,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 8
+    },
+    {
+      "n": 12,
+      "m": 12,
+      "rep": 0,
+      "ms": 11.706800000000044,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 12
+    },
+    {
+      "n": 12,
+      "m": 12,
+      "rep": 1,
+      "ms": 9.986499999999978,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 12
+    },
+    {
+      "n": 12,
+      "m": 12,
+      "rep": 2,
+      "ms": 8.412199999999984,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 12
+    },
+    {
+      "n": 12,
+      "m": 12,
+      "rep": 3,
+      "ms": 10.451900000000023,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 12
+    },
+    {
+      "n": 12,
+      "m": 12,
+      "rep": 4,
+      "ms": 10.633199999999988,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 12
+    },
+    {
+      "n": 16,
+      "m": 16,
+      "rep": 0,
+      "ms": 14.588799999999992,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 16
+    },
+    {
+      "n": 16,
+      "m": 16,
+      "rep": 1,
+      "ms": 14.662899999999922,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 16
+    },
+    {
+      "n": 16,
+      "m": 16,
+      "rep": 2,
+      "ms": 15.070799999999963,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 16
+    },
+    {
+      "n": 16,
+      "m": 16,
+      "rep": 3,
+      "ms": 14.694299999999998,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 16
+    },
+    {
+      "n": 16,
+      "m": 16,
+      "rep": 4,
+      "ms": 16.851299999999924,
+      "quality": {
+        "crossings": 0,
+        "overlaps": 0,
+        "labelConflicts": 0,
+        "nodePenetrations": 0
+      },
+      "routedEdges": 16
+    }
+  ]
+}

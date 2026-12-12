@@ -196,7 +196,7 @@ def _execute_review_skill(ctx, skill: dict[str, Any] | None):
     if not skill or not ctx.spec:
         return result('请在对应图种打开草稿，并指定一个已启用的 Skill。', 'no_match')
     owner = current_scope.get().username
-    package = next((p for p in list_skills(owner, details=True) if p['id'] == skill['id'] and p['enabled']), None)
+    package = installed_package(owner, skill['id'])
     if not package:
         return result('Skill 已停用，请重新选择。', 'no_match')
     check_budget()
@@ -205,7 +205,7 @@ def _execute_review_skill(ctx, skill: dict[str, Any] | None):
         provider, model, key, url = llm_settings()
         reply = llm_chat(
             [{'role': 'user', 'content': json.dumps({
-                'skill_instructions': package['instructions'],
+                'skill_instructions': package.instructions,
                 'request': ctx.message,
                 'draft': ctx.spec,
                 'description': ctx.source_text,

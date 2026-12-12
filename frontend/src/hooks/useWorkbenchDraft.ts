@@ -13,6 +13,8 @@ import type { Notice } from '../workbenchTypes'
 interface UseWorkbenchDraftArgs {
   username: string | null
   token?: string
+  /** When false (route keep-alive hidden), skip autosave churn; flush once on deactivate. */
+  active?: boolean
   buildSnapshot: () => WorkbenchDraftSnapshot
   relayoutFromSnapshot: (snapshot: WorkbenchDraftSnapshot) => Promise<boolean>
   applyHydratedSnapshot: (snapshot: WorkbenchDraftSnapshot) => void
@@ -27,6 +29,7 @@ interface UseWorkbenchDraftArgs {
 export function useWorkbenchDraft({
   username,
   token,
+  active = true,
   buildSnapshot,
   relayoutFromSnapshot,
   applyHydratedSnapshot,
@@ -41,6 +44,7 @@ export function useWorkbenchDraft({
   const draftSaveEnabled = useRef(false)
   const draftHydratedUser = useRef<string | null>(null)
   const pendingDraftRelayout = useRef(false)
+  const wasActive = useRef(active)
 
   useEffect(() => {
     if (!username) {
@@ -118,15 +122,21 @@ export function useWorkbenchDraft({
 
   useEffect(() => {
     if (!username || !draftSaveEnabled.current) return
+    if (!active) {
+      if (wasActive.current) persistDraftRef.current()
+      wasActive.current = false
+      return
+    }
+    wasActive.current = true
     const timer = window.setTimeout(() => persistDraftRef.current(), 400)
     return () => window.clearTimeout(timer)
-  }, [username, buildSnapshot])
+  }, [username, buildSnapshot, active])
 
   useEffect(() => {
-    if (!username || !draftSaveEnabled.current) return
+    if (!active || !username || !draftSaveEnabled.current) return
     if (!erRenderedAt && !ucRenderedAt && !seqRenderedAt) return
     persistDraftRef.current()
-  }, [erRenderedAt, ucRenderedAt, seqRenderedAt, username])
+  }, [erRenderedAt, ucRenderedAt, seqRenderedAt, username, active])
 
   const handleClearLocalDraft = useCallback(() => {
     if (!username) return

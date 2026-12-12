@@ -1,0 +1,60 @@
+{
+  "commit": "9c5a9ea3c4a3fa02a48a5282fcd835167bc94d3d",
+  "branch": "main",
+  "audit_date": "2026-12-12",
+  "auditor": "ai-code-intelligence-auditor-v1.1",
+  "scope": {
+    "included": [
+      "api.py",
+      "er_generator.py",
+      "layout_budget.py",
+      "er_web_spec.py",
+      "usecase_generator.py",
+      "sequence_generator.py",
+      "flow_generator.py",
+      "auth.py",
+      "token_usage.py",
+      "request_limits.py",
+      "assistant/**",
+      "frontend/src/**"
+    ],
+    "excluded_as_product": [
+      "ai-code-intelligence-auditor-v1.1/**",
+      "frontend/node_modules/**",
+      ".code-audit/**"
+    ]
+  },
+  "static_scan": {
+    "command": "py -3 ai-code-intelligence-auditor-v1.1/scripts/static_scan.py . --output .code-audit/measurements/static_scan.jsonl --include *.py --include assistant/**/*.py --include frontend/src/**/*.ts --include frontend/src/**/*.tsx",
+    "files_scanned": 161,
+    "heuristic_leads": 232,
+    "by_rule": {
+      "ALG-LOOP-001": 93,
+      "ALG-COLLECT-001": 88,
+      "ALG-SORT-001": 50,
+      "ALG-LIST-001": 1
+    },
+    "note": "All static_scan hits are triage leads only; not confirmed findings."
+  },
+  "dynamic": {
+    "flow_layout": ".code-audit/measurements/flow_layout_bench.json",
+    "er_layout": ".code-audit/measurements/er_layout_bench.json",
+    "not_tested": [
+      "production traffic / production DB",
+      "Docker skill sandbox execution",
+      "full matplotlib render PNG end-to-end under web budgets",
+      "LLM generate latency (external provider)",
+      "browser long-task / React profiler traces",
+      "concurrent render admission under load"
+    ]
+  },
+  "limits_observed": {
+    "WEB_MAX_ENTITIES": 24,
+    "WEB_MAX_RELATIONS": 40,
+    "FLOW_LIMITS_nodes": 32,
+    "FLOW_LIMITS_edges": 64,
+    "skills_per_owner": 20,
+    "MODEL_CAPACITY_default": 4,
+    "RENDER_CAPACITY_default": 2
+  }
+}
