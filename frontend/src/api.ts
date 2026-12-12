@@ -77,7 +77,16 @@ export interface AssistantTurnResult {
   edits?: EditSuggestion[]
   band: AssistantBand
   messages: Array<{ role: 'bot'; text: string; band?: AssistantBand; trace?: Record<string, unknown> }>
-  actions: Array<{ type: string; choices?: import('./assistantEdits').EditChoice[]; diagram_kind?: string; spec?: unknown; undo_spec?: unknown; summary?: string; paper?: { id: string; title?: string; body?: string; updated_at?: string } }>
+  actions: Array<{
+    type: string
+    choices?: import('./assistantEdits').EditChoice[]
+    diagram_kind?: string
+    spec?: unknown
+    undo_spec?: unknown
+    summary?: string
+    paper?: { id: string; title?: string; body?: string; updated_at?: string }
+    artifacts?: Array<{ id: string; filename?: string; download_url: string; media_type?: string; bytes?: number }>
+  }>
   cardinality: { choices: CardinalityChoice[]; model: string } | null
   trace?: Record<string, unknown>
 }
