@@ -432,9 +432,24 @@ export default function FlowWorkbench({
 
   useEffect(() => () => abortRef.current?.abort(), [])
 
+  const flowRef = useRef(flow)
+  flowRef.current = flow
+  const countLabelRef = useRef(countLabel)
+  countLabelRef.current = countLabel
+
+  const confirmReplaceFlow = (messageZh: string, messageEn: string) => {
+    if (isEmptyFlow(flowRef.current)) return true
+    return window.confirm(locale === 'zh' ? messageZh : messageEn)
+  }
+
   useEffect(() => {
     if (!command) return
     if (command.type === 'sample') {
+      const ok = confirmReplaceFlow(
+        `用请假审批样例替换当前草稿？当前草稿有 ${countLabelRef.current}，替换后无法撤销。`,
+        `Replace the current draft with the leave-approval sample? Current draft has ${countLabelRef.current}.`,
+      )
+      if (!ok) return
       setFlow(SAMPLE_FLOW)
       setDescribe(SAMPLE_DESCRIBE)
       setPositionsById(undefined)
@@ -498,14 +513,10 @@ export default function FlowWorkbench({
   }
 
   function loadSample() {
-    if (!emptyDraft) {
-      const ok = window.confirm(
-        locale === 'zh'
-          ? `用请假审批样例替换当前草稿？当前草稿有 ${countLabel}，替换后无法撤销。`
-          : `Replace the current draft with the leave-approval sample? Current draft has ${countLabel}.`,
-      )
-      if (!ok) return
-    }
+    if (!confirmReplaceFlow(
+      `用请假审批样例替换当前草稿？当前草稿有 ${countLabel}，替换后无法撤销。`,
+      `Replace the current draft with the leave-approval sample? Current draft has ${countLabel}.`,
+    )) return
     setFlow(SAMPLE_FLOW)
     setDescribe(SAMPLE_DESCRIBE)
     setPositionsById(undefined)
@@ -546,6 +557,11 @@ export default function FlowWorkbench({
       const object = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null
       const incoming = asFlowSpec(object)
       if (!incoming) throw new Error(locale === 'zh' ? '流程图规格无法使用。' : 'Flowchart spec is invalid.')
+      const ok = confirmReplaceFlow(
+        `用导入的 JSON 替换当前草稿？当前草稿有 ${countLabel}，替换后无法撤销。`,
+        `Replace the current draft with the imported JSON? Current draft has ${countLabel}.`,
+      )
+      if (!ok) return
       setFlow(incoming)
       setPositionsById(undefined)
       setAdjusting(false)
@@ -565,6 +581,11 @@ export default function FlowWorkbench({
       if (!token) onLogin()
       return
     }
+    const ok = confirmReplaceFlow(
+      `新流程图生成后将替换当前草稿（${countLabel}）。要继续生成吗？`,
+      `Replace the current draft (${countLabel}) with a newly generated flowchart?`,
+    )
+    if (!ok) return
     const controller = new AbortController()
     abortRef.current = controller
     setBusy(true)

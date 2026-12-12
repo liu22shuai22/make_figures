@@ -22,6 +22,7 @@ import type {
   SpecDraft,
   UseCaseSpecDraft,
 } from '../types'
+import { isEmptyErSpec, isEmptySeqSpec, isEmptyUcSpec } from '../workbenchDraft'
 import type { DraftReview, Notice, WorkbenchError } from '../workbenchTypes'
 import { loadKindDraft, scrollToPreview } from '../workbenchUi'
 
@@ -217,7 +218,12 @@ export function useWorkbenchFileIo(args: Args) {
       const labels = parsed.spec.dependencies.map(({ id }) => parsed.labelPositionsById?.[id] ?? null)
       await loadKindDraft({
         busy,
-        empty: true,
+        empty: isEmptyUcSpec(ucSpec),
+        confirm: () => {
+          const summary = copy.current.summaryUc(ucSpec.actors.length, ucSpec.useCases.length)
+          return window.confirm(copy.current.confirmImportUc(summary))
+        },
+        onCancel: () => setNotice({ title: copy.current.cancelledKeep, items: [] }),
         apply: () => {
           setDiagramKind('usecase')
           setUcSpec(parsed.spec)
@@ -272,7 +278,12 @@ export function useWorkbenchFileIo(args: Args) {
       const namedPositions = positionsByName(parsed.spec.participants, parsed.positionsById)
       await loadKindDraft({
         busy,
-        empty: true,
+        empty: isEmptySeqSpec(seqSpec),
+        confirm: () => {
+          const summary = copy.current.summarySeq(seqSpec.participants.length, seqSpec.messages.length)
+          return window.confirm(copy.current.confirmImportSeq(summary))
+        },
+        onCancel: () => setNotice({ title: copy.current.cancelledKeep, items: [] }),
         apply: () => {
           setDiagramKind('sequence')
           setSeqSpec(parsed.spec)
@@ -325,7 +336,12 @@ export function useWorkbenchFileIo(args: Args) {
     const canRender = !validateSpec(parsed.spec).some((issue) => issue.level === 'error')
     await loadKindDraft({
       busy,
-      empty: true,
+      empty: isEmptyErSpec(spec),
+      confirm: () => {
+        const summary = copy.current.summaryEr(spec.entities.length, spec.relations.length)
+        return window.confirm(copy.current.confirmImportEr(summary))
+      },
+      onCancel: () => setNotice({ title: copy.current.cancelledKeep, items: [] }),
       apply: () => {
         setDiagramKind('er')
         setSpec(parsed.spec)

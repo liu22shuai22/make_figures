@@ -211,6 +211,12 @@ export const appCopy = {
       `用用例样例替换当前草稿？当前草稿有 ${summary}，替换后只能靠「导入 JSON」或重新编辑找回。`,
     confirmSampleSeq: (summary: string) =>
       `用时序图样例替换当前草稿？当前草稿有 ${summary}，替换后只能靠「导入 JSON」或重新编辑找回。`,
+    confirmImportEr: (summary: string) =>
+      `用导入的 JSON 替换当前 E-R 草稿？当前草稿有 ${summary}，替换后无法撤销。`,
+    confirmImportUc: (summary: string) =>
+      `用导入的 JSON 替换当前用例草稿？当前草稿有 ${summary}，替换后无法撤销。`,
+    confirmImportSeq: (summary: string) =>
+      `用导入的 JSON 替换当前时序图草稿？当前草稿有 ${summary}，替换后无法撤销。`,
     sampleLoadedEr: (rendered: boolean, e: number, r: number) =>
       rendered
         ? `已载入选课样例并出图：${e} 个实体、${r} 条联系`
@@ -781,7 +787,7 @@ export const appCopy = {
       papersDownloadDocx: '下载 Word',
       papersDelete: '删除',
       papersDeleteConfirm: '确定删除这篇文稿？',
-      papersDiscardConfirm: '文稿尚未保存，离开或切换将丢失未保存修改。确定继续？',
+      papersDiscardConfirm: '文稿尚未保存，继续将丢失未保存修改。确定继续？',
       papersSaveBeforeExport: '文稿尚未保存。先保存再导出当前内容？',
       papersNetworkHint: '暂时连不上服务，请检查网络或稍后重试。',
       papersUntitled: '未命名文稿',
@@ -1205,6 +1211,12 @@ export const appCopy = {
       `Replace draft with the use-case sample? Current draft has ${summary}. Recover only via Import JSON or re-edit.`,
     confirmSampleSeq: (summary: string) =>
       `Replace draft with the sequence sample? Current draft has ${summary}. Recover only via Import JSON or re-edit.`,
+    confirmImportEr: (summary: string) =>
+      `Replace the current E-R draft with imported JSON? Current draft has ${summary}.`,
+    confirmImportUc: (summary: string) =>
+      `Replace the current use-case draft with imported JSON? Current draft has ${summary}.`,
+    confirmImportSeq: (summary: string) =>
+      `Replace the current sequence draft with imported JSON? Current draft has ${summary}.`,
     sampleLoadedEr: (rendered: boolean, e: number, r: number) =>
       rendered
         ? `Loaded course sample and laid out: ${e} entities, ${r} relations`

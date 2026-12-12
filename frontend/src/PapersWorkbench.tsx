@@ -118,11 +118,6 @@ export default function PapersWorkbench({
     return window.confirm(copy.papersDiscardConfirm)
   }, [copy.papersDiscardConfirm])
 
-  const leaveIfClean = useCallback((action: () => void) => {
-    if (!confirmDiscard()) return
-    action()
-  }, [confirmDiscard])
-
   const request = useCallback(async (path = '', method = 'GET', payload?: unknown, signal?: AbortSignal) => {
     let response: Response
     try {
@@ -332,7 +327,7 @@ export default function PapersWorkbench({
           href="/"
           onClick={(event) => {
             event.preventDefault()
-            leaveIfClean(onHome)
+            onHome()
           }}
           title={t.homeTitle}
           data-testid="go-home"
@@ -345,20 +340,20 @@ export default function PapersWorkbench({
         </a>
 
         <DiagramKindSwitch
-          onFlow={() => leaveIfClean(onFlow)}
+          onFlow={onFlow}
           value="papers"
-          onChange={(kind) => leaveIfClean(() => onKind(kind))}
+          onChange={onKind}
           disabled={busy}
         />
 
         <div className="toolbar">
-          <button type="button" className="btn" onClick={() => leaveIfClean(onBack)} data-testid="papers-back">
+          <button type="button" className="btn" onClick={onBack} data-testid="papers-back">
             {t.backWorkbench}
           </button>
-          <button type="button" className="btn btn-ghost" onClick={() => leaveIfClean(onChannel)}>
+          <button type="button" className="btn btn-ghost" onClick={onChannel}>
             {t.apiPlatform}
           </button>
-          <button type="button" className="btn btn-ghost" onClick={() => leaveIfClean(onUsage)}>
+          <button type="button" className="btn btn-ghost" onClick={onUsage}>
             {t.tokenUsage}
           </button>
           <button type="button" className="btn is-on" disabled title={copy.papersHint} data-testid="open-papers">
