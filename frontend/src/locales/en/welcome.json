@@ -1,0 +1,529 @@
+{
+  "brandName": "Semantic Sand",
+  "brandSub": "Natural language into editable structure",
+  "github": "View source on GitHub",
+  "topNavLabel": "Page navigation",
+  "topNav": [
+    {
+      "label": "How it works",
+      "target": "welcome-how"
+    },
+    {
+      "label": "Features",
+      "target": "caps-title"
+    },
+    {
+      "label": "Scenarios",
+      "target": "scenes-title"
+    },
+    {
+      "label": "FAQ",
+      "target": "faq-title"
+    },
+    {
+      "label": "Docs",
+      "target": "docs"
+    },
+    {
+      "label": "Releases",
+      "target": "releases"
+    }
+  ],
+  "login": "Sign in",
+  "logout": "Sign out",
+  "enterWorkbench": "Open workbench",
+  "heroTitleBefore": "Generate",
+  "heroBrand": "Semantic Sand",
+  "heroSgi": "To SGI",
+  "heroSub": "Describe your system, get editable diagrams, export PNG or SVG.",
+  "heroSubLine": "Switch E-R, use case, sequence, or flowchart in the workbench. Sample on the right.",
+  "startDrawing": "Start drawing",
+  "trySample": "Try a sample",
+  "tryEr": "E-R",
+  "tryUsecase": "Use case",
+  "trySequence": "Sequence",
+  "tryFlow": "Flowchart",
+  "steps": [
+    "Describe",
+    "Review & tweak",
+    "Download"
+  ],
+  "stepsLabel": "How it works",
+  "heroSpecEntity": "entities",
+  "heroSpecRelation": "relations",
+  "heroNote": "Each diagram kind has size limits; the workbench explains when you exceed them.",
+  "channelTip": "After sign-in, open API platform from the account menu to connect your model channel.",
+  "apiPlatform": "API platform",
+  "glyphEntity": "Entity",
+  "glyphRelation": "Rel",
+  "glyphAttr": "Attr",
+  "glyphActor": "Actor",
+  "glyphUsecase": "Use case",
+  "glyphSequence": "Sequence",
+  "glyphFlow": "Flow",
+  "glyphParticipant": "Participants",
+  "glyphMessage": "Messages",
+  "glyphFlowNode": "Nodes",
+  "glyphFlowBranch": "Branches",
+  "demoTitleCourse": "Course system",
+  "demoTitleLibrary": "Library system",
+  "demoTitleLogin": "User login",
+  "demoTitleLeave": "Leave approval",
+  "demoOverview": "E-R overview",
+  "demoUsecase": "Use case",
+  "demoSequence": "Sequence",
+  "demoFlow": "Flowchart",
+  "demoWrite": "Writing",
+  "demoDrawing": "Drawing",
+  "demoGenerate": "Generate",
+  "demoErSentence": "Students may enroll in many courses, and each course may have many students; the enroll link records a grade.",
+  "demoErMarks": [
+    "Students",
+    "courses",
+    "enroll",
+    "grade"
+  ],
+  "demoUcSentence": "Readers may borrow, return, and search holdings; borrow and return include identity checks, and renew extends borrow.",
+  "demoUcMarks": [
+    "Readers",
+    "borrow",
+    "return",
+    "search holdings",
+    "identity checks",
+    "renew"
+  ],
+  "demoSeqSentence": "A user signs in on the front end; the front end asks the backend, which checks the database and returns a token before the UI confirms success.",
+  "demoSeqMarks": [
+    "user",
+    "front end",
+    "backend",
+    "database",
+    "login request",
+    "token"
+  ],
+  "demoFlowSentence": "An employee submits a leave request for approval; if approved it is archived and ends, otherwise they revise and resubmit for another review.",
+  "demoFlowMarks": [
+    "submit",
+    "approval",
+    "archive",
+    "revise",
+    "resubmit"
+  ],
+  "demoSketchCourse": "Course",
+  "demoSketchElective": "Enroll",
+  "demoSketchGrade": "Grade",
+  "demoSketchStudent": "Student",
+  "demoAltOverview": "Sample course E-R overview: student and course linked by enroll, with a grade attribute on the relation",
+  "demoAltUsecase": "Library use-case diagram: reader and librarian linked to borrow, return, and search; borrow/return include identity check",
+  "demoAltSequence": "Login sequence diagram: sync and return messages among user, front end, backend, and database",
+  "demoAltFlow": "Leave-approval flowchart: submit, decide pass/fail, archive on pass, revise and loop on reject",
+  "notationKeySample": "ID",
+  "notationUcSample": "Borrow",
+  "notationSystemSample": "System",
+  "notationMsgSample": "Call",
+  "capsTitle": "One description, many diagram kinds",
+  "capsLead": "From description to figures, then edit and export—one workflow.",
+  "caps": [
+    {
+      "title": "Multiple kinds",
+      "desc": "Switch E-R, use case, sequence, and flowchart in the workbench toolbar."
+    },
+    {
+      "title": "Entity attribute diagrams",
+      "desc": "Each entity gets its own attribute figure; primary keys are underlined."
+    },
+    {
+      "title": "Editable after generation",
+      "desc": "You edit forms, not pixels—then re-layout to refresh the figure."
+    },
+    {
+      "title": "Export & archive",
+      "desc": "Download PNG/SVG; export JSON specs and import them later."
+    }
+  ],
+  "scenesTitle": "Need a prompt? Grab a scene",
+  "scenesLead": "E-R, use-case, sequence, and flowchart scenes—copy the text, or load it straight into the workbench.",
+  "sceneCopy": "Copy description",
+  "sceneCopied": "Copied",
+  "sceneGo": "Paste in workbench →",
+  "sceneLoad": "Load in workbench",
+  "notationTitle": "Notation",
+  "notationLead": "Textbook-style E-R, use case, sequence, and flowchart symbols—ready for course reports.",
+  "notationEr": "E-R",
+  "notationUc": "Use case",
+  "notationSeq": "Sequence",
+  "notationFlow": "Flowchart",
+  "faqTitle": "FAQ",
+  "faqLead": "Limits, diagram kinds, API keys, editing, export, and what we store.",
+  "faq": [
+    {
+      "q": "How large can one system be?",
+      "a": "Each diagram kind has its own caps (e.g. E-R up to 24 entities / 40 relations; use case up to 12 actors / 24 use cases; sequence up to 12 participants / 36 messages; flowchart up to 32 nodes / 64 links). The workbench explains when you exceed them."
+    },
+    {
+      "q": "Which diagrams are supported?",
+      "a": "E-R, UML use case, sequence, and flowchart today. Switch kinds in the workbench toolbar; flowcharts have their own workbench. Try a sample above by kind."
+    },
+    {
+      "q": "How do I connect my own model channel?",
+      "a": "After sign-in, open API platform from the account menu, import a channel, and enter your key. Keys stay in your browser (about 7 days, this tab only, or not saved)—never on our server disk."
+    },
+    {
+      "q": "Can I edit after generation?",
+      "a": "Yes. You edit forms, not pixels—add fields, change keys, tweak cardinality, drag layout, then re-layout."
+    },
+    {
+      "q": "Will exports look blurry in Word?",
+      "a": "Use PNG for documents; use SVG for print or further scaling. Both download under the preview."
+    },
+    {
+      "q": "Is my description stored?",
+      "a": "Descriptions are used only for that generation and are not written to a database. Usage stats count requests and tokens, not the raw text. Specs and figures stay in your browser unless you export them."
+    }
+  ],
+  "notationItems": {
+    "er": [
+      {
+        "fig": "entity",
+        "name": "Entity",
+        "desc": "Rectangle with the entity name"
+      },
+      {
+        "fig": "relation",
+        "name": "Relation",
+        "desc": "Diamond with a verb"
+      },
+      {
+        "fig": "attribute",
+        "name": "Attribute",
+        "desc": "Ellipse linked to entity or relation"
+      },
+      {
+        "fig": "key",
+        "name": "Primary key",
+        "desc": "Attribute name underlined"
+      },
+      {
+        "fig": "cardinality",
+        "name": "Cardinality",
+        "desc": "1, n, m on the connector"
+      }
+    ],
+    "usecase": [
+      {
+        "fig": "actor",
+        "name": "Actor",
+        "desc": "Stick figure for a role"
+      },
+      {
+        "fig": "usecase",
+        "name": "Use case",
+        "desc": "Ellipse with a verb phrase"
+      },
+      {
+        "fig": "boundary",
+        "name": "System boundary",
+        "desc": "Box around system use cases"
+      },
+      {
+        "fig": "association",
+        "name": "Association",
+        "desc": "Solid line actor ↔ use case"
+      },
+      {
+        "fig": "include",
+        "name": "«include»",
+        "desc": "Dashed arrow for inclusion"
+      }
+    ],
+    "sequence": [
+      {
+        "fig": "lifeline",
+        "name": "Lifeline",
+        "desc": "Dashed line under a participant over time"
+      },
+      {
+        "fig": "sync",
+        "name": "Sync message",
+        "desc": "Solid arrow that waits for a reply"
+      },
+      {
+        "fig": "async",
+        "name": "Async message",
+        "desc": "Open arrow that does not wait"
+      },
+      {
+        "fig": "return",
+        "name": "Return",
+        "desc": "Dashed arrow carrying a result"
+      },
+      {
+        "fig": "activation",
+        "name": "Activation",
+        "desc": "Narrow bar on a lifeline while busy"
+      }
+    ],
+    "flow": [
+      {
+        "fig": "flow-start",
+        "name": "Start / End",
+        "desc": "Rounded capsule for entry or exit"
+      },
+      {
+        "fig": "flow-process",
+        "name": "Process",
+        "desc": "Rectangle for a processing step"
+      },
+      {
+        "fig": "flow-decision",
+        "name": "Decision",
+        "desc": "Diamond for a branch condition"
+      },
+      {
+        "fig": "flow-arrow",
+        "name": "Connector",
+        "desc": "Orthogonal polyline, optionally labeled yes/no"
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "library",
+      "kind": "er",
+      "name": "Library loans",
+      "brief": "Loan links carry dates; books belong to a catalog category.",
+      "entities": [
+        "Reader",
+        "Book",
+        "Category"
+      ],
+      "relations": [
+        "Borrow",
+        "Belong"
+      ],
+      "prompt": "A reader can borrow many books, and the same book can be borrowed by different readers over time; each loan records checkout and return dates. Every book belongs to one catalog category.",
+      "figures": 4
+    },
+    {
+      "id": "shop",
+      "kind": "er",
+      "name": "Shop orders",
+      "brief": "Orders and products are many-to-many, with quantity and unit price.",
+      "entities": [
+        "User",
+        "Product",
+        "Order",
+        "Payment"
+      ],
+      "relations": [
+        "Place",
+        "Contain",
+        "Pay"
+      ],
+      "prompt": "A user can place many orders; an order can contain multiple products, each with quantity and unit price. Each order is settled by one payment that records method and time.",
+      "figures": 5
+    },
+    {
+      "id": "hr",
+      "kind": "er",
+      "name": "HR attendance",
+      "brief": "Staff belong to departments; punch and leave are separate entities.",
+      "entities": [
+        "Employee",
+        "Department",
+        "Attendance",
+        "Leave"
+      ],
+      "relations": [
+        "Belong",
+        "Punch",
+        "Apply"
+      ],
+      "prompt": "An employee belongs to one department; a department can have many employees. Daily punches create attendance records with time and status. Employees can submit leave requests with start date, end date, and approval result.",
+      "figures": 5
+    },
+    {
+      "id": "library-uc",
+      "kind": "usecase",
+      "name": "Library use cases",
+      "brief": "Borrow, return, and search; identity checks include; renew extends borrow.",
+      "entities": [
+        "Reader",
+        "Librarian"
+      ],
+      "relations": [
+        "Borrow",
+        "Return",
+        "Search holdings",
+        "Check identity",
+        "Renew"
+      ],
+      "prompt": "A reader can borrow, return, and search holdings. Borrow and return include identity checks; renew extends borrow. A librarian can shelve books and handle fines.",
+      "figures": 1
+    },
+    {
+      "id": "course-uc",
+      "kind": "usecase",
+      "name": "Course use cases",
+      "brief": "Enroll and drop; credit checks include; staff maintain offerings.",
+      "entities": [
+        "Student",
+        "Registrar"
+      ],
+      "relations": [
+        "Enroll",
+        "Drop",
+        "View schedule",
+        "Check credits",
+        "Maintain offerings"
+      ],
+      "prompt": "A student can enroll, drop, and view the schedule. Enrollment includes a credit-limit check. A registrar can maintain course offerings and review late-add requests.",
+      "figures": 1
+    },
+    {
+      "id": "login-seq",
+      "kind": "sequence",
+      "name": "User login",
+      "brief": "Front end requests login; backend checks the database and returns a token.",
+      "entities": [
+        "User",
+        "Front end",
+        "Backend",
+        "Database"
+      ],
+      "relations": [
+        "Enter credentials",
+        "Login request",
+        "Query user",
+        "Return token"
+      ],
+      "prompt": "A user enters credentials on the front end and signs in. The front end sends a login request to the backend; the backend queries the database, returns a token, and the front end shows success.",
+      "figures": 1
+    },
+    {
+      "id": "pay-seq",
+      "kind": "sequence",
+      "name": "Order payment",
+      "brief": "Client pays via gateway; merchant backend records the settlement.",
+      "entities": [
+        "User",
+        "Client",
+        "Payment gateway",
+        "Merchant backend"
+      ],
+      "relations": [
+        "Submit payment",
+        "Charge request",
+        "Credit notice",
+        "Payment success"
+      ],
+      "prompt": "A user submits order payment. The client asks the payment gateway; the gateway notifies the merchant backend to settle, the backend writes the ledger, then returns payment success.",
+      "figures": 1
+    },
+    {
+      "id": "leave-flow",
+      "kind": "flow",
+      "name": "Leave approval",
+      "brief": "Submit for approval; pass archives and ends, reject revises and resubmits.",
+      "entities": [
+        "Start",
+        "Submit",
+        "Approved?",
+        "Archive",
+        "Revise",
+        "End"
+      ],
+      "relations": [
+        "Yes",
+        "No"
+      ],
+      "prompt": "An employee submits a leave request for approval; if approved it is archived and ends, otherwise they revise and resubmit for another review.",
+      "figures": 1
+    },
+    {
+      "id": "order-flow",
+      "kind": "flow",
+      "name": "Order payment flow",
+      "brief": "Choose payment; success ships and ends, failure prompts a retry.",
+      "entities": [
+        "Start",
+        "Place order",
+        "Paid?",
+        "Ship",
+        "Retry pay",
+        "End"
+      ],
+      "relations": [
+        "Success",
+        "Fail"
+      ],
+      "prompt": "A user submits an order and chooses a payment method; on success notify warehouse shipping and end, otherwise prompt to pay again.",
+      "figures": 1
+    }
+  ],
+  "sceneFigures": "figures",
+  "copyError": "Clipboard permission denied. Use “Load in workbench”, or select the scene text manually.",
+  "demoMetaOverview": "Relation has “grade”",
+  "demoMetaUsecase": "include · extend",
+  "demoMetaSequence": "sync · return",
+  "demoMetaFlow": "decision · loopback",
+  "demoFilesAria": "Sample figures",
+  "signedIn": "Signed in",
+  "closeTitle": "Ready when you are",
+  "closeLead": "Open the workbench to describe a system, or start from a sample.",
+  "closeStart": "Start drawing",
+  "closeOpen": "Open workbench",
+  "footNav": "Footer",
+  "footQuickStart": "Quick start",
+  "footWorkbench": "Workbench",
+  "footFeedback": "Feedback",
+  "footLicense": "Apache-2.0",
+  "footLegal": "Figures render in the browser; drafts and channel keys stay on your device by default.",
+  "discovery": {
+    "title": "How did you find Semantic Sand?",
+    "closeAria": "Close survey",
+    "channels": [
+      {
+        "id": "bilibili",
+        "label": "Bilibili"
+      },
+      {
+        "id": "douyin",
+        "label": "Douyin"
+      },
+      {
+        "id": "xiaohongshu",
+        "label": "Xiaohongshu"
+      },
+      {
+        "id": "wechat",
+        "label": "WeChat Channels / Official account"
+      },
+      {
+        "id": "youtube",
+        "label": "YouTube"
+      },
+      {
+        "id": "x",
+        "label": "X (Twitter)"
+      },
+      {
+        "id": "github",
+        "label": "GitHub"
+      },
+      {
+        "id": "ai",
+        "label": "AI suggestion (ChatGPT, DeepSeek, …)"
+      },
+      {
+        "id": "search",
+        "label": "Search / friend referral"
+      },
+      {
+        "id": "other",
+        "label": "Other"
+      }
+    ]
+  },
+  "pageTitle": "Semantic Sand · editable diagrams from natural language"
+}

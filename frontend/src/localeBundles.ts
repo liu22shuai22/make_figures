@@ -1,22 +1,22 @@
-import { appCopy, type AppCopy } from './appLocale'
-import { appLocaleJaPatch } from './appLocaleJaPatch'
+import { appCopy, appJson, buildAppCopy, type AppCopy } from './appLocale'
 import type { Locale } from './locale'
 import { welcomeCopy } from './locale'
 import type { WelcomeCopy } from './locale'
-import { welcomeJaOverrides } from './welcomeJaOverrides'
+import jaApp from './locales/ja/app.json'
+import jaWelcome from './locales/ja/welcome.json'
 import { deepMerge, mapLocaleStrings, toHant } from './localeStrings'
 
 const welcomeZhHant = mapLocaleStrings(welcomeCopy.zh, toHant) as WelcomeCopy
+// 日文是覆盖层：locales/ja/*.json 里没写的条目回退到英文
 const welcomeJa = deepMerge(
   welcomeCopy.en as Record<string, unknown>,
-  welcomeJaOverrides as Record<string, unknown>,
+  jaWelcome as Record<string, unknown>,
 ) as WelcomeCopy
 
 const appZhHant = mapLocaleStrings(appCopy.zh, toHant) as AppCopy
-const appJa = deepMerge(
-  appCopy.en as Record<string, unknown>,
-  appLocaleJaPatch as Record<string, unknown>,
-) as AppCopy
+const appJa = buildAppCopy(
+  deepMerge(appJson.en as Record<string, unknown>, jaApp as Record<string, unknown>),
+)
 
 export function resolveWelcome(locale: Locale): WelcomeCopy {
   switch (locale) {
@@ -27,7 +27,7 @@ export function resolveWelcome(locale: Locale): WelcomeCopy {
     case 'ja':
       return welcomeJa
     default:
-      return welcomeCopy.en as unknown as WelcomeCopy
+      return welcomeCopy.en
   }
 }
 

@@ -1,0 +1,1105 @@
+{
+  "fns": {
+    "api/customEndpointReady": [
+      [
+        "host",
+        "string"
+      ]
+    ],
+    "api/customPagePathHint": [
+      [
+        "path",
+        "string"
+      ]
+    ],
+    "api/customPagePathReady": [
+      [
+        "path",
+        "string"
+      ],
+      [
+        "base",
+        "string"
+      ]
+    ],
+    "api/exportedSecrets": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "api/exportedTemplate": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "api/filledOf3": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "api/foundModels": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "api/imported": [
+      [
+        "mode",
+        "'merge' | 'replace'"
+      ],
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "api/listedModels": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "api/recall": [
+      [
+        "scope",
+        "string"
+      ]
+    ],
+    "api/useOriginalPath": [
+      [
+        "url",
+        "string"
+      ]
+    ],
+    "assistant/cardinalityAlreadySet": [
+      [
+        "target",
+        "string"
+      ],
+      [
+        "card",
+        "string"
+      ]
+    ],
+    "assistant/cardinalityChoice": [
+      [
+        "number",
+        "number"
+      ],
+      [
+        "relation",
+        "string"
+      ],
+      [
+        "target",
+        "string"
+      ],
+      [
+        "previous",
+        "string"
+      ]
+    ],
+    "assistant/cardinalityProposal": [
+      [
+        "relation",
+        "string"
+      ],
+      [
+        "target",
+        "string"
+      ],
+      [
+        "previous",
+        "string"
+      ],
+      [
+        "next",
+        "string"
+      ]
+    ],
+    "assistant/papersOpFailStatus": [
+      [
+        "status",
+        "number"
+      ]
+    ],
+    "assistant/recordHoursAgo": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "assistant/recordMinutesAgo": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "assistant/recordsCount": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "assistant/skillLocate": [
+      [
+        "label",
+        "string"
+      ]
+    ],
+    "assistant/skillsOpFailStatus": [
+      [
+        "status",
+        "number"
+      ]
+    ],
+    "assistant/thinking": [
+      [
+        "seconds",
+        "number"
+      ]
+    ],
+    "assistant/thought": [
+      [
+        "seconds",
+        "number"
+      ]
+    ],
+    "assistant/traceFollowUp": [
+      [
+        "topic",
+        "string"
+      ]
+    ],
+    "assistant/traceSource": [
+      [
+        "source",
+        "string"
+      ]
+    ],
+    "assistant/traceTool": [
+      [
+        "tool",
+        "string"
+      ]
+    ],
+    "assistant/traceTopic": [
+      [
+        "topic",
+        "string"
+      ]
+    ],
+    "auth/cooldown": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "auth/errName": [
+      [
+        "limits",
+        "string"
+      ]
+    ],
+    "auth/errPassword": [
+      [
+        "limits",
+        "string"
+      ]
+    ],
+    "auth/strengthLabel": [
+      [
+        "label",
+        "string"
+      ]
+    ],
+    "channelGenReady": [
+      [
+        "name",
+        "string"
+      ]
+    ],
+    "channelGenWarn": [
+      [
+        "name",
+        "string"
+      ]
+    ],
+    "channelHintReady": [
+      [
+        "name",
+        "string"
+      ]
+    ],
+    "channelHintWarn": [
+      [
+        "name",
+        "string"
+      ]
+    ],
+    "channelOpenNamed": [
+      [
+        "name",
+        "string"
+      ],
+      [
+        "model",
+        "string"
+      ]
+    ],
+    "confirmDelActor": [
+      [
+        "name",
+        "string"
+      ],
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "confirmDelEntity": [
+      [
+        "name",
+        "string"
+      ],
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "confirmDelSeqParticipant": [
+      [
+        "name",
+        "string"
+      ],
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "confirmDelUseCase": [
+      [
+        "name",
+        "string"
+      ],
+      [
+        "parts",
+        "string"
+      ]
+    ],
+    "confirmImportEr": [
+      [
+        "summary",
+        "string"
+      ]
+    ],
+    "confirmImportSeq": [
+      [
+        "summary",
+        "string"
+      ]
+    ],
+    "confirmImportUc": [
+      [
+        "summary",
+        "string"
+      ]
+    ],
+    "confirmReplaceEr": [
+      [
+        "summary",
+        "string"
+      ]
+    ],
+    "confirmReplaceSeq": [
+      [
+        "summary",
+        "string"
+      ]
+    ],
+    "confirmReplaceUc": [
+      [
+        "summary",
+        "string"
+      ]
+    ],
+    "confirmSampleEr": [
+      [
+        "summary",
+        "string"
+      ]
+    ],
+    "confirmSampleSeq": [
+      [
+        "summary",
+        "string"
+      ]
+    ],
+    "confirmSampleUc": [
+      [
+        "summary",
+        "string"
+      ]
+    ],
+    "countEr": [
+      [
+        "e",
+        "number"
+      ],
+      [
+        "r",
+        "number"
+      ]
+    ],
+    "countSeq": [
+      [
+        "p",
+        "number"
+      ],
+      [
+        "m",
+        "number"
+      ]
+    ],
+    "countUc": [
+      [
+        "a",
+        "number"
+      ],
+      [
+        "u",
+        "number"
+      ],
+      [
+        "l",
+        "number"
+      ]
+    ],
+    "describeOver": [
+      [
+        "limit",
+        "number"
+      ],
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "erLimits": [
+      [
+        "e",
+        "number"
+      ],
+      [
+        "r",
+        "number"
+      ],
+      [
+        "a",
+        "number"
+      ],
+      [
+        "name",
+        "number"
+      ]
+    ],
+    "exported": [
+      [
+        "name",
+        "string"
+      ]
+    ],
+    "form/actorLinks": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/actorN": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/attrPkAria": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/attrsCount": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/delActorAria": [
+      [
+        "name",
+        "string | number"
+      ]
+    ],
+    "form/delAttrAria": [
+      [
+        "name",
+        "string | number"
+      ]
+    ],
+    "form/delDepAria": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/delEntityAria": [
+      [
+        "name",
+        "string | number"
+      ]
+    ],
+    "form/delLinkAria": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/delRelationAria": [
+      [
+        "name",
+        "string | number"
+      ]
+    ],
+    "form/delRelAttrAria": [
+      [
+        "name",
+        "string | number"
+      ]
+    ],
+    "form/delSeqMessageAria": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/delSeqParticipantAria": [
+      [
+        "name",
+        "string | number"
+      ]
+    ],
+    "form/delUseCaseAria": [
+      [
+        "name",
+        "string | number"
+      ]
+    ],
+    "form/depN": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/endCardAria": [
+      [
+        "rel",
+        "string | number"
+      ],
+      [
+        "end",
+        "number"
+      ]
+    ],
+    "form/endEntityAria": [
+      [
+        "rel",
+        "string | number"
+      ],
+      [
+        "end",
+        "number"
+      ]
+    ],
+    "form/entityN": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/entityRefs": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/linkN": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/missingEntity": [
+      [
+        "name",
+        "string"
+      ]
+    ],
+    "form/relationN": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/relAttrs": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/reviewEvidence": [
+      [
+        "q",
+        "string"
+      ]
+    ],
+    "form/searchCount": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/searchEntity": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/searchEntityAttr": [
+      [
+        "name",
+        "string"
+      ]
+    ],
+    "form/searchRelation": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/searchRelAttr": [
+      [
+        "name",
+        "string"
+      ]
+    ],
+    "form/useCaseActors": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/useCaseN": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "genErDone": [
+      [
+        "rendered",
+        "boolean"
+      ],
+      [
+        "e",
+        "number"
+      ],
+      [
+        "r",
+        "number"
+      ]
+    ],
+    "genSeqDone": [
+      [
+        "rendered",
+        "boolean"
+      ],
+      [
+        "p",
+        "number"
+      ],
+      [
+        "m",
+        "number"
+      ]
+    ],
+    "genUcDone": [
+      [
+        "rendered",
+        "boolean"
+      ],
+      [
+        "a",
+        "number"
+      ],
+      [
+        "u",
+        "number"
+      ]
+    ],
+    "importBadJson": [
+      [
+        "file",
+        "string"
+      ],
+      [
+        "detail",
+        "string"
+      ]
+    ],
+    "imported": [
+      [
+        "file",
+        "string"
+      ],
+      [
+        "rendered",
+        "boolean"
+      ],
+      [
+        "e",
+        "number"
+      ],
+      [
+        "r",
+        "number"
+      ]
+    ],
+    "importedSeq": [
+      [
+        "file",
+        "string"
+      ],
+      [
+        "rendered",
+        "boolean"
+      ],
+      [
+        "p",
+        "number"
+      ],
+      [
+        "m",
+        "number"
+      ]
+    ],
+    "importedUc": [
+      [
+        "file",
+        "string"
+      ],
+      [
+        "rendered",
+        "boolean"
+      ],
+      [
+        "a",
+        "number"
+      ],
+      [
+        "u",
+        "number"
+      ]
+    ],
+    "issuesLeft": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "issuesLeftEr": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "issuesMore": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "nDeps": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "nLinks": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "pendingConfirm": [
+      [
+        "note",
+        "string"
+      ]
+    ],
+    "preview/attrOf": [
+      [
+        "name",
+        "string"
+      ]
+    ],
+    "preview/changeFormat": [
+      [
+        "f",
+        "string"
+      ]
+    ],
+    "preview/currentFormat": [
+      [
+        "f",
+        "string"
+      ]
+    ],
+    "preview/downloadAllCount": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "preview/figuresCount": [
+      [
+        "n",
+        "number"
+      ],
+      [
+        "time",
+        "string"
+      ]
+    ],
+    "preview/footHint": [
+      [
+        "label",
+        "string"
+      ]
+    ],
+    "preview/moveEntity": [
+      [
+        "name",
+        "string"
+      ]
+    ],
+    "preview/moveMessage": [
+      [
+        "name",
+        "string"
+      ]
+    ],
+    "preview/moveRelation": [
+      [
+        "name",
+        "string"
+      ]
+    ],
+    "preview/planarConflicts": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "preview/planarRefs": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "sampleLoadedEr": [
+      [
+        "rendered",
+        "boolean"
+      ],
+      [
+        "e",
+        "number"
+      ],
+      [
+        "r",
+        "number"
+      ]
+    ],
+    "sampleLoadedSeq": [
+      [
+        "rendered",
+        "boolean"
+      ],
+      [
+        "p",
+        "number"
+      ],
+      [
+        "m",
+        "number"
+      ]
+    ],
+    "sampleLoadedUc": [
+      [
+        "rendered",
+        "boolean"
+      ],
+      [
+        "a",
+        "number"
+      ],
+      [
+        "u",
+        "number"
+      ]
+    ],
+    "sampleLoadedUcDetail": [
+      [
+        "a",
+        "number"
+      ],
+      [
+        "u",
+        "number"
+      ],
+      [
+        "l",
+        "number"
+      ],
+      [
+        "d",
+        "number"
+      ]
+    ],
+    "summaryEr": [
+      [
+        "e",
+        "number"
+      ],
+      [
+        "r",
+        "number"
+      ]
+    ],
+    "summarySeq": [
+      [
+        "p",
+        "number"
+      ],
+      [
+        "m",
+        "number"
+      ]
+    ],
+    "summaryUc": [
+      [
+        "a",
+        "number"
+      ],
+      [
+        "u",
+        "number"
+      ]
+    ],
+    "ucLimits": [
+      [
+        "a",
+        "number"
+      ],
+      [
+        "u",
+        "number"
+      ],
+      [
+        "l",
+        "number"
+      ],
+      [
+        "d",
+        "number"
+      ],
+      [
+        "name",
+        "number"
+      ]
+    ],
+    "usage/calls": [
+      [
+        "n",
+        "string"
+      ]
+    ],
+    "usage/chartAria": [
+      [
+        "days",
+        "number"
+      ]
+    ],
+    "usage/emptyRecent": [
+      [
+        "d",
+        "number"
+      ]
+    ],
+    "usage/meterAria": [
+      [
+        "input",
+        "string"
+      ],
+      [
+        "inputPct",
+        "number"
+      ],
+      [
+        "output",
+        "string"
+      ],
+      [
+        "outputPct",
+        "number"
+      ],
+      [
+        "today",
+        "string"
+      ]
+    ],
+    "usage/peakScale": [
+      [
+        "n",
+        "string"
+      ]
+    ],
+    "usage/peakStory": [
+      [
+        "days",
+        "number"
+      ],
+      [
+        "share",
+        "number"
+      ]
+    ],
+    "usage/recent": [
+      [
+        "d",
+        "number"
+      ]
+    ],
+    "usage/refreshFail": [
+      [
+        "when",
+        "string"
+      ]
+    ],
+    "usage/ringAria": [
+      [
+        "caption",
+        "string"
+      ],
+      [
+        "inputPct",
+        "number"
+      ],
+      [
+        "outputPct",
+        "number"
+      ]
+    ],
+    "usage/shareStory": [
+      [
+        "share",
+        "number"
+      ]
+    ],
+    "usage/todayShareAria": [
+      [
+        "pct",
+        "number"
+      ]
+    ],
+    "usage/unitWan": [
+      [
+        "n",
+        "string"
+      ]
+    ],
+    "usage/unitYi": [
+      [
+        "n",
+        "string"
+      ]
+    ],
+    "usage/unreported": [
+      [
+        "n",
+        "string"
+      ]
+    ],
+    "usage/unreportedCalls": [
+      [
+        "n",
+        "string"
+      ]
+    ],
+    "usage/updated": [
+      [
+        "time",
+        "string"
+      ]
+    ],
+    "usage/volumeAria": [
+      [
+        "input",
+        "string"
+      ],
+      [
+        "inputPct",
+        "number"
+      ],
+      [
+        "output",
+        "string"
+      ],
+      [
+        "outputPct",
+        "number"
+      ],
+      [
+        "tx",
+        "string"
+      ]
+    ],
+    "warnOkEr": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "warnOkUc": [
+      [
+        "n",
+        "number"
+      ]
+    ]
+  },
+  "records": [
+    "assistant/recordStage",
+    "assistant/recordStatus",
+    "assistant/recordTool"
+  ],
+  "codeFns": {
+    "assistant/recordDuration": [
+      [
+        "ms",
+        "number"
+      ]
+    ]
+  }
+}

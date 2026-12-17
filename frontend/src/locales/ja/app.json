@@ -1,0 +1,32 @@
+{
+  "login": "ログイン",
+  "logout": "ログアウト",
+  "goLogin": "ログイン",
+  "backHome": "ホームに戻る",
+  "backWorkbench": "ワークベンチに戻る",
+  "busyLayout": "レイアウト中",
+  "busyGenerate": "生成中",
+  "busyLayoutEllipsis": "レイアウト中…",
+  "busyGenerateEllipsis": "生成中…",
+  "tokenUsage": "トークン使用量",
+  "apiPlatform": "API プラットフォーム",
+  "importJson": "JSON をインポート",
+  "exportJson": "JSON をエクスポート",
+  "actors": "アクター",
+  "useCases": "ユースケース",
+  "entities": "エンティティ",
+  "relations": "関連",
+  "attrs": "属性",
+  "auth": {
+    "tabLogin": "ログイン",
+    "submitLogin": "ログイン",
+    "switchLogin": "ログイン"
+  },
+  "usage": {
+    "title": "トークン使用量"
+  },
+  "api": {
+    "title": "API プラットフォーム",
+    "goLogin": "ログイン"
+  }
+}

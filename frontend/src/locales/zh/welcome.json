@@ -1,0 +1,529 @@
+{
+  "brandName": "Semantic Sand",
+  "brandSub": "自然语言凝成可编辑的结构",
+  "github": "在 GitHub 上查看源码",
+  "topNavLabel": "页面导航",
+  "topNav": [
+    {
+      "label": "工作原理",
+      "target": "welcome-how"
+    },
+    {
+      "label": "能力",
+      "target": "caps-title"
+    },
+    {
+      "label": "场景",
+      "target": "scenes-title"
+    },
+    {
+      "label": "常见问题",
+      "target": "faq-title"
+    },
+    {
+      "label": "文档",
+      "target": "docs"
+    },
+    {
+      "label": "版本发布",
+      "target": "releases"
+    }
+  ],
+  "login": "登录",
+  "logout": "退出登录",
+  "enterWorkbench": "进入工作台",
+  "heroTitleBefore": "用自然语言生成",
+  "heroBrand": "语义沙",
+  "heroSgi": "通向SGI",
+  "heroSub": "描述你的系统，生成可编辑的图，并导出 PNG 或 SVG。",
+  "heroSubLine": "图种在工作台切换，含 E-R、用例、时序与流程图；右侧是示例。",
+  "startDrawing": "开始绘图",
+  "trySample": "体验示例",
+  "tryEr": "E-R 图",
+  "tryUsecase": "用例图",
+  "trySequence": "时序图",
+  "tryFlow": "流程图",
+  "steps": [
+    "描述系统",
+    "核对与微调",
+    "下载图片"
+  ],
+  "stepsLabel": "使用流程",
+  "heroSpecEntity": "实体",
+  "heroSpecRelation": "联系",
+  "heroNote": "图种规模各有上限，超限时工作台会提示原因。",
+  "channelTip": "登录后可在右上角账号菜单打开 API 平台，接通自己的模型渠道。",
+  "apiPlatform": "API 平台",
+  "glyphEntity": "实体",
+  "glyphRelation": "联系",
+  "glyphAttr": "属性",
+  "glyphActor": "参与者",
+  "glyphUsecase": "用例",
+  "glyphSequence": "时序",
+  "glyphFlow": "流程",
+  "glyphParticipant": "参与者",
+  "glyphMessage": "消息",
+  "glyphFlowNode": "节点",
+  "glyphFlowBranch": "分支",
+  "demoTitleCourse": "选课系统",
+  "demoTitleLibrary": "图书借阅系统",
+  "demoTitleLogin": "用户登录",
+  "demoTitleLeave": "请假审批",
+  "demoOverview": "整体 E-R 图",
+  "demoUsecase": "用例图",
+  "demoSequence": "时序图",
+  "demoFlow": "流程图",
+  "demoWrite": "写下描述",
+  "demoDrawing": "正在生成",
+  "demoGenerate": "生成",
+  "demoErSentence": "学生可以选修多门课程，每门课程也可以被多名学生选修，选课时记录成绩。",
+  "demoErMarks": [
+    "学生",
+    "课程",
+    "选修",
+    "成绩"
+  ],
+  "demoUcSentence": "读者可以借书、还书和查询馆藏；借还时要验证身份，续借可作为借书的扩展。",
+  "demoUcMarks": [
+    "读者",
+    "借书",
+    "还书",
+    "查询馆藏",
+    "验证身份",
+    "续借"
+  ],
+  "demoSeqSentence": "用户在前端输入账号密码；前端请求后端，后端查询数据库校验后返回令牌，前端提示登录成功。",
+  "demoSeqMarks": [
+    "用户",
+    "前端",
+    "后端",
+    "数据库",
+    "登录请求",
+    "返回令牌"
+  ],
+  "demoFlowSentence": "员工提交请假申请后进入审批；审批通过则归档备案并结束，驳回则修改后重新提交再走审批。",
+  "demoFlowMarks": [
+    "提交",
+    "审批",
+    "归档",
+    "修改",
+    "重提"
+  ],
+  "demoSketchCourse": "课程",
+  "demoSketchElective": "选修",
+  "demoSketchGrade": "成绩",
+  "demoSketchStudent": "学生",
+  "demoAltOverview": "选课示例生成的整体 E-R 图：学生与课程经「选修」联系相连，联系带「成绩」属性",
+  "demoAltUsecase": "图书借阅用例图：读者与管理员关联借书、还书、查询馆藏；借还含验证身份 include",
+  "demoAltSequence": "用户登录时序图：用户、前端、后端与数据库之间的请求与返回消息",
+  "demoAltFlow": "请假审批流程图：提交申请后判断是否通过，通过则归档结束，驳回则修改后重提",
+  "notationKeySample": "学号",
+  "notationUcSample": "借书",
+  "notationSystemSample": "系统",
+  "notationMsgSample": "请求",
+  "capsTitle": "一次描述，按图种出图",
+  "capsLead": "从描述到成图，再到微调与导出——同一条工作流。",
+  "caps": [
+    {
+      "title": "多种图种",
+      "desc": "工作台顶栏切换 E-R、用例、时序与流程图；描述一次，按当前图种出图。"
+    },
+    {
+      "title": "实体属性图",
+      "desc": "E-R 下每个实体单独出属性图，主键带下划线，字段多也不挤乱整体图。"
+    },
+    {
+      "title": "生成后仍可编辑",
+      "desc": "初稿是表单不是图片：改字段、调关系、拖动布局，再重新排版出图。"
+    },
+    {
+      "title": "导出与存档",
+      "desc": "PNG / SVG 一键下载；规格可导出 JSON，下次直接导入接着改。"
+    }
+  ],
+  "scenesTitle": "不知道怎么写？先拿走一个场景",
+  "scenesLead": "E-R、用例、时序与流程场景都有：可复制描述，或一键载入工作台描述框。",
+  "sceneCopy": "复制这段描述",
+  "sceneCopied": "已复制",
+  "sceneGo": "去工作台粘贴 →",
+  "sceneLoad": "载入工作台",
+  "notationTitle": "图形记法",
+  "notationLead": "E-R、用例、时序与流程图均按教材画法，导出即可贴进课程设计文档。",
+  "notationEr": "E-R 图",
+  "notationUc": "用例图",
+  "notationSeq": "时序图",
+  "notationFlow": "流程图",
+  "faqTitle": "常被问到的问题",
+  "faqLead": "规模、图种、渠道密钥、修改、导出，以及描述会被怎么处理。",
+  "faq": [
+    {
+      "q": "一个系统最多能画多大？",
+      "a": "各图种有各自上限（例如 E-R 最多 24 实体 / 40 联系，用例图最多 12 参与者 / 24 用例，时序图最多 12 参与者 / 36 消息，流程图最多 32 节点 / 64 连线）。超出时工作台会提示具体原因。"
+    },
+    {
+      "q": "支持哪些图？怎么切换？",
+      "a": "当前有 E-R、UML 用例图、时序图与流程图；工作台顶栏切换图种，流程图有独立工作台。本页「体验示例」可按图种载入样例。"
+    },
+    {
+      "q": "怎么接通自己的模型渠道？",
+      "a": "登录后点右上角账号菜单里的「API 平台」，导入渠道并填写密钥。密钥只保存在你的浏览器（可选约 7 天、仅本次或不保存），不会写入服务器磁盘。"
+    },
+    {
+      "q": "生成的图还能改吗？",
+      "a": "能。生成的结果是表单不是图片：加字段、改主键、调基数、拖动位置都可以，改完重新排版即可，不用重新描述一遍。"
+    },
+    {
+      "q": "导出的图放进 Word 会糊吗？",
+      "a": "要贴进文档选 PNG，按当前画布出图，正文里够清晰；要打印或继续放大选 SVG，矢量格式放大到任意尺寸都不失真。两种格式都在预览下方一键下载。"
+    },
+    {
+      "q": "我描述的内容会被保存吗？",
+      "a": "描述只用于这一次生成，不写入数据库；用量页只统计请求数和 token 数量，不保留原文。生成的规格与图只存在于你自己的浏览器里，除非你主动导出。"
+    }
+  ],
+  "notationItems": {
+    "er": [
+      {
+        "fig": "entity",
+        "name": "实体",
+        "desc": "矩形框，框内写实体名"
+      },
+      {
+        "fig": "relation",
+        "name": "联系",
+        "desc": "菱形框，框内写动词"
+      },
+      {
+        "fig": "attribute",
+        "name": "属性",
+        "desc": "椭圆，连在实体或联系上"
+      },
+      {
+        "fig": "key",
+        "name": "主键",
+        "desc": "属性名加下划线"
+      },
+      {
+        "fig": "cardinality",
+        "name": "基数",
+        "desc": "连线上的 1、n、m"
+      }
+    ],
+    "usecase": [
+      {
+        "fig": "actor",
+        "name": "参与者",
+        "desc": "小人符号，表示角色"
+      },
+      {
+        "fig": "usecase",
+        "name": "用例",
+        "desc": "椭圆，框内写动宾短语"
+      },
+      {
+        "fig": "boundary",
+        "name": "系统边界",
+        "desc": "方框围住系统内用例"
+      },
+      {
+        "fig": "association",
+        "name": "关联",
+        "desc": "参与者与用例之间的实线"
+      },
+      {
+        "fig": "include",
+        "name": "«include»",
+        "desc": "虚线箭头，表示包含"
+      }
+    ],
+    "sequence": [
+      {
+        "fig": "lifeline",
+        "name": "生命线",
+        "desc": "参与者下方的虚线，表示存活时间"
+      },
+      {
+        "fig": "sync",
+        "name": "同步消息",
+        "desc": "实线箭头，等待对方处理完再继续"
+      },
+      {
+        "fig": "async",
+        "name": "异步消息",
+        "desc": "开放箭头，发出后不必等待"
+      },
+      {
+        "fig": "return",
+        "name": "返回消息",
+        "desc": "虚线箭头，带回处理结果"
+      },
+      {
+        "fig": "activation",
+        "name": "激活条",
+        "desc": "生命线上的窄矩形，表示正在执行"
+      }
+    ],
+    "flow": [
+      {
+        "fig": "flow-start",
+        "name": "开始 / 结束",
+        "desc": "圆角胶囊，流程的入口或出口"
+      },
+      {
+        "fig": "flow-process",
+        "name": "处理",
+        "desc": "直角矩形，表示处理步骤"
+      },
+      {
+        "fig": "flow-decision",
+        "name": "判断",
+        "desc": "菱形，表示分支条件"
+      },
+      {
+        "fig": "flow-arrow",
+        "name": "连线",
+        "desc": "正交折线，可带是 / 否等标签"
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "library",
+      "kind": "er",
+      "name": "图书借阅",
+      "brief": "借阅联系带借出与归还日期，书本还要归到馆藏分类。",
+      "entities": [
+        "读者",
+        "图书",
+        "分类"
+      ],
+      "relations": [
+        "借阅",
+        "属于"
+      ],
+      "prompt": "读者可以借阅多本图书，同一本图书也可以被不同读者先后借阅，每次借阅要记录借出日期和归还日期；每本图书属于一个馆藏分类。",
+      "figures": 4
+    },
+    {
+      "id": "shop",
+      "kind": "er",
+      "name": "电商订单",
+      "brief": "订单与商品是多对多，还要记数量和成交单价。",
+      "entities": [
+        "用户",
+        "商品",
+        "订单",
+        "支付"
+      ],
+      "relations": [
+        "下单",
+        "包含",
+        "付款"
+      ],
+      "prompt": "用户可以下多个订单，一个订单可以包含多种商品，每件商品要记录购买数量和成交单价；每个订单通过一次支付结清，支付记录支付方式与支付时间。",
+      "figures": 5
+    },
+    {
+      "id": "hr",
+      "kind": "er",
+      "name": "人事考勤",
+      "brief": "员工归属部门，打卡与请假各自成实体。",
+      "entities": [
+        "员工",
+        "部门",
+        "考勤记录",
+        "请假单"
+      ],
+      "relations": [
+        "属于",
+        "打卡",
+        "申请"
+      ],
+      "prompt": "员工隶属于一个部门，每个部门可以有多名员工；员工每天打卡产生考勤记录，记录打卡时间和状态；员工可以提交请假单，请假单记录开始日期、结束日期和审批结果。",
+      "figures": 5
+    },
+    {
+      "id": "library-uc",
+      "kind": "usecase",
+      "name": "图书借阅用例",
+      "brief": "读者借还与查询；借还包含验证身份，续借作为借书扩展。",
+      "entities": [
+        "读者",
+        "管理员"
+      ],
+      "relations": [
+        "借书",
+        "还书",
+        "查询馆藏",
+        "验证身份",
+        "续借"
+      ],
+      "prompt": "读者可以借书、还书和查询馆藏；借还时要验证身份，续借可作为借书的扩展。管理员可以上架图书和办理罚款。",
+      "figures": 1
+    },
+    {
+      "id": "course-uc",
+      "kind": "usecase",
+      "name": "选课用例",
+      "brief": "学生选课退课；选课包含校验学分，管理员维护开课。",
+      "entities": [
+        "学生",
+        "教务员"
+      ],
+      "relations": [
+        "选课",
+        "退课",
+        "查询课表",
+        "校验学分",
+        "维护开课"
+      ],
+      "prompt": "学生可以选课、退课和查询课表；选课时要校验学分是否超限。教务员可以维护开课信息并审核补选申请。",
+      "figures": 1
+    },
+    {
+      "id": "login-seq",
+      "kind": "sequence",
+      "name": "用户登录",
+      "brief": "前端发起登录，后端查库校验后返回令牌。",
+      "entities": [
+        "用户",
+        "前端",
+        "后端",
+        "数据库"
+      ],
+      "relations": [
+        "输入账号密码",
+        "登录请求",
+        "查询用户",
+        "返回令牌"
+      ],
+      "prompt": "用户在前端输入账号密码并登录；前端把登录请求发给后端，后端查询数据库校验用户后返回令牌，前端再提示登录成功。",
+      "figures": 1
+    },
+    {
+      "id": "pay-seq",
+      "kind": "sequence",
+      "name": "订单支付",
+      "brief": "客户端经支付网关通知商户入账，写库后回执成功。",
+      "entities": [
+        "用户",
+        "客户端",
+        "支付网关",
+        "商户后端"
+      ],
+      "relations": [
+        "提交支付",
+        "扣款请求",
+        "入账通知",
+        "支付成功"
+      ],
+      "prompt": "用户提交订单支付：客户端请求支付网关，网关通知商户后端入账，后端写库后返回支付成功。",
+      "figures": 1
+    },
+    {
+      "id": "leave-flow",
+      "kind": "flow",
+      "name": "请假审批",
+      "brief": "提交后进入审批；通过则归档结束，驳回则修改后重提。",
+      "entities": [
+        "开始",
+        "提交申请",
+        "审批通过？",
+        "归档备案",
+        "修改后重提",
+        "结束"
+      ],
+      "relations": [
+        "是",
+        "否"
+      ],
+      "prompt": "员工提交请假申请后进入审批；审批通过则归档备案并结束，驳回则修改后重新提交再走审批。",
+      "figures": 1
+    },
+    {
+      "id": "order-flow",
+      "kind": "flow",
+      "name": "下单支付",
+      "brief": "选支付方式后成功则发货结束，失败则提示重试。",
+      "entities": [
+        "开始",
+        "提交订单",
+        "支付成功？",
+        "通知发货",
+        "重新支付",
+        "结束"
+      ],
+      "relations": [
+        "成功",
+        "失败"
+      ],
+      "prompt": "用户提交订单后选择支付方式；支付成功则通知仓库发货并结束，失败则提示重新支付。",
+      "figures": 1
+    }
+  ],
+  "sceneFigures": "张图",
+  "copyError": "浏览器没允许自动复制。可改用「载入工作台」，或手动全选场景描述后再复制。",
+  "demoMetaOverview": "联系带「成绩」属性",
+  "demoMetaUsecase": "include · extend",
+  "demoMetaSequence": "同步 · 返回",
+  "demoMetaFlow": "判断 · 回边",
+  "demoFilesAria": "示例生成的图",
+  "signedIn": "已登录",
+  "closeTitle": "准备好了就动手",
+  "closeLead": "进工作台描述系统，或先载入一个示例。",
+  "closeStart": "开始绘图",
+  "closeOpen": "进入工作台",
+  "footNav": "页脚导航",
+  "footQuickStart": "快速上手",
+  "footWorkbench": "工作台",
+  "footFeedback": "问题反馈",
+  "footLicense": "Apache-2.0",
+  "footLegal": "图在浏览器生成；草稿与渠道密钥默认只留在本机。",
+  "discovery": {
+    "title": "你是怎么发现 语义沙 的？",
+    "closeAria": "关闭问卷",
+    "channels": [
+      {
+        "id": "bilibili",
+        "label": "B 站"
+      },
+      {
+        "id": "douyin",
+        "label": "抖音"
+      },
+      {
+        "id": "xiaohongshu",
+        "label": "小红书"
+      },
+      {
+        "id": "wechat",
+        "label": "微信视频号 / 公众号"
+      },
+      {
+        "id": "youtube",
+        "label": "YouTube"
+      },
+      {
+        "id": "x",
+        "label": "X（Twitter）"
+      },
+      {
+        "id": "github",
+        "label": "GitHub"
+      },
+      {
+        "id": "ai",
+        "label": "AI 推荐（ChatGPT / DeepSeek 等）"
+      },
+      {
+        "id": "search",
+        "label": "搜索 / 朋友推荐"
+      },
+      {
+        "id": "other",
+        "label": "其他"
+      }
+    ]
+  },
+  "pageTitle": "Semantic Sand · 自然语言凝成可编辑的结构"
+}
