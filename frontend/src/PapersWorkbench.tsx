@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import BrandMark from './components/BrandMark'
 import DiagramKindSwitch from './components/DiagramKindSwitch'
 import { useLocale } from './LocaleContext'
-import { uiText } from './localeStrings'
 import type { DiagramKind } from './types'
 
 type EditorMode = 'write' | 'preview' | 'split'
@@ -86,7 +85,7 @@ export default function PapersWorkbench({
   onChannel: () => void
   onBack: () => void
 }) {
-  const { locale, app: t } = useLocale()
+  const { app: t } = useLocale()
   const copy = t.assistant
   const [papers, setPapers] = useState<PaperSummary[]>([])
   const [current, setCurrent] = useState<PaperDoc | null>(null)
@@ -316,9 +315,7 @@ export default function PapersWorkbench({
   }
 
   const rendered = useMemo(() => previewHtml(body), [body])
-  const subtitle = locale === 'zh'
-    ? '写论文、改大纲、导出 Word —— 与图工作台同一账号'
-    : 'Draft papers, revise outlines, export Word — same account as diagrams'
+  const subtitle = t.papers.draftPapersReviseOutlinesExportWord
 
   return (
     <div className="app papers-wb" data-testid="papers-workbench">
@@ -335,7 +332,7 @@ export default function PapersWorkbench({
         >
           <BrandMark />
           <div className="brand-text">
-            <h1>{uiText(locale, '文稿工作台', 'Papers workbench')}</h1>
+            <h1>{t.papers.papersWorkbench}</h1>
             <p>{subtitle}</p>
           </div>
         </a>
@@ -391,7 +388,7 @@ export default function PapersWorkbench({
           <div className="papers-wb-shell">
             <aside className="panel papers-wb-side" aria-label={copy.tabPapers}>
               <div className="panel-head">
-                <h2>{uiText(locale, '文稿库', 'Library')}</h2>
+                <h2>{t.papers.library}</h2>
                 <div className="panel-tools">
                   <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void createPaper()}>
                     {copy.papersNew}
@@ -403,13 +400,11 @@ export default function PapersWorkbench({
                   className="input"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder={uiText(locale, '搜索标题…', 'Search titles…')}
-                  aria-label={uiText(locale, '搜索文稿', 'Search papers')}
+                  placeholder={t.papers.searchTitles}
+                  aria-label={t.papers.searchPapers}
                 />
                 <p className="papers-wb-side-meta muted">
-                  {locale === 'zh'
-                    ? `${filtered.length} / ${papers.length} 篇`
-                    : `${filtered.length} / ${papers.length}`}
+                  {t.papers.countOfTotal(filtered.length, papers.length)}
                 </p>
                 {!papers.length ? <p className="muted papers-wb-empty">{copy.papersEmpty}</p> : null}
                 <ul className="papers-wb-list">
@@ -456,11 +451,11 @@ export default function PapersWorkbench({
                       aria-label={copy.papersTitle}
                     />
                     <div className="panel-tools">
-                      <div className="papers-wb-mode" role="group" aria-label={uiText(locale, '编辑模式', 'Editor mode')}>
+                      <div className="papers-wb-mode" role="group" aria-label={t.papers.editorMode}>
                         {([
-                          ['write', uiText(locale, '编辑', 'Write')],
-                          ['split', uiText(locale, '分栏', 'Split')],
-                          ['preview', uiText(locale, '预览', 'Preview')],
+                          ['write', t.papers.write],
+                          ['split', t.papers.split],
+                          ['preview', t.papers.preview],
                         ] as const).map(([id, label]) => (
                           <button
                             key={id}
@@ -517,9 +512,7 @@ export default function PapersWorkbench({
                         }}
                         aria-label={copy.papersBody}
                         placeholder={
-                          locale === 'zh'
-                            ? '在此写 Markdown 正文…（Ctrl/Cmd+S 保存）'
-                            : 'Write Markdown here… (Ctrl/Cmd+S to save)'
+                          t.papers.writeMarkdownHereCtrlCmdS
                         }
                       />
                     ) : null}
@@ -536,13 +529,13 @@ export default function PapersWorkbench({
                   <footer className="papers-wb-foot">
                     <span className={dirty ? 'papers-wb-dirty' : 'muted'}>
                       {dirty
-                        ? (uiText(locale, '未保存更改', 'Unsaved changes'))
+                        ? (t.papers.unsavedChanges)
                         : savedFlash
-                          ? (uiText(locale, '已保存', 'Saved'))
-                          : (uiText(locale, '已与服务器同步', 'Synced'))}
+                          ? (t.papers.saved)
+                          : (t.papers.synced)}
                     </span>
                     <span className="muted">
-                      {body.length} {uiText(locale, '字', 'chars')}
+                      {body.length} {t.papers.chars}
                       {' · '}
                       {current.updated_at.slice(0, 19).replace('T', ' ')}
                     </span>

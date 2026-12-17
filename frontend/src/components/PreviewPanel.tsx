@@ -77,7 +77,7 @@ export default function PreviewPanel({
   onLogin,
   diagramKind = 'er',
 }: PreviewPanelProps) {
-  const { locale, app } = useLocale()
+  const { app } = useLocale()
   const p = app.preview
   const [broken, setBroken] = useState<string | null>(null)
   const [loaded, setLoaded] = useState<string | null>(null)
@@ -133,7 +133,7 @@ export default function PreviewPanel({
   const showOverlay = adjustingOverview && canAdjust && loaded === result?.overview.url
 
   const timeText = result
-    ? new Date(result.renderedAt).toLocaleTimeString(locale === 'en' ? 'en-US' : 'zh-CN', {
+    ? new Date(result.renderedAt).toLocaleTimeString(app.previewPanel.enUs, {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
@@ -143,13 +143,13 @@ export default function PreviewPanel({
   return (
     <section className="panel preview" id="preview-panel">
       <div className="foot-settings" style={{ padding: '10px 14px' }}>
-        <label className="canvas-ratio">{locale === 'zh' ? '字体' : 'Font'}
+        <label className="canvas-ratio">{app.previewPanel.font}
           <select value={renderStyle.font} disabled={loading || generating || fontOptions.length === 0}
             onChange={event => onStyleChange({ ...renderStyle, font: event.target.value as RenderStyle['font'] })}>
             {fontOptions.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>
         </label>
-        <label className="canvas-ratio">{locale === 'zh' ? '字号' : 'Font size'}
+        <label className="canvas-ratio">{app.previewPanel.fontSize}
           <select value={renderStyle.fontSize} disabled={loading || generating}
             onChange={event => onStyleChange({ ...renderStyle, fontSize: Number(event.target.value) })}>
             {[[9, '小五 · 9 pt'], [10.5, '五号 · 10.5 pt'], [12, '小四 · 12 pt'],
@@ -157,14 +157,14 @@ export default function PreviewPanel({
               .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <label className="canvas-ratio">{locale === 'zh' ? '线宽' : 'Line width'}
+        <label className="canvas-ratio">{app.previewPanel.lineWidth}
           <select value={renderStyle.lineWidth} disabled={loading || generating}
             onChange={event => onStyleChange({ ...renderStyle, lineWidth: Number(event.target.value) })}>
             {[0.25, 0.5, 0.75, 1, 1.5, 2].map(value => <option key={value} value={value}>{value} pt</option>)}
           </select>
         </label>
         {stylePending && <button type="button" className="btn btn-sm" disabled={loading || generating || blocked}
-          onClick={onRender}>{locale === 'zh' ? '应用样式' : 'Apply style'}</button>}
+          onClick={onRender}>{app.previewPanel.applyStyle}</button>}
       </div>
       <div className="preview-head">
         <div className="tabs" role="tablist" aria-label={p.tabsAria}>
@@ -190,7 +190,7 @@ export default function PreviewPanel({
               data-testid="usecase-layout-quality"
               title={`line ${useCaseQuality.lineConflicts} · box ${useCaseQuality.boxHits} · overlap ${useCaseQuality.overlaps} · label ${useCaseQuality.labelConflicts}`}
             >
-              {useCaseConflicts ? p.conflictDrag : knownClean(useCaseQuality) ? p.routedOk : (locale === 'zh' ? '排版质量未确认' : 'Layout quality unknown')}
+              {useCaseConflicts ? p.conflictDrag : knownClean(useCaseQuality) ? p.routedOk : (app.previewPanel.layoutQualityUnknown)}
             </span>
           )}
           {activeKey === 'overview' && quality && (
@@ -495,13 +495,13 @@ export default function PreviewPanel({
               <div className="foot-download">
                 <button type="button" className="btn btn-sm"
                   disabled={!active || loading || generating || stale || !loggedIn}
-                  title={stale ? (locale === 'zh' ? '请先重新排版以应用当前修改' : 'Apply edits by laying out first') : undefined}
+                  title={stale ? (app.previewPanel.applyEditsByLayingOutFirst) : undefined}
                   onClick={() => onVectorExport('pdf', false)}>
-                  {locale === 'zh' ? '导出当前 PDF' : 'Export current PDF'}
+                  {app.previewPanel.exportCurrentPdf}
                 </button>
                 {total > 1 && <button type="button" className="link-btn"
                   disabled={loading || generating || stale || !loggedIn} onClick={() => onVectorExport('pdf', true)}>
-                  {locale === 'zh' ? '全部 PDF' : 'All PDF'}
+                  {app.previewPanel.allPdf}
                 </button>}
                 <button
                   type="button"

@@ -4,7 +4,6 @@ import { flowDraftKey } from './brandStorage'
 import CanvasRatioSelect from './components/CanvasRatioSelect'
 import WorkbenchTopbar from './components/WorkbenchTopbar'
 import { useLocale } from './LocaleContext'
-import { uiText } from './localeStrings'
 import { fetchProviders, type ProviderPublic } from './providersApi'
 import { CANVAS_RATIOS, DEFAULT_RENDER_STYLE, type CanvasRatio, type DiagramKind, type FlowWorkbenchCommand, type ImageFormat, type RenderStyle } from './types'
 
@@ -12,20 +11,6 @@ import { layoutFlowFixed, textWidth, type FlowLayout, type FlowPositions } from 
 import { asFlowSpec, type FlowSpec, type FlowNode, type FlowEdge, type NodeKind } from './flowSpec'
 
 const FLOW_LIMITS = { nodes: 32, edges: 64, label: 24, title: 80, describe: 4000 } as const
-
-const NODE_KIND_LABELS_ZH: Record<NodeKind, string> = {
-  start: '开始',
-  process: '处理',
-  decision: '判断',
-  end: '结束',
-}
-
-const NODE_KIND_LABELS_EN: Record<NodeKind, string> = {
-  start: 'Start',
-  process: 'Process',
-  decision: 'Decision',
-  end: 'End',
-}
 
 const FONT_CSS: Record<string, string> = {
   simsun: 'SimSun, Songti SC, serif',
@@ -353,7 +338,7 @@ export default function FlowWorkbench({
   onPapers,
 }: FlowWorkbenchProps) {
   const { locale, app: t } = useLocale()
-  const kindLabels = locale === 'zh' ? NODE_KIND_LABELS_ZH : NODE_KIND_LABELS_EN
+  const kindLabels: Record<NodeKind, string> = t.flow.nodeKinds
   const [savedDraft] = useState(() => readFlowDraft(username))
   const [flow, setFlow] = useState<FlowSpec>(() => savedDraft?.spec ?? EMPTY_FLOW)
   const [describe, setDescribe] = useState(() => savedDraft?.describe ?? '')
@@ -381,7 +366,7 @@ export default function FlowWorkbench({
         ...(positionsById ? { positionsById } : {}),
       }))
     } catch {
-      setError(uiText(locale, '本地草稿保存失败，请导出 JSON 备份。', 'Could not save the draft locally. Export JSON as a backup.'))
+      setError(t.flow.couldNotSaveTheDraftLocally)
     }
   }, [username, flow, describe, renderStyle, ratio, format, positionsById, locale])
   const emptyDraft = isEmptyFlow(flow)
@@ -392,10 +377,8 @@ export default function FlowWorkbench({
 
   const countLabel = useMemo(
     () =>
-      locale === 'zh'
-        ? `${flow.nodes.length} 节点 · ${flow.edges.length} 连线`
-        : `${flow.nodes.length} nodes · ${flow.edges.length} links`,
-    [flow.edges.length, flow.nodes.length, locale],
+      t.flow.countLabel(flow.nodes.length, flow.edges.length),
+    [flow.edges.length, flow.nodes.length, t],
   )
 
   const refreshActiveChannel = useCallback(async () => {
@@ -438,18 +421,15 @@ export default function FlowWorkbench({
   const countLabelRef = useRef(countLabel)
   countLabelRef.current = countLabel
 
-  const confirmReplaceFlow = (messageZh: string, messageEn: string) => {
+  const confirmReplaceFlow = (message: string) => {
     if (isEmptyFlow(flowRef.current)) return true
-    return window.confirm(locale === 'zh' ? messageZh : messageEn)
+    return window.confirm(message)
   }
 
   useEffect(() => {
     if (!command) return
     if (command.type === 'sample') {
-      const ok = confirmReplaceFlow(
-        `用请假审批样例替换当前草稿？当前草稿有 ${countLabelRef.current}，替换后无法撤销。`,
-        `Replace the current draft with the leave-approval sample? Current draft has ${countLabelRef.current}.`,
-      )
+      const ok = confirmReplaceFlow(t.flow.confirmReplaceSample(countLabelRef.current))
       if (!ok) return
       setFlow(SAMPLE_FLOW)
       setDescribe(SAMPLE_DESCRIBE)
@@ -458,11 +438,9 @@ export default function FlowWorkbench({
       setManualOpen(true)
       setError(null)
       setNotice({
-        title: uiText(locale, '已载入请假审批样例', 'Leave-approval sample loaded'),
+        title: t.flow.leaveApprovalSampleLoaded,
         items: [
-          locale === 'zh'
-            ? `${SAMPLE_FLOW.nodes.length} 个节点、${SAMPLE_FLOW.edges.length} 条连线`
-            : `${SAMPLE_FLOW.nodes.length} nodes, ${SAMPLE_FLOW.edges.length} links`,
+          t.flow.sampleHint(SAMPLE_FLOW.nodes.length, SAMPLE_FLOW.edges.length),
         ],
       })
       return
@@ -478,16 +456,14 @@ export default function FlowWorkbench({
   const starters = [
     {
       id: 'leave',
-      label: uiText(locale, '请假审批', 'Leave approval'),
+      label: t.flow.leaveApproval,
       text: SAMPLE_DESCRIBE,
     },
     {
       id: 'order',
-      label: uiText(locale, '下单支付', 'Order payment'),
+      label: t.flow.orderPayment,
       text:
-        locale === 'zh'
-          ? '用户提交订单后选择支付方式；支付成功则通知仓库发货并结束，失败则提示重新支付。'
-          : 'User submits an order and chooses payment; on success notify warehouse shipping, otherwise retry payment.',
+        t.flow.userSubmitsAnOrderAndChooses,
     },
   ]
 
@@ -514,10 +490,7 @@ export default function FlowWorkbench({
   }
 
   function loadSample() {
-    if (!confirmReplaceFlow(
-      `用请假审批样例替换当前草稿？当前草稿有 ${countLabel}，替换后无法撤销。`,
-      `Replace the current draft with the leave-approval sample? Current draft has ${countLabel}.`,
-    )) return
+    if (!confirmReplaceFlow(t.flow.confirmReplaceSample(countLabel))) return
     setFlow(SAMPLE_FLOW)
     setDescribe(SAMPLE_DESCRIBE)
     setPositionsById(undefined)
@@ -525,15 +498,13 @@ export default function FlowWorkbench({
     setManualOpen(true)
     setError(null)
     setNotice({
-      title: uiText(locale, '已载入请假审批样例', 'Leave-approval sample loaded'),
+      title: t.flow.leaveApprovalSampleLoaded,
       items: [countSampleHint(SAMPLE_FLOW)],
     })
   }
 
   function countSampleHint(spec: FlowSpec) {
-    return locale === 'zh'
-      ? `${spec.nodes.length} 个节点、${spec.edges.length} 条连线`
-      : `${spec.nodes.length} nodes, ${spec.edges.length} links`
+    return t.flow.sampleHint(spec.nodes.length, spec.edges.length)
   }
 
   function handleExport() {
@@ -543,9 +514,9 @@ export default function FlowWorkbench({
       nodes: flow.nodes,
       edges: flow.edges,
     }
-    const name = (flow.title.trim() || (uiText(locale, '流程图', 'flowchart'))).replace(/[\\/:*?"<>|]+/g, '_')
+    const name = (flow.title.trim() || (t.flow.flowchart)).replace(/[\\/:*?"<>|]+/g, '_')
     saveBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `${name}.json`)
-    setNotice({ title: locale === 'zh' ? `已导出 ${name}.json` : `Exported ${name}.json` })
+    setNotice({ title: t.flow.exportedFile(name) })
   }
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -557,11 +528,8 @@ export default function FlowWorkbench({
       const parsed = JSON.parse(text) as unknown
       const object = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null
       const incoming = asFlowSpec(object)
-      if (!incoming) throw new Error(uiText(locale, '流程图规格无法使用。', 'Flowchart spec is invalid.'))
-      const ok = confirmReplaceFlow(
-        `用导入的 JSON 替换当前草稿？当前草稿有 ${countLabel}，替换后无法撤销。`,
-        `Replace the current draft with the imported JSON? Current draft has ${countLabel}.`,
-      )
+      if (!incoming) throw new Error(t.flow.flowchartSpecIsInvalid)
+      const ok = confirmReplaceFlow(t.flow.confirmReplaceImported(countLabel))
       if (!ok) return
       setFlow(incoming)
       setPositionsById(undefined)
@@ -569,7 +537,7 @@ export default function FlowWorkbench({
       setManualOpen(true)
       setError(null)
       setNotice({
-        title: locale === 'zh' ? `已导入 ${file.name}` : `Imported ${file.name}`,
+        title: t.flow.importedFile(file.name),
         items: [countSampleHint(incoming)],
       })
     } catch (caught) {
@@ -582,10 +550,7 @@ export default function FlowWorkbench({
       if (!token) onLogin()
       return
     }
-    const ok = confirmReplaceFlow(
-      `新流程图生成后将替换当前草稿（${countLabel}）。要继续生成吗？`,
-      `Replace the current draft (${countLabel}) with a newly generated flowchart?`,
-    )
+    const ok = confirmReplaceFlow(t.flow.confirmReplaceGenerate(countLabel))
     if (!ok) return
     const controller = new AbortController()
     abortRef.current = controller
@@ -596,13 +561,13 @@ export default function FlowWorkbench({
       const result = await generateFlowSpec(describe, token, controller.signal)
       if (controller.signal.aborted) return
       const spec = asFlowSpec(result.spec)
-      if (!spec) throw new Error(uiText(locale, '返回的流程图规格无效', 'Invalid flowchart spec'))
+      if (!spec) throw new Error(t.flow.invalidFlowchartSpec)
       setFlow(spec)
       setPositionsById(undefined)
       setAdjusting(false)
       setManualOpen(true)
       setNotice({
-        title: uiText(locale, '流程图规格已生成', 'Flowchart spec generated'),
+        title: t.flow.flowchartSpecGenerated,
         items: [countSampleHint(spec)],
       })
     } catch (caught) {
@@ -617,7 +582,7 @@ export default function FlowWorkbench({
 
   async function download(target: ImageFormat = format) {
     if (!svgRef.current || emptyDraft || svgRef.current.dataset.layoutReady !== 'true') return
-    const name = (flow.title.trim() || (uiText(locale, '流程图', 'flowchart'))).replace(/[\\/:*?"<>|]+/g, '_')
+    const name = (flow.title.trim() || (t.flow.flowchart)).replace(/[\\/:*?"<>|]+/g, '_')
     const blob = new Blob([new XMLSerializer().serializeToString(svgRef.current)], {
       type: 'image/svg+xml;charset=utf-8',
     })
@@ -648,7 +613,7 @@ export default function FlowWorkbench({
         }, 'image/png')
       })
     } catch {
-      setError(uiText(locale, 'PNG 导出失败', 'PNG export failed'))
+      setError(t.flow.pngExportFailed)
     } finally {
       URL.revokeObjectURL(url)
     }
@@ -682,7 +647,7 @@ export default function FlowWorkbench({
           {error ? (
             <div className="banner banner-error" role="alert" data-testid="error-banner">
               <div className="banner-body">
-                <strong>{uiText(locale, '生成没有完成', 'Generation failed')}</strong>
+                <strong>{t.flow.generationFailed}</strong>
                 <p className="banner-text">{error}</p>
               </div>
               <button type="button" className="icon-btn" onClick={() => setError(null)} aria-label={t.closeError}>
@@ -740,7 +705,7 @@ export default function FlowWorkbench({
             <div className="panel-body">
               <section className={`describe${busy ? ' is-busy' : ''}`} aria-labelledby="flow-describe-title" aria-busy={busy}>
                 <div className="describe-head">
-                  <h3 id="flow-describe-title">{uiText(locale, '描述业务流程', 'Describe the process')}</h3>
+                  <h3 id="flow-describe-title">{t.flow.describeTheProcess}</h3>
                   {busy ? (
                     <span className="describe-status" data-testid="describe-status">
                       <span className="spinner spinner-sm spinner-accent" aria-hidden="true" />
@@ -767,9 +732,7 @@ export default function FlowWorkbench({
                   value={describe}
                   maxLength={FLOW_LIMITS.describe}
                   placeholder={
-                    locale === 'zh'
-                      ? '例如：员工提交申请，审批通过后归档，驳回后修改并重新提交。'
-                      : 'e.g. Employee submits a request; approve to archive, reject to revise and resubmit.'
+                    t.flow.eGEmployeeSubmitsARequest
                   }
                   onChange={(event) => setDescribe(event.target.value)}
                   disabled={busy}
@@ -797,7 +760,7 @@ export default function FlowWorkbench({
                       disabled={busy}
                       data-testid="load-sample"
                     >
-                      {uiText(locale, '请假审批样例', 'Leave sample')}
+                      {t.flow.leaveSample}
                     </button>
                   </div>
                 )}
@@ -818,12 +781,8 @@ export default function FlowWorkbench({
                       !loggedIn
                         ? t.describe.loginToGen
                         : emptyDraft
-                          ? locale === 'zh'
-                            ? '生成流程图规格'
-                            : 'Generate flowchart spec'
-                          : locale === 'zh'
-                            ? '用新描述替换当前草稿'
-                            : 'Replace draft with a new description'
+                          ? t.flow.generateFlowchartSpec
+                          : t.flow.replaceDraftWithANewDescription
                     }
                   >
                     {busy ? (
@@ -834,16 +793,8 @@ export default function FlowWorkbench({
                     ) : !loggedIn ? (
                       t.describe.loginThenGen
                     ) : emptyDraft ? (
-                      locale === 'zh' ? (
-                        '生成流程图'
-                      ) : (
-                        'Generate flowchart'
-                      )
-                    ) : locale === 'zh' ? (
-                      '重新生成流程图'
-                    ) : (
-                      'Regenerate flowchart'
-                    )}
+                      t.flow.generateFlowchart
+                    ) : t.flow.regenerateFlowchart}
                   </button>
                 </div>
               </section>
@@ -851,7 +802,7 @@ export default function FlowWorkbench({
               {cold ? (
                 <div className="cold-manual">
                   <button type="button" className="link-btn" onClick={() => setManualOpen(true)} data-testid="open-manual-edit">
-                    {uiText(locale, '或手动添加节点 / 连线', 'Or add nodes / links manually')}
+                    {t.flow.orAddNodesLinksManually}
                   </button>
                 </div>
               ) : (
@@ -862,7 +813,7 @@ export default function FlowWorkbench({
                       className="input"
                       value={flow.title}
                       maxLength={FLOW_LIMITS.title}
-                      placeholder={uiText(locale, '如：请假审批', 'e.g. Leave approval')}
+                      placeholder={t.flow.eGLeaveApproval}
                       onChange={(event) => setFlow((current) => ({ ...current, title: event.target.value }))}
                       data-testid="flow-title-input"
                     />
@@ -870,7 +821,7 @@ export default function FlowWorkbench({
 
                   <div className="section-head">
                     <h3>
-                      {uiText(locale, '节点', 'Nodes')} <span className="count">{flow.nodes.length}</span>
+                      {t.flow.nodes} <span className="count">{flow.nodes.length}</span>
                     </h3>
                     <button
                       type="button"
@@ -883,7 +834,7 @@ export default function FlowWorkbench({
                             ...current.nodes,
                             {
                               id: uid('node'),
-                              label: uiText(locale, '新步骤', 'New step'),
+                              label: t.flow.newStep,
                               type: 'process',
                             },
                           ],
@@ -891,13 +842,13 @@ export default function FlowWorkbench({
                       }
                       data-testid="add-flow-node"
                     >
-                      {uiText(locale, '+ 添加节点', '+ Add node')}
+                      {t.flow.addNode}
                     </button>
                   </div>
 
                   {flow.nodes.length === 0 ? (
                     <p className="hint spec-empty">
-                      {uiText(locale, '添加节点，或载入请假审批样例。', 'Add nodes, or load the leave sample.')}
+                      {t.flow.addNodesOrLoadTheLeave}
                     </p>
                   ) : (
                     <div className="card-list">
@@ -905,7 +856,7 @@ export default function FlowWorkbench({
                         <article key={node.id} className="card" data-testid={`flow-node-${index}`}>
                           <div className="card-head">
                             <span className="card-index">
-                              {locale === 'zh' ? `节点 ${index + 1}` : `Node ${index + 1}`}
+                              {t.flow.nodeNumber(index + 1)}
                             </span>
                             <button
                               type="button"
@@ -913,9 +864,7 @@ export default function FlowWorkbench({
                               disabled={busy}
                               onClick={() => removeNode(node.id)}
                               aria-label={
-                                locale === 'zh'
-                                  ? `删除节点 ${node.label || index + 1}`
-                                  : `Delete node ${node.label || index + 1}`
+                                t.flow.deleteNode(node.label || index + 1)
                               }
                             >
                               ×
@@ -923,7 +872,7 @@ export default function FlowWorkbench({
                           </div>
                           <div className="card-row">
                             <label className="field">
-                              <span className="field-label">{uiText(locale, '类型', 'Type')}</span>
+                              <span className="field-label">{t.flow.type}</span>
                               <select
                                 className="input"
                                 value={node.type}
@@ -938,7 +887,7 @@ export default function FlowWorkbench({
                               </select>
                             </label>
                             <label className="field grow">
-                              <span className="field-label">{uiText(locale, '名称', 'Label')}</span>
+                              <span className="field-label">{t.flow.label}</span>
                               <input
                                 className="input"
                                 value={node.label}
@@ -955,7 +904,7 @@ export default function FlowWorkbench({
 
                   <div className="section-head">
                     <h3>
-                      {uiText(locale, '连线', 'Links')} <span className="count">{flow.edges.length}</span>
+                      {t.flow.links} <span className="count">{flow.edges.length}</span>
                     </h3>
                     <button
                       type="button"
@@ -972,17 +921,17 @@ export default function FlowWorkbench({
                       }
                       data-testid="add-flow-edge"
                     >
-                      {uiText(locale, '+ 添加连线', '+ Add link')}
+                      {t.flow.addLink}
                     </button>
                   </div>
 
                   {flow.nodes.length < 2 ? (
                     <p className="hint spec-empty">
-                      {uiText(locale, '至少需要 2 个节点才能连线。', 'Need at least 2 nodes to add links.')}
+                      {t.flow.needAtLeast2NodesTo}
                     </p>
                   ) : flow.edges.length === 0 ? (
                     <p className="hint spec-empty">
-                      {uiText(locale, '把节点按业务顺序连起来。', 'Connect nodes in process order.')}
+                      {t.flow.connectNodesInProcessOrder}
                     </p>
                   ) : (
                     <div className="card-list">
@@ -990,7 +939,7 @@ export default function FlowWorkbench({
                         <article key={`${edge.from}-${edge.to}-${index}`} className="card" data-testid={`flow-edge-${index}`}>
                           <div className="card-head">
                             <span className="card-index">
-                              {locale === 'zh' ? `连线 ${index + 1}` : `Link ${index + 1}`}
+                              {t.flow.linkNumber(index + 1)}
                             </span>
                             <button
                               type="button"
@@ -1002,14 +951,14 @@ export default function FlowWorkbench({
                                   edges: current.edges.filter((_, edgeIndex) => edgeIndex !== index),
                                 }))
                               }
-                              aria-label={locale === 'zh' ? `删除连线 ${index + 1}` : `Delete link ${index + 1}`}
+                              aria-label={t.flow.deleteLink(index + 1)}
                             >
                               ×
                             </button>
                           </div>
                           <div className="card-row">
                             <label className="field">
-                              <span className="field-label">{uiText(locale, '起点', 'From')}</span>
+                              <span className="field-label">{t.flow.from}</span>
                               <select
                                 className="input"
                                 value={edge.from}
@@ -1024,7 +973,7 @@ export default function FlowWorkbench({
                               </select>
                             </label>
                             <label className="field">
-                              <span className="field-label">{uiText(locale, '终点', 'To')}</span>
+                              <span className="field-label">{t.flow.to}</span>
                               <select
                                 className="input"
                                 value={edge.to}
@@ -1039,12 +988,12 @@ export default function FlowWorkbench({
                               </select>
                             </label>
                             <label className="field grow">
-                              <span className="field-label">{uiText(locale, '条件', 'Guard')}</span>
+                              <span className="field-label">{t.flow.guard}</span>
                               <input
                                 className="input"
                                 value={edge.label}
                                 maxLength={16}
-                                placeholder={uiText(locale, '如：是 / 否', 'e.g. yes / no')}
+                                placeholder={t.flow.eGYesNo}
                                 disabled={busy}
                                 onChange={(event) => patchEdge(index, { label: event.target.value })}
                               />
@@ -1056,9 +1005,7 @@ export default function FlowWorkbench({
                   )}
 
                   <p className="foot-note muted">
-                    {locale === 'zh'
-                      ? `上限：节点 ${FLOW_LIMITS.nodes} · 连线 ${FLOW_LIMITS.edges} · 名称 ${FLOW_LIMITS.label} 字`
-                      : `Limits: ${FLOW_LIMITS.nodes} nodes · ${FLOW_LIMITS.edges} links · ${FLOW_LIMITS.label}-char labels`}
+                    {t.flow.limits(FLOW_LIMITS.nodes, FLOW_LIMITS.edges, FLOW_LIMITS.label)}
                   </p>
                 </div>
               )}
@@ -1068,7 +1015,7 @@ export default function FlowWorkbench({
           <section className="panel preview" id="preview-panel">
             <div className="foot-settings" style={{ padding: '10px 14px' }}>
               <label className="canvas-ratio">
-                {uiText(locale, '字体', 'Font')}
+                {t.flow.font}
                 <select
                   value={renderStyle.font}
                   disabled={busy || fontOptions.length === 0}
@@ -1084,7 +1031,7 @@ export default function FlowWorkbench({
                 </select>
               </label>
               <label className="canvas-ratio">
-                {uiText(locale, '字号', 'Font size')}
+                {t.flow.fontSize}
                 <select
                   value={renderStyle.fontSize}
                   disabled={busy}
@@ -1107,7 +1054,7 @@ export default function FlowWorkbench({
                 </select>
               </label>
               <label className="canvas-ratio">
-                {uiText(locale, '线宽', 'Line width')}
+                {t.flow.lineWidth}
                 <select
                   value={renderStyle.lineWidth}
                   disabled={busy}
@@ -1125,9 +1072,9 @@ export default function FlowWorkbench({
             </div>
 
             <div className="preview-head">
-              <div className="tabs" role="tablist" aria-label={uiText(locale, '预览图', 'Preview tabs')}>
+              <div className="tabs" role="tablist" aria-label={t.flow.previewTabs}>
                 <button type="button" role="tab" aria-selected className="tab is-active">
-                  {uiText(locale, '流程图', 'Flowchart')}
+                  {t.flow.flowchart2}
                 </button>
               </div>
               {!emptyDraft ? (
@@ -1137,7 +1084,7 @@ export default function FlowWorkbench({
                     className="btn btn-sm"
                     aria-pressed={adjusting}
                     disabled={busy}
-                    title={uiText(locale, '拖动节点微调位置；松手后重连线', 'Drag nodes to adjust; edges reroute on release')}
+                    title={t.flow.dragNodesToAdjustEdgesReroute}
                     onClick={() => setAdjusting((current) => !current)}
                     data-testid="flow-adjust-toggle"
                   >
@@ -1161,9 +1108,7 @@ export default function FlowWorkbench({
 
             {adjusting && !emptyDraft ? (
               <p className="layout-hint" data-testid="flow-adjust-hint">
-                {locale === 'zh'
-                  ? '可拖动节点。松手后保留坐标并重算正交连线；点「恢复自动排版」可回到自动分层。'
-                  : 'Drag nodes. On release, positions stay and orthogonal edges reroute. Use “Reset auto layout” to restore automatic layering.'}
+                {t.flow.dragNodesOnReleasePositionsStay}
               </p>
             ) : null}
 
@@ -1173,26 +1118,24 @@ export default function FlowWorkbench({
                   <svg className="empty-sketch" viewBox="0 0 360 132" aria-hidden="true">
                     <rect x="130" y="8" width="100" height="28" rx="14" />
                     <text x="180" y="22">
-                      {uiText(locale, '开始', 'Start')}
+                      {t.flow.start}
                     </text>
                     <line className="sketch-line" x1="180" y1="36" x2="180" y2="52" />
                     <rect x="120" y="52" width="120" height="28" rx="2" />
                     <text x="180" y="66">
-                      {uiText(locale, '处理', 'Process')}
+                      {t.flow.process}
                     </text>
                     <line className="sketch-line" x1="180" y1="80" x2="180" y2="96" />
                     <polygon points="180,96 210,112 180,128 150,112" />
                     <text x="180" y="114">
-                      {uiText(locale, '判断', 'If')}
+                      {t.flow.if}
                     </text>
                   </svg>
                   <p className="empty-title">{cold ? t.preview.emptyStart : t.preview.emptyNone}</p>
                   {cold ? (
                     <>
                       <p className="hint">
-                        {locale === 'zh'
-                          ? '在左侧写一段业务流程，或先载入请假审批样例。'
-                          : 'Describe a process on the left, or load the leave sample.'}
+                        {t.flow.describeAProcessOnTheLeft}
                       </p>
                       <button
                         type="button"
@@ -1201,12 +1144,12 @@ export default function FlowWorkbench({
                         disabled={busy}
                         data-testid="preview-load-sample"
                       >
-                        {uiText(locale, '载入请假审批样例', 'Load leave sample')}
+                        {t.flow.loadLeaveSample}
                       </button>
                     </>
                   ) : (
                     <p className="hint">
-                      {uiText(locale, '规格已就绪，预览会随编辑即时更新。', 'Spec ready; preview updates as you edit.')}
+                      {t.flow.specReadyPreviewUpdatesAsYou}
                     </p>
                   )}
                 </div>
@@ -1231,7 +1174,7 @@ export default function FlowWorkbench({
                     <span className="spinner" aria-hidden="true" />
                     <div className="stage-loading-copy">
                       <strong>{t.preview.busyGen}</strong>
-                      <span>{uiText(locale, '模型正在整理节点与连线…', 'Model is arranging nodes and links…')}</span>
+                      <span>{t.flow.modelIsArrangingNodesAndLinks}</span>
                     </div>
                     <div className="stage-loading-bar" aria-hidden="true">
                       <i />
@@ -1247,10 +1190,10 @@ export default function FlowWorkbench({
                   {!emptyDraft ? (
                     <>
                       <code className="file-name">
-                        {(flow.title.trim() || (uiText(locale, '流程图', 'flowchart'))) + '.' + format}
+                        {(flow.title.trim() || (t.flow.flowchart)) + '.' + format}
                       </code>
                       <span className="muted">
-                        {uiText(locale, '本地预览 · 随编辑更新', 'Local preview · updates live')}
+                        {t.flow.localPreviewUpdatesLive}
                       </span>
                     </>
                   ) : (

@@ -291,12 +291,21 @@ Layout, acceptance, and **ER Motifs (stages 1–6)** are landed, with later auto
 | `python start_backend.py` | Start backend (`--no-reload` available; on Windows use `py -3`) |
 | `cd frontend && npm run dev` | Frontend dev server on `127.0.0.1:5173` |
 | `cd frontend && npm run build` | Typecheck and build |
-| `cd frontend && npm test` | Frontend Vitest (draft parse / acceptance feedback, etc.) |
+| `cd frontend && npm test` | Frontend Vitest (draft parse / acceptance feedback, locale file checks, etc.) |
+| `cd frontend && npm run locales:types` | Regenerate `src/locales/appCopy.types.ts` after editing `locales/en/app.json` or `app.schema.json` |
 | `python scripts/check_all.py` | Local maintenance bundle: backend tests + Vitest + draft/layout checks |
 | `python scripts/check_all.py --full` | Above, plus frontend build and API smoke (closer to CI) |
 | `python scripts/smoke_api.py` | Briefly start the API and check `/api/fonts` |
 | `node frontend/scripts/check-assistant-*.cjs` | Assistant draft / Skills / local-draft checks |
 | `python -m unittest discover -s tests -v` | Backend regression (including Skills) |
+
+### UI copy and languages
+
+All interface text lives in `frontend/src/locales/<lang>/{app,welcome}.json`; components read it through `useLocale()` (`app.xxx`, `welcome.xxx`) and never hard-code Chinese or English.
+
+- `zh` and `en` must define the same keys. Traditional Chinese is derived from `zh` at runtime; `ja` is an overlay in `locales/ja/*.json` — anything missing there falls back to English.
+- Text with variables is a template (`{name}`, `{n, plural, =1{…} other{…}}`, `{flag, select, true{…} other{…}}`). Declare its parameters in `locales/app.schema.json`; use `\{` `\}` for literal braces.
+- To add or change copy: edit the JSON, run `cd frontend && npm run locales:types`, then `npm test`. The tests fail on missing keys, undeclared placeholders, unknown `ja` keys, or a stale generated type.
 
 Dependabot opens weekly PRs for Python / frontend npm (and monthly for GitHub Actions). Review and merge when CI is green.
 

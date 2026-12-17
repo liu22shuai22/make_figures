@@ -412,6 +412,94 @@
         "string"
       ]
     ],
+    "flow/confirmReplaceGenerate": [
+      [
+        "count",
+        "string"
+      ]
+    ],
+    "flow/confirmReplaceImported": [
+      [
+        "count",
+        "string"
+      ]
+    ],
+    "flow/confirmReplaceSample": [
+      [
+        "count",
+        "string"
+      ]
+    ],
+    "flow/countLabel": [
+      [
+        "nodes",
+        "number"
+      ],
+      [
+        "links",
+        "number"
+      ]
+    ],
+    "flow/deleteLink": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "flow/deleteNode": [
+      [
+        "label",
+        "string | number"
+      ]
+    ],
+    "flow/exportedFile": [
+      [
+        "name",
+        "string"
+      ]
+    ],
+    "flow/importedFile": [
+      [
+        "name",
+        "string"
+      ]
+    ],
+    "flow/limits": [
+      [
+        "nodes",
+        "number"
+      ],
+      [
+        "edges",
+        "number"
+      ],
+      [
+        "label",
+        "number"
+      ]
+    ],
+    "flow/linkNumber": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "flow/nodeNumber": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "flow/sampleHint": [
+      [
+        "nodes",
+        "number"
+      ],
+      [
+        "links",
+        "number"
+      ]
+    ],
     "form/actorLinks": [
       [
         "n",
@@ -739,6 +827,16 @@
     "nLinks": [
       [
         "n",
+        "number"
+      ]
+    ],
+    "papers/countOfTotal": [
+      [
+        "shown",
+        "number"
+      ],
+      [
+        "total",
         "number"
       ]
     ],

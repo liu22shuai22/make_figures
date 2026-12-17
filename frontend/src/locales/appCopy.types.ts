@@ -895,4 +895,107 @@ export type AppCopy = {
     skillReviewFoot: string
     recordDuration: (ms: number) => string
   }
+  flow: {
+    couldNotSaveTheDraftLocally: string
+    leaveApprovalSampleLoaded: string
+    leaveApproval: string
+    orderPayment: string
+    userSubmitsAnOrderAndChooses: string
+    flowchart: string
+    flowchartSpecIsInvalid: string
+    invalidFlowchartSpec: string
+    flowchartSpecGenerated: string
+    pngExportFailed: string
+    generationFailed: string
+    describeTheProcess: string
+    eGEmployeeSubmitsARequest: string
+    leaveSample: string
+    generateFlowchartSpec: string
+    replaceDraftWithANewDescription: string
+    generateFlowchart: string
+    regenerateFlowchart: string
+    orAddNodesLinksManually: string
+    eGLeaveApproval: string
+    nodes: string
+    newStep: string
+    addNode: string
+    addNodesOrLoadTheLeave: string
+    type: string
+    label: string
+    links: string
+    addLink: string
+    needAtLeast2NodesTo: string
+    connectNodesInProcessOrder: string
+    from: string
+    to: string
+    guard: string
+    eGYesNo: string
+    font: string
+    fontSize: string
+    lineWidth: string
+    previewTabs: string
+    flowchart2: string
+    dragNodesToAdjustEdgesReroute: string
+    dragNodesOnReleasePositionsStay: string
+    start: string
+    process: string
+    if: string
+    describeAProcessOnTheLeft: string
+    loadLeaveSample: string
+    specReadyPreviewUpdatesAsYou: string
+    modelIsArrangingNodesAndLinks: string
+    localPreviewUpdatesLive: string
+    nodeKinds: {
+      start: string
+      process: string
+      decision: string
+      end: string
+    }
+    countLabel: (nodes: number, links: number) => string
+    sampleHint: (nodes: number, links: number) => string
+    confirmReplaceSample: (count: string) => string
+    confirmReplaceImported: (count: string) => string
+    confirmReplaceGenerate: (count: string) => string
+    exportedFile: (name: string) => string
+    importedFile: (name: string) => string
+    nodeNumber: (n: number) => string
+    deleteNode: (label: string | number) => string
+    linkNumber: (n: number) => string
+    deleteLink: (n: number) => string
+    limits: (nodes: number, edges: number, label: number) => string
+  }
+  papers: {
+    draftPapersReviseOutlinesExportWord: string
+    papersWorkbench: string
+    library: string
+    searchTitles: string
+    searchPapers: string
+    editorMode: string
+    write: string
+    split: string
+    preview: string
+    writeMarkdownHereCtrlCmdS: string
+    unsavedChanges: string
+    saved: string
+    synced: string
+    chars: string
+    countOfTotal: (shown: number, total: number) => string
+  }
+  previewPanel: {
+    enUs: string
+    font: string
+    fontSize: string
+    lineWidth: string
+    applyStyle: string
+    layoutQualityUnknown: string
+    applyEditsByLayingOutFirst: string
+    exportCurrentPdf: string
+    allPdf: string
+  }
+  shell: {
+    flow: string
+    describeAProcessEditAnExportable: string
+    flowchartWorkbench: string
+    language: string
+  }
 }

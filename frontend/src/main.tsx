@@ -108,7 +108,7 @@ function Root() {
     }
     document.title =
       route === FLOW
-        ? (locale === 'zh' ? '流程图工作台' : 'Flowchart workbench')
+        ? (app.shell.flowchartWorkbench)
         : route === PAPERS
           ? app.pageTitlePapers
           : route === USAGE

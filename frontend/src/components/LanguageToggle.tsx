@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Locale } from '../locale'
-import { uiText } from '../localeStrings'
 import { useLocale } from '../LocaleContext'
+import { resolveApp } from '../localeBundles'
 
 interface Props {
   /** 不传则用全局 LocaleContext（整站同一套语言） */
@@ -52,7 +52,7 @@ export default function LanguageToggle({ locale: localeProp, onChange, compact =
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const menuId = useId()
-  const label = uiText(locale, '切换语言', 'Language', '言語')
+  const label = resolveApp(locale).shell.language
 
   useEffect(() => {
     if (!open) return

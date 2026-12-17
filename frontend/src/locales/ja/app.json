@@ -28,5 +28,8 @@
   "api": {
     "title": "API プラットフォーム",
     "goLogin": "ログイン"
+  },
+  "shell": {
+    "language": "言語"
   }
 }

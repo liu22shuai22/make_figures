@@ -49,14 +49,6 @@ export function deepMerge<T extends Record<string, unknown>>(base: T, patch: Par
   return out as T
 }
 
-/** 内联中英（及可选日文）文案：简中 / 繁中 / 日 / 英 */
-export function uiText(locale: Locale, zh: string, en: string, ja?: string): string {
-  if (locale === 'en') return en
-  if (locale === 'ja') return ja ?? en
-  if (locale === 'zh-Hant') return toHant(zh)
-  return zh
-}
-
 export function dateLocaleTag(locale: Locale): string {
   switch (locale) {
     case 'zh':

@@ -9,7 +9,7 @@ interface Props {
 }
 
 export default function DiagramKindSwitch({ value, onChange, disabled, onFlow }: Props) {
-  const { locale, app: t } = useLocale()
+  const { app: t } = useLocale()
   const options: { id: DiagramKind; label: string }[] = [
     { id: 'er', label: 'E-R' },
     { id: 'usecase', label: t.kindUsecase },
@@ -43,7 +43,7 @@ export default function DiagramKindSwitch({ value, onChange, disabled, onFlow }:
           onClick={onFlow}
           data-testid="kind-flow"
         >
-          {locale === 'zh' ? '流程图' : 'Flow'}
+          {t.shell.flow}
         </button>
       )}
     </div>

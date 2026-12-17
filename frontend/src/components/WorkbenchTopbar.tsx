@@ -54,13 +54,11 @@ export default function WorkbenchTopbar({
   onLogin,
   onPapers,
 }: WorkbenchTopbarProps) {
-  const { locale, app: t } = useLocale()
+  const { app: t } = useLocale()
   const a = t.assistant
   const subtitle =
     diagramKind === 'flow'
-      ? locale === 'zh'
-        ? '描述业务，生成可编辑的流程图'
-        : 'Describe a process, edit an exportable flowchart'
+      ? t.shell.describeAProcessEditAnExportable
       : diagramKind === 'usecase'
         ? t.workbenchSubUc
         : diagramKind === 'sequence'
