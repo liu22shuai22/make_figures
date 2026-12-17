@@ -39,8 +39,13 @@
 }
 
 @media (max-width: 1000px) {
-  .welcome-top {
+  .welcome-top-bar {
     padding: 14px 20px;
+    gap: 10px 14px;
+  }
+
+  .top-nav {
+    gap: 2px 14px;
   }
 
   .caps {
@@ -59,6 +64,7 @@
 
   .foot-inner {
     padding: 22px 20px 24px;
+    padding-right: max(20px, calc(16px + env(safe-area-inset-right, 0px)));
   }
 
   .foot-grid {
@@ -107,33 +113,35 @@
     margin-top: 22px;
   }
 
-  /* 卡片窄了：图索引收一档，避免挤成两行留下孤儿标签 */
-  .demo-files {
-    gap: 4px;
-  }
-
   .demo-file {
-    gap: 4px;
-    padding: 3px 7px;
+    min-height: 38px;
+    padding: 6px 4px;
     font-size: 10.5px;
   }
 }
 
 @media (max-width: 760px) {
-  /* 欢迎页顶栏在手机上改为两行，避免品牌和按钮互相挤压 */
-  .welcome-top {
+  .welcome-top-bar {
     flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 8px 10px;
     padding: 10px 12px;
   }
 
-  .welcome-top .brand {
-    flex: 1 1 auto;
-    min-width: 0;
+  .top-nav {
+    order: 3;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-left: 0;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
   }
 
-  .top-actions {
+  .top-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .top-util.top-actions {
     flex: 1 1 100%;
     width: 100%;
     justify-content: space-between;
@@ -547,31 +555,23 @@
     margin-bottom: 0;
   }
 
-  .foot-rail {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .foot-trust {
-    flex-direction: column;
+  .foot-trust-grid {
+    grid-template-columns: 1fr;
     gap: 8px;
+  }
+
+  .foot-inner {
+    padding-right: 20px;
+  }
+
+  .foot-trust-card:hover {
+    transform: none;
+  }
+
+  .foot-dock-veil {
     width: 100%;
-  }
-
-  .foot-trust-item {
-    margin-right: 0;
-    padding-right: 0;
-    max-width: none;
-  }
-
-  .foot-trust-item + .foot-trust-item::before {
-    display: none;
-  }
-
-  .foot-trust-hint {
-    flex: 1 1 100%;
-    padding-left: 14px;
+    height: 140px;
+    opacity: 0.55;
   }
 
   .foot-grid {
@@ -615,15 +615,12 @@
     padding: 8px;
   }
 
-  .demo-files {
-    gap: 4px;
-    padding: 10px 12px 12px;
-  }
-
   .demo-file {
-    gap: 5px;
-    padding: 3px 8px;
-    font-size: 11px;
+    min-height: 36px;
+    padding: 6px 3px;
+    font-size: 10px;
+    white-space: normal;
+    line-height: 1.25;
   }
 
   .stage {

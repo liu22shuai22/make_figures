@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { applyLocale, readLocale, welcomeCopy, type Locale, type WelcomeCopy } from './locale'
-import { appCopy, type AppCopy } from './appLocale'
+import { applyLocale, readLocale, type Locale, type WelcomeCopy } from './locale'
+import type { AppCopy } from './appLocale'
+import { resolveApp, resolveWelcome } from './localeBundles'
 
 interface LocaleContextValue {
   locale: Locale
@@ -28,8 +29,8 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     () => ({
       locale,
       setLocale,
-      welcome: welcomeCopy[locale],
-      app: appCopy[locale],
+      welcome: resolveWelcome(locale),
+      app: resolveApp(locale),
     }),
     [locale, setLocale],
   )

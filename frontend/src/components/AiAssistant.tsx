@@ -8,11 +8,14 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import BrandMark from './BrandMark'
+import DiscoverySurvey from './DiscoverySurvey'
 import SkillReviewCards from './SkillReviewCards'
 import { readSkillFindings, type SkillReport } from '../assistantReview'
 import AssistantSkills from './AssistantSkills'
 import ModelAssistant, { type AssistantDraft } from './ModelAssistant'
 import { useLocale } from '../LocaleContext'
+import type { Locale } from '../locale'
+import { assistantApiLocale, dateLocaleTag } from '../localeStrings'
 import { buildCardinalityProposal } from '../assistantCardinality'
 import { ApiError, assistantRecords, assistantTurn, type AssistantBand, type AssistantRecord, type AssistantStep } from '../api'
 import { toJsonSpec } from '../spec'
@@ -220,7 +223,7 @@ function recordElapsed(steps: AssistantStep[]) {
 
 function formatRecordWhen(
   iso: string,
-  locale: string,
+  locale: Locale,
   copy: {
     recordJustNow: string
     recordMinutesAgo: (n: number) => string
@@ -233,7 +236,7 @@ function formatRecordWhen(
   if (delta >= 0 && delta < 60_000) return copy.recordJustNow
   if (delta >= 0 && delta < 3_600_000) return copy.recordMinutesAgo(Math.floor(delta / 60_000))
   if (delta >= 0 && delta < 86_400_000) return copy.recordHoursAgo(Math.floor(delta / 3_600_000))
-  return date.toLocaleString(locale === 'zh' ? 'zh-CN' : 'en', {
+  return date.toLocaleString(dateLocaleTag(locale), {
     month: 'numeric',
     day: 'numeric',
     hour: '2-digit',
@@ -518,7 +521,7 @@ export default function AiAssistant({
         message: cleaned,
         source_text: variant === 'workbench' ? workbench?.sourceText ?? '' : '',
         surface: variant,
-        locale,
+        locale: assistantApiLocale(locale),
         diagram_kind: editKind ?? 'er',
         spec: turnSpec,
         token,
@@ -1259,6 +1262,8 @@ export default function AiAssistant({
           </div>
         </section>
       </div>
+
+      {variant === 'welcome' ? <DiscoverySurvey assistantOpen={open} token={token} /> : null}
 
       <button
         type="button"

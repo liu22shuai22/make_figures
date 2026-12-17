@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import ThemeToggle from './components/ThemeToggle'
-import LanguageToggle from './components/LanguageToggle'
-import BrandMark from './components/BrandMark'
-import AccountMenu from './components/AccountMenu'
 import SiteFooter from './components/SiteFooter'
-import { REPO_URL } from './site'
+import WelcomeTopbar from './components/WelcomeTopbar'
 import type { Theme } from './theme'
 import { useLocale } from './LocaleContext'
 
@@ -649,54 +645,27 @@ export default function Welcome({
         <div className="welcome-sand-grain" />
         <div className="welcome-sand-veil" />
       </div>
-      <header className="welcome-top">
-        <div className="brand">
-          <BrandMark />
-          <div className="brand-text">
-            <strong className="welcome-brand">{t.brandName}</strong>
-            <span className="welcome-brand-sub">{t.brandSub}</span>
-          </div>
-        </div>
-
-        <div className="top-actions">
-          <div className="top-tools">
-            <LanguageToggle locale={locale} onChange={setLocale} />
-            <a
-              className="icon-ghost"
-              href={REPO_URL}
-              target="_blank"
-              rel="noreferrer noopener"
-              aria-label={t.github}
-              title={t.github}
-              data-testid="github-link"
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.55v-2.1c-3.2.7-3.87-1.36-3.87-1.36-.53-1.33-1.29-1.69-1.29-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.41-5.26 5.7.41.36.78 1.06.78 2.14v3.17c0 .3.21.66.8.55A11.5 11.5 0 0 0 23.5 12A11.5 11.5 0 0 0 12 .5Z" />
-              </svg>
-            </a>
-            <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-          </div>
-          <div className="top-session">
-            {username ? (
-              <AccountMenu
-                username={username}
-                onLogout={onLogout}
-                onOpenApiPlatform={onOpenApiPlatform}
-                apiPlatformLabel={t.apiPlatform}
-                logoutLabel={t.logout}
-                signedInLabel={t.signedIn}
-              />
-            ) : (
-              <button type="button" className="btn btn-ghost" onClick={onLogin} data-testid="login-entry">
-                {t.login}
-              </button>
-            )}
-            <button type="button" className="btn btn-ghost top-go" onClick={onOpen} data-testid="enter-workbench">
-              {t.enterWorkbench}
-            </button>
-          </div>
-        </div>
-      </header>
+      <WelcomeTopbar
+        locale={locale}
+        setLocale={setLocale}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
+        brandName={t.brandName}
+        brandSub={t.brandSub}
+        githubLabel={t.github}
+        loginLabel={t.login}
+        logoutLabel={t.logout}
+        signedInLabel={t.signedIn}
+        apiPlatformLabel={t.apiPlatform}
+        workbenchLabel={t.enterWorkbench}
+        navLabel={t.topNavLabel}
+        nav={[...t.topNav]}
+        username={username}
+        onLogin={onLogin}
+        onLogout={onLogout}
+        onOpenApiPlatform={onOpenApiPlatform}
+        onWorkbench={onOpen}
+      />
 
       <main className="hero" ref={heroRef}>
         {/* 景深层：E-R / 用例 / 时序 / 流程符号漂在演示卡周围，建立前后景深 */}
@@ -798,7 +767,7 @@ export default function Welcome({
           </section>
 
           {/* 三步流程：桌面在按钮下方；移动端拆出包裹后排到演示卡之后 */}
-          <div className="hero-guide">
+          <div className="hero-guide" id="welcome-how">
             <ol className="hero-steps" aria-label={t.stepsLabel}>
               {t.steps.map((step, i) => (
                 <li key={step}>
@@ -1106,16 +1075,15 @@ export default function Welcome({
       </section>
 
       <SiteFooter
-        onWorkbench={onOpen}
         brandName={t.brandName}
-        badge={t.footBadge}
-        tagline={t.footTagline}
-        navLabel={t.footNav}
-        homeLabel={t.footHome}
+        onQuickStart={onStart}
+        onWorkbench={onOpen}
+        quickStartLabel={t.footQuickStart}
         workbenchLabel={t.footWorkbench}
-        freeLabel={t.footFree}
-        trust={[...t.footTrust]}
-        trustLabel={t.footTrustLabel}
+        feedbackLabel={t.footFeedback}
+        licenseLabel={t.footLicense}
+        legalNote={t.footLegal}
+        navLabel={t.footNav}
       />
     </div>
   )

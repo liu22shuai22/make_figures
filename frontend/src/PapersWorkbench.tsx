@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import BrandMark from './components/BrandMark'
 import DiagramKindSwitch from './components/DiagramKindSwitch'
 import { useLocale } from './LocaleContext'
+import { uiText } from './localeStrings'
 import type { DiagramKind } from './types'
 
 type EditorMode = 'write' | 'preview' | 'split'
@@ -334,7 +335,7 @@ export default function PapersWorkbench({
         >
           <BrandMark />
           <div className="brand-text">
-            <h1>{locale === 'zh' ? '文稿工作台' : 'Papers workbench'}</h1>
+            <h1>{uiText(locale, '文稿工作台', 'Papers workbench')}</h1>
             <p>{subtitle}</p>
           </div>
         </a>
@@ -390,7 +391,7 @@ export default function PapersWorkbench({
           <div className="papers-wb-shell">
             <aside className="panel papers-wb-side" aria-label={copy.tabPapers}>
               <div className="panel-head">
-                <h2>{locale === 'zh' ? '文稿库' : 'Library'}</h2>
+                <h2>{uiText(locale, '文稿库', 'Library')}</h2>
                 <div className="panel-tools">
                   <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void createPaper()}>
                     {copy.papersNew}
@@ -402,8 +403,8 @@ export default function PapersWorkbench({
                   className="input"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder={locale === 'zh' ? '搜索标题…' : 'Search titles…'}
-                  aria-label={locale === 'zh' ? '搜索文稿' : 'Search papers'}
+                  placeholder={uiText(locale, '搜索标题…', 'Search titles…')}
+                  aria-label={uiText(locale, '搜索文稿', 'Search papers')}
                 />
                 <p className="papers-wb-side-meta muted">
                   {locale === 'zh'
@@ -455,11 +456,11 @@ export default function PapersWorkbench({
                       aria-label={copy.papersTitle}
                     />
                     <div className="panel-tools">
-                      <div className="papers-wb-mode" role="group" aria-label={locale === 'zh' ? '编辑模式' : 'Editor mode'}>
+                      <div className="papers-wb-mode" role="group" aria-label={uiText(locale, '编辑模式', 'Editor mode')}>
                         {([
-                          ['write', locale === 'zh' ? '编辑' : 'Write'],
-                          ['split', locale === 'zh' ? '分栏' : 'Split'],
-                          ['preview', locale === 'zh' ? '预览' : 'Preview'],
+                          ['write', uiText(locale, '编辑', 'Write')],
+                          ['split', uiText(locale, '分栏', 'Split')],
+                          ['preview', uiText(locale, '预览', 'Preview')],
                         ] as const).map(([id, label]) => (
                           <button
                             key={id}
@@ -535,13 +536,13 @@ export default function PapersWorkbench({
                   <footer className="papers-wb-foot">
                     <span className={dirty ? 'papers-wb-dirty' : 'muted'}>
                       {dirty
-                        ? (locale === 'zh' ? '未保存更改' : 'Unsaved changes')
+                        ? (uiText(locale, '未保存更改', 'Unsaved changes'))
                         : savedFlash
-                          ? (locale === 'zh' ? '已保存' : 'Saved')
-                          : (locale === 'zh' ? '已与服务器同步' : 'Synced')}
+                          ? (uiText(locale, '已保存', 'Saved'))
+                          : (uiText(locale, '已与服务器同步', 'Synced'))}
                     </span>
                     <span className="muted">
-                      {body.length} {locale === 'zh' ? '字' : 'chars'}
+                      {body.length} {uiText(locale, '字', 'chars')}
                       {' · '}
                       {current.updated_at.slice(0, 19).replace('T', ' ')}
                     </span>

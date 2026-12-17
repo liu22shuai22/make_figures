@@ -1,12 +1,15 @@
 import { LOCALE_STORAGE_KEY } from './brandStorage'
+import { htmlLangAttr } from './localeStrings'
 
-export type Locale = 'zh' | 'en'
+export type Locale = 'zh' | 'zh-Hant' | 'ja' | 'en'
+
+const LOCALE_VALUES: Locale[] = ['zh', 'zh-Hant', 'ja', 'en']
 
 /** 默认中文；用户选过就按记录的来 */
 export function readLocale(): Locale {
   try {
     const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY)
-    if (saved === 'zh' || saved === 'en') return saved
+    if (saved && LOCALE_VALUES.includes(saved as Locale)) return saved as Locale
   } catch {
     /* 隐私模式忽略 */
   }
@@ -14,7 +17,7 @@ export function readLocale(): Locale {
 }
 
 export function applyLocale(locale: Locale, persist = true) {
-  document.documentElement.setAttribute('lang', locale === 'en' ? 'en' : 'zh-CN')
+  document.documentElement.setAttribute('lang', htmlLangAttr(locale))
   if (!persist) return
   try {
     window.localStorage.setItem(LOCALE_STORAGE_KEY, locale)
@@ -29,6 +32,15 @@ export const welcomeCopy = {
     brandName: 'Semantic Sand',
     brandSub: '自然语言凝成可编辑的结构',
     github: '在 GitHub 上查看源码',
+    topNavLabel: '页面导航',
+    topNav: [
+      { label: '工作原理', target: 'welcome-how' },
+      { label: '能力', target: 'caps-title' },
+      { label: '场景', target: 'scenes-title' },
+      { label: '常见问题', target: 'faq-title' },
+      { label: '文档', target: 'docs' },
+      { label: '版本发布', target: 'releases' },
+    ],
     login: '登录',
     logout: '退出登录',
     enterWorkbench: '进入工作台',
@@ -282,24 +294,43 @@ export const welcomeCopy = {
     closeLead: '进工作台描述系统，或先载入一个示例。',
     closeStart: '开始绘图',
     closeOpen: '进入工作台',
-    footBadge: '公测',
-    footTagline: '自然语言凝成可编辑的结构',
     footNav: '页脚导航',
-    footHome: '首页',
+    footQuickStart: '快速上手',
     footWorkbench: '工作台',
-    footFree: '免费使用',
-    footTrustLabel: '数据去向',
-    footTrust: [
-      { label: '本机排版', hint: '图在浏览器里生成，不经服务器存档' },
-      { label: '草稿自留', hint: '草稿与预览只留在你的设备上' },
-      { label: '渠道自管', hint: '生成只发往你接入的模型渠道' },
-    ],
+    footFeedback: '问题反馈',
+    footLicense: 'Apache-2.0',
+    footLegal: '图在浏览器生成；草稿与渠道密钥默认只留在本机。',
+    discovery: {
+      title: '你是怎么发现 语义沙 的？',
+      closeAria: '关闭问卷',
+      channels: [
+        { id: 'bilibili', label: 'B 站' },
+        { id: 'douyin', label: '抖音' },
+        { id: 'xiaohongshu', label: '小红书' },
+        { id: 'wechat', label: '微信视频号 / 公众号' },
+        { id: 'youtube', label: 'YouTube' },
+        { id: 'x', label: 'X（Twitter）' },
+        { id: 'github', label: 'GitHub' },
+        { id: 'ai', label: 'AI 推荐（ChatGPT / DeepSeek 等）' },
+        { id: 'search', label: '搜索 / 朋友推荐' },
+        { id: 'other', label: '其他' },
+      ],
+    },
     pageTitle: 'Semantic Sand · 自然语言凝成可编辑的结构',
   },
   en: {
     brandName: 'Semantic Sand',
     brandSub: 'Natural language into editable structure',
     github: 'View source on GitHub',
+    topNavLabel: 'Page navigation',
+    topNav: [
+      { label: 'How it works', target: 'welcome-how' },
+      { label: 'Features', target: 'caps-title' },
+      { label: 'Scenarios', target: 'scenes-title' },
+      { label: 'FAQ', target: 'faq-title' },
+      { label: 'Docs', target: 'docs' },
+      { label: 'Releases', target: 'releases' },
+    ],
     login: 'Sign in',
     logout: 'Sign out',
     enterWorkbench: 'Open workbench',
@@ -561,20 +592,30 @@ export const welcomeCopy = {
     closeLead: 'Open the workbench to describe a system, or start from a sample.',
     closeStart: 'Start drawing',
     closeOpen: 'Open workbench',
-    footBadge: 'Beta',
-    footTagline: 'Natural language into editable structure',
     footNav: 'Footer',
-    footHome: 'Home',
+    footQuickStart: 'Quick start',
     footWorkbench: 'Workbench',
-    footFree: 'Free to use',
-    footTrustLabel: 'Where data goes',
-    footTrust: [
-      { label: 'Local layout', hint: 'Figures render in the browser; nothing is archived on our servers' },
-      { label: 'Drafts stay here', hint: 'Drafts and previews stay on your device' },
-      { label: 'Your channel', hint: 'Generation only goes to the model channel you connected' },
-    ],
+    footFeedback: 'Feedback',
+    footLicense: 'Apache-2.0',
+    footLegal: 'Figures render in the browser; drafts and channel keys stay on your device by default.',
+    discovery: {
+      title: 'How did you find Semantic Sand?',
+      closeAria: 'Close survey',
+      channels: [
+        { id: 'bilibili', label: 'Bilibili' },
+        { id: 'douyin', label: 'Douyin' },
+        { id: 'xiaohongshu', label: 'Xiaohongshu' },
+        { id: 'wechat', label: 'WeChat Channels / Official account' },
+        { id: 'youtube', label: 'YouTube' },
+        { id: 'x', label: 'X (Twitter)' },
+        { id: 'github', label: 'GitHub' },
+        { id: 'ai', label: 'AI suggestion (ChatGPT, DeepSeek, …)' },
+        { id: 'search', label: 'Search / friend referral' },
+        { id: 'other', label: 'Other' },
+      ],
+    },
     pageTitle: 'Semantic Sand · editable diagrams from natural language',
   },
 } as const
 
-export type WelcomeCopy = (typeof welcomeCopy)[Locale]
+export type WelcomeCopy = (typeof welcomeCopy)['zh']

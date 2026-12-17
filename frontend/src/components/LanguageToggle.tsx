@@ -1,15 +1,27 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Locale } from '../locale'
+import { uiText } from '../localeStrings'
 import { useLocale } from '../LocaleContext'
 
 interface Props {
   /** 不传则用全局 LocaleContext（整站同一套语言） */
   locale?: Locale
   onChange?: (locale: Locale) => void
+  /** 顶栏 Magpie 式：只显示地球图标 */
+  compact?: boolean
 }
+
+const OPTIONS: { id: Locale; label: string }[] = [
+  { id: 'zh', label: '简体中文' },
+  { id: 'zh-Hant', label: '繁體中文' },
+  { id: 'ja', label: '日本語' },
+  { id: 'en', label: 'English' },
+]
 
 const LABELS: Record<Locale, string> = {
   zh: '简体中文',
+  'zh-Hant': '繁體中文',
+  ja: '日本語',
   en: 'English',
 }
 
@@ -33,14 +45,14 @@ function ChevronIcon() {
 }
 
 /** 只放在欢迎页顶栏；改的是整站 locale，其他页不重复放开关 */
-export default function LanguageToggle({ locale: localeProp, onChange }: Props) {
+export default function LanguageToggle({ locale: localeProp, onChange, compact = false }: Props) {
   const ctx = useLocale()
   const locale = localeProp ?? ctx.locale
   const change = onChange ?? ctx.setLocale
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const menuId = useId()
-  const label = locale === 'zh' ? '切换语言' : 'Language'
+  const label = uiText(locale, '切换语言', 'Language', '言語')
 
   useEffect(() => {
     if (!open) return
@@ -64,7 +76,7 @@ export default function LanguageToggle({ locale: localeProp, onChange }: Props) 
   }
 
   return (
-    <div className={'lang-toggle' + (open ? ' is-open' : '')} ref={rootRef}>
+    <div className={'lang-toggle' + (open ? ' is-open' : '') + (compact ? ' is-compact' : '')} ref={rootRef}>
       <button
         type="button"
         className="lang-toggle-trigger"
@@ -76,31 +88,23 @@ export default function LanguageToggle({ locale: localeProp, onChange }: Props) 
         data-testid="lang-toggle"
       >
         <GlobeIcon />
-        <span className="lang-toggle-label">{LABELS[locale]}</span>
-        <ChevronIcon />
+        {!compact && <span className="lang-toggle-label">{LABELS[locale]}</span>}
+        {!compact && <ChevronIcon />}
       </button>
       {open && (
         <ul className="lang-toggle-menu" id={menuId} role="listbox" aria-label={label}>
-          <li role="option" aria-selected={locale === 'zh'}>
-            <button
-              type="button"
-              className={'lang-toggle-option' + (locale === 'zh' ? ' is-active' : '')}
-              onClick={() => pick('zh')}
-              data-testid="lang-zh"
-            >
-              简体中文
-            </button>
-          </li>
-          <li role="option" aria-selected={locale === 'en'}>
-            <button
-              type="button"
-              className={'lang-toggle-option' + (locale === 'en' ? ' is-active' : '')}
-              onClick={() => pick('en')}
-              data-testid="lang-en"
-            >
-              English
-            </button>
-          </li>
+          {OPTIONS.map((item) => (
+            <li key={item.id} role="option" aria-selected={locale === item.id}>
+              <button
+                type="button"
+                className={'lang-toggle-option' + (locale === item.id ? ' is-active' : '')}
+                onClick={() => pick(item.id)}
+                data-testid={`lang-${item.id}`}
+              >
+                {item.label}
+              </button>
+            </li>
+          ))}
         </ul>
       )}
     </div>

@@ -13,6 +13,7 @@ import type {
   UseCaseJsonSpec,
 } from './types'
 import type { CardinalityChoice } from './assistantCardinality'
+import type { Locale } from './locale'
 
 type ApiErrorKind = 'network' | 'timeout' | 'http' | 'shape' | 'cancelled'
 
@@ -394,6 +395,47 @@ const KNOWN_RENDER_FONTS: RenderFontOption[] = [
 export const SAFE_FONT_FALLBACK: RenderFontOption[] = [
   { id: 'simsun', label: '宋体' },
 ]
+
+/** 欢迎页发现渠道问卷：服务端是否开启汇总（默认关）。 */
+export async function fetchDiscoveryCollect(signal?: AbortSignal): Promise<boolean> {
+  try {
+    const response = await fetch('/api/discovery/config', { signal, cache: 'no-store' })
+    if (!response.ok) return false
+    const data = (await response.json()) as { collect?: boolean }
+    return Boolean(data.collect)
+  } catch {
+    return false
+  }
+}
+
+/** Fire-and-forget；collect 关闭或网络失败时静默。 */
+export function submitDiscovery(payload: {
+  channel?: string
+  dismissed?: boolean
+  locale: Locale
+  clientId?: string
+  token?: string
+}): void {
+  void (async () => {
+    try {
+      if (!(await fetchDiscoveryCollect())) return
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (payload.token) headers.Authorization = `Bearer ${payload.token}`
+      await fetch('/api/discovery', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          channel: payload.channel ?? null,
+          dismissed: Boolean(payload.dismissed),
+          locale: payload.locale,
+          client_id: payload.clientId ?? null,
+        }),
+      })
+    } catch {
+      /* 统计失败不影响关弹窗 */
+    }
+  })()
+}
 
 /** GET /api/fonts — only fonts the current host can open. */
 export async function fetchRenderFonts(signal?: AbortSignal): Promise<RenderFontOption[]> {

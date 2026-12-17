@@ -1,5 +1,3 @@
-import type { Locale } from './locale'
-
 /** 欢迎页以外的整站界面文案（工作台 / 登录 / 用量 / API） */
 export const appCopy = {
   zh: {
@@ -2005,4 +2003,4 @@ export const appCopy = {
   },
 } as const
 
-export type AppCopy = (typeof appCopy)[Locale]
+export type AppCopy = (typeof appCopy)['zh' | 'en']
