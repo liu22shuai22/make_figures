@@ -203,10 +203,13 @@ Please use the [9 Issue templates](https://github.com/liu22shuai22/make_figures/
 | `service-limits.sqlite3` | Same-host concurrency admission (gitignored) |
 | `assistant-traces.sqlite3` | Assistant execution traces (gitignored) |
 | `assistant-skills.sqlite3` | Per-account Skills installs (gitignored) |
+| `discovery-survey.sqlite3` | Optional welcome “how did you find us” aggregates when `SEMANTIC_SAND_DISCOVERY_COLLECT=1` (gitignored) |
 
 ```bash
 cp smtp.local.example.json smtp.local.json
 ```
+
+**Discovery survey (optional):** Set `SEMANTIC_SAND_DISCOVERY_COLLECT=1` on the API host to accept anonymous channel picks from the welcome page (`POST /api/discovery`). Default is off; the browser still uses `localStorage` only to hide the popup. Summaries: `python -c "from discovery_survey import read_totals; print(read_totals())"` (only when collection is enabled).
 
 **Web channels:** Import in the API platform; keys stay in this browser per account (default ~7 days; optional this-tab-only or do-not-save). Requests carry `X-Semantic-Sand-Providers` to the backend with request-level isolation. Export packages locally in the browser (optional plaintext key). Render requests do not send model keys.
 

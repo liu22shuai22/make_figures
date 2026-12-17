@@ -41,3 +41,6 @@ benchmarks/unseen/*.png
 benchmarks/stage2_web/*.png
 benchmarks/stage6/*.png
 benchmarks/phase2/*.png
+
+# Local browser profile used to render competition figures (cookies, logins)
+competition_package/_build/edge_profile/

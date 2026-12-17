@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from er_web_spec import WEB_MAX_ENTITIES, WEB_MAX_RELATIONS, public_spec, validate_web_spec
@@ -343,6 +343,61 @@ class ProviderImportRequest(BaseModel):
 def get_render_fonts():
     """Fonts the render workers can actually open on this host."""
     return {"fonts": list_render_fonts()}
+
+
+class DiscoverySubmit(BaseModel):
+    channel: str | None = None
+    dismissed: bool = False
+    locale: Literal["zh", "en"] = "zh"
+    client_id: Annotated[str | None, StringConstraints(max_length=64)] = None
+
+
+@app.get("/api/discovery/config")
+def discovery_config():
+    from discovery_survey import collection_enabled
+
+    return {"collect": collection_enabled()}
+
+
+@app.post("/api/discovery", status_code=201)
+async def discovery_submit(
+    body: DiscoverySubmit,
+    authorization: Annotated[str | None, Header()] = None,
+):
+    from discovery_survey import collection_enabled, record_event
+
+    if not collection_enabled():
+        return Response(status_code=204)
+    username = None
+    token = bearer_token(authorization)
+    if token:
+        try:
+            username = await run_in_threadpool(session_username, token)
+        except AuthError:
+            pass
+        except sqlite3.Error:
+            return JSONResponse({"detail": "服务暂忙，请稍后重试"}, status_code=503)
+    if body.dismissed:
+        channel = None
+    else:
+        channel = (body.channel or "").strip() or None
+        if not channel:
+            raise HTTPException(status_code=422, detail="请选择渠道或关闭问卷")
+    try:
+        await run_in_threadpool(
+            record_event,
+            channel=channel,
+            dismissed=body.dismissed,
+            locale=body.locale,
+            username=username,
+            client_id=body.client_id,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    except sqlite3.Error:
+        logger.exception("Could not record discovery survey")
+        raise HTTPException(status_code=503, detail="暂时无法记录，请稍后重试") from None
+    return {"ok": True}
 
 
 @app.get("/api/providers", dependencies=[Depends(require_render_account)])
