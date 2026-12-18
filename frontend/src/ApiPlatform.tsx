@@ -575,16 +575,32 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
     setRailScope(selectedRailScope?.id || 'all')
   }
 
+  const loadGen = useRef(0)
   const load = async () => {
-    if (!token) return
+    if (!token) {
+      loadGen.current += 1
+      setPayload(undefined)
+      setForm(EMPTY_FORM)
+      setModels([])
+      setError(null)
+      setNotice(null)
+      setAddOpen(false)
+      setShowKey(false)
+      setLoading(false)
+      return
+    }
+    const gen = ++loadGen.current
     setLoading(true)
     setError(null)
     try {
-      setPayload(await fetchProviders(token))
+      const next = await fetchProviders(token)
+      if (gen !== loadGen.current) return
+      setPayload(next)
     } catch (err) {
+      if (gen !== loadGen.current) return
       setError(err instanceof Error ? err.message : a.readFail)
     } finally {
-      setLoading(false)
+      if (gen === loadGen.current) setLoading(false)
     }
   }
 
@@ -665,6 +681,16 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
   }
 
   useEffect(() => {
+    // 换账号时丢掉上一用户的表单与探测结果，再拉新列表
+    setForm(EMPTY_FORM)
+    setModels([])
+    setModelQuery('')
+    setError(null)
+    setNotice(null)
+    setAddOpen(false)
+    setShowKey(false)
+    clearProbeEcho()
+    setPayload(undefined)
     void load()
   }, [token])
 

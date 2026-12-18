@@ -189,8 +189,12 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
   // 状态更新是异步的，用 ref 同步拦住连点导致的重复提交
   const submitting = useRef(false)
   const generatingRef = useRef(false)
+  const pendingRender = useRef<(() => void) | null>(null)
   // Render callbacks are published to the parent assistant. Keep their shared refs stable.
-  const busy = useMemo(() => ({ generatingRef, submitting }), [generatingRef, submitting])
+  const busy = useMemo(
+    () => ({ generatingRef, submitting, pendingRender }),
+    [generatingRef, submitting, pendingRender],
+  )
   const originalByKind = useRef(emptyKindRecord<RenderResult | null>(null))
   const currentSpec = useRef(spec)
   const currentUcSpec = useRef(ucSpec)
@@ -550,8 +554,11 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
     ))
   }
 
+  const handledSelectedKind = useRef<number>()
   useEffect(() => {
-    if (selectedKind) changeDiagramKind(selectedKind.kind)
+    if (!selectedKind || handledSelectedKind.current === selectedKind.nonce) return
+    handledSelectedKind.current = selectedKind.nonce
+    changeDiagramKind(selectedKind.kind)
   }, [selectedKind])
 
   const {
@@ -681,9 +688,11 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
   const loadSequenceSampleRef = useRef(loadSequenceSample)
   loadSequenceSampleRef.current = loadSequenceSample
 
-  // 欢迎页：聚焦描述框 / 预填描述 / 载入样例
+  // 欢迎页：聚焦描述框 / 预填描述 / 载入样例（只认 nonce，换账号重挂载不会重放旧指令）
+  const handledCommand = useRef<number>()
   useEffect(() => {
-    if (!command) return
+    if (!command || handledCommand.current === command.nonce) return
+    handledCommand.current = command.nonce
     if (command.type === 'sample') {
       void loadErSampleRef.current()
       return

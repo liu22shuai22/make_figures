@@ -1,6 +1,7 @@
 import SkillReviewCards from './SkillReviewCards'
 import ProviderIcon from './ProviderIcon'
 import { useLocale } from '../LocaleContext'
+import { isChineseLocale } from '../localeStrings'
 import type { SkillReport } from '../assistantReview'
 import type { AssistantDraft } from './ModelAssistant'
 import { hasLayoutConflicts, type Acceptance, type LayoutQuality } from '../generationFeedback'
@@ -80,7 +81,7 @@ export default function WorkbenchMessages({
           <strong>
             {t.acceptanceTitle} · {acceptanceStatusLabel}
           </strong>
-          <p>{locale === 'zh' ? activeAcceptance.acceptance.scope : t.acceptanceScopeEn}</p>
+          <p>{isChineseLocale(locale) ? activeAcceptance.acceptance.scope : t.acceptanceScopeEn}</p>
           <SkillReviewCards
             report={activeAcceptance.report}
             token={token}

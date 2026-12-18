@@ -39,6 +39,7 @@ type RenderOptions = Pick<WorkbenchDraftSnapshot, 'format' | 'ratio' | 'renderSt
 interface BusyRefs {
   generatingRef: MutableRefObject<boolean>
   submitting: MutableRefObject<boolean>
+  pendingRender: MutableRefObject<(() => void) | null>
 }
 
 interface Args {
@@ -148,6 +149,12 @@ export function useWorkbenchRender(args: Args) {
     activeDiagram.current = isSequence ? 'sequence' : isUseCase ? 'usecase' : 'er'
   }, [isSequence, isUseCase])
 
+  const flushPendingRender = () => {
+    const next = busy.pendingRender.current
+    busy.pendingRender.current = null
+    if (next) queueMicrotask(next)
+  }
+
   /** 三种图共用：登录检查、busy 锁、layoutFeedback、统一 catch/finally */
   const withRenderLock = useCallback(async (
     kind: DiagramKind,
@@ -200,6 +207,7 @@ export function useWorkbenchRender(args: Args) {
       if (!opts?.shouldFinish || opts.shouldFinish()) {
         busy.submitting.current = false
         setLoading(false)
+        flushPendingRender()
       }
     }
   }, [busy, copy, format, ratio, renderStyle, setError, setLayoutFeedback, setLoading, token])
@@ -541,6 +549,7 @@ export function useWorkbenchRender(args: Args) {
     } finally {
       busy.submitting.current = false
       setLoading(false)
+      flushPendingRender()
     }
   }
 
@@ -574,19 +583,27 @@ export function useWorkbenchRender(args: Args) {
     seqResult?.layout?.entities.map(({ entity, x, y }) => [entity, [x, y]]) ?? [],
   )
 
+  const runOrQueue = (kick: () => void) => {
+    if (busy.submitting.current) {
+      busy.pendingRender.current = kick
+      return
+    }
+    kick()
+  }
+
   const moveEntity = (entity: string, x: number, y: number) => {
     if (isSequence) {
       if (stale || !seqResult?.layout) return
       const positions = layoutSeqPositions()
       positions[entity] = [x, y]
-      void renderSequenceDraft(seqSpec, positions)
+      runOrQueue(() => { void renderSequenceDraft(seqSpec, positions) })
       return
     }
     if (isUseCase) {
       if (stale || !ucResult?.layout) return
       const positions = layoutUcPositions()
       positions[entity] = [x, y]
-      void renderUseCaseDraft(ucSpec, positions, undefined, savedUcLabelPositions)
+      runOrQueue(() => { void renderUseCaseDraft(ucSpec, positions, undefined, savedUcLabelPositions) })
       return
     }
     if (stale || !result?.layout) return
@@ -596,7 +613,7 @@ export function useWorkbenchRender(args: Args) {
     for (const relation of result.layout.relations ?? []) {
       if (spec.relations[relation.index]) pins[relation.index] = [relation.x, relation.y]
     }
-    void handleRender(positions, pins)
+    runOrQueue(() => { void handleRender(positions, pins) })
   }
 
   const moveRelation = (index: number, x: number, y: number) => {
@@ -614,10 +631,12 @@ export function useWorkbenchRender(args: Args) {
       const source = seqSpec
       const nextSpec = { ...seqSpec, messages: nextMessages }
       // 出图成功后再提交消息顺序，避免 busy 锁拒绝时编辑器与预览分叉
-      void renderSequenceDraft(nextSpec, savedSeqPositions, () => {
-        if (activeDiagram.current !== 'sequence' || currentSeqSpec.current !== source) return false
-        setSeqSpec(nextSpec)
-        return true
+      runOrQueue(() => {
+        void renderSequenceDraft(nextSpec, savedSeqPositions, () => {
+          if (activeDiagram.current !== 'sequence' || currentSeqSpec.current !== source) return false
+          setSeqSpec(nextSpec)
+          return true
+        })
       })
       return
     }
@@ -625,7 +644,7 @@ export function useWorkbenchRender(args: Args) {
       if (!ucResult?.layout?.dependencyLabels?.some((label) => label.index === index)) return
       const pins = [...savedUcLabelPositions]
       pins[index] = [x, y]
-      void renderUseCaseDraft(ucSpec, savedUcPositions, undefined, pins)
+      runOrQueue(() => { void renderUseCaseDraft(ucSpec, savedUcPositions, undefined, pins) })
       return
     }
     if (!result?.layout || !spec.relations[index]) return
@@ -634,7 +653,7 @@ export function useWorkbenchRender(args: Args) {
       if (spec.relations[relation.index]) pins[relation.index] = [relation.x, relation.y]
     }
     pins[index] = [x, y]
-    void handleRender(layoutPositions(), pins)
+    runOrQueue(() => { void handleRender(layoutPositions(), pins) })
   }
 
   return {

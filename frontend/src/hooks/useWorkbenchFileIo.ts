@@ -58,6 +58,7 @@ function importFollowUp(opts: {
 interface BusyRefs {
   generatingRef: MutableRefObject<boolean>
   submitting: MutableRefObject<boolean>
+  pendingRender?: MutableRefObject<(() => void) | null>
 }
 
 interface RenderFns {
@@ -461,6 +462,9 @@ export function useWorkbenchFileIo(args: Args) {
     } finally {
       busy.submitting.current = false
       setLoading(false)
+      const next = busy.pendingRender?.current
+      if (busy.pendingRender) busy.pendingRender.current = null
+      if (next) queueMicrotask(next)
     }
   }
 

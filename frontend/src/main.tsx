@@ -161,10 +161,29 @@ function Root() {
     }
   }, [])
 
+  const clearTransientNav = () => {
+    // 避免换账号后重挂载工作台时，父级残留的欢迎页指令 / 审查请求再次执行
+    setCommand(null)
+    setFlowCommand(null)
+    setReviewRequest(undefined)
+    setSelectedKind(undefined)
+    setAssistantDraft(undefined)
+    setAssistantTarget(undefined)
+  }
+
+  const prevUsername = useRef(auth?.username ?? null)
+  useEffect(() => {
+    const next = auth?.username ?? null
+    const prev = prevUsername.current
+    prevUsername.current = next
+    if (prev === next) return
+    // 游客→登录保留欢迎页指令；已登录用户离开或换号时清掉，避免重挂载后重放
+    if (prev != null) clearTransientNav()
+  }, [auth?.username])
+
   const handleLogout = () => {
     if (auth) void logoutSession(auth)
     setAuth(null)
-    setAssistantDraft(undefined)
   }
 
   // 保留工作台的挂载状态，切换页面时可以继续编辑原草稿。

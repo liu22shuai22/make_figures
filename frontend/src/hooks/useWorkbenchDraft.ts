@@ -124,6 +124,8 @@ export function useWorkbenchDraft({
 
   const persistDraftRef = useRef(persistDraft)
   persistDraftRef.current = persistDraft
+  const buildSnapshotRef = useRef(buildSnapshot)
+  buildSnapshotRef.current = buildSnapshot
 
   useEffect(() => {
     if (!username || !draftSaveEnabled.current) return
@@ -136,6 +138,16 @@ export function useWorkbenchDraft({
     const timer = window.setTimeout(() => persistDraftRef.current(), 400)
     return () => window.clearTimeout(timer)
   }, [username, buildSnapshot, active])
+
+  // 仅在换账号或卸载时 flush；不要放进上面的 debounce effect，否则每次改稿都会立刻写盘
+  useEffect(() => {
+    if (!username) return
+    const user = username
+    return () => {
+      if (draftHydratedUser.current !== user || !draftSaveEnabled.current) return
+      void saveWorkbenchDraft(user, buildSnapshotRef.current())
+    }
+  }, [username])
 
   useEffect(() => {
     if (!active || !username || !draftSaveEnabled.current) return
