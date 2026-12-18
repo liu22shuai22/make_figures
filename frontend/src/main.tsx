@@ -30,6 +30,33 @@ function RouteFallback() {
   )
 }
 
+function readyApiBase(): string {
+  const raw = window.__SEMANTIC_SAND_API__
+  return typeof raw === 'string' ? raw.trim().replace(/\/$/, '') : ''
+}
+
+async function hydrateDesktopApiBase() {
+  const { isTauri } = await import('./desktopEnv')
+  if (!isTauri()) return
+  if (readyApiBase()) return
+  const { invoke } = await import('@tauri-apps/api/core')
+  const deadline = Date.now() + 90_000
+  while (Date.now() < deadline) {
+    const existing = readyApiBase()
+    if (existing) return
+    try {
+      const base = await invoke<string>('get_api_base')
+      if (typeof base === 'string' && base.trim()) {
+        window.__SEMANTIC_SAND_API__ = base.replace(/\/$/, '')
+        return
+      }
+    } catch {
+      /* Sidecar is still starting, or the shell already sealed the property. */
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 200))
+  }
+}
+
 const container = document.getElementById('root')
 if (!container) throw new Error('找不到 #root 挂载点')
 
@@ -360,10 +387,12 @@ function Root() {
   )
 }
 
-createRoot(container).render(
-  <StrictMode>
-    <LocaleProvider>
-      <Root />
-    </LocaleProvider>
-  </StrictMode>,
-)
+void hydrateDesktopApiBase().finally(() => {
+  createRoot(container).render(
+    <StrictMode>
+      <LocaleProvider>
+        <Root />
+      </LocaleProvider>
+    </StrictMode>,
+  )
+})

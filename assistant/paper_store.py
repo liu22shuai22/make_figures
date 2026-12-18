@@ -5,11 +5,12 @@ import re
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-DB_PATH = Path(__file__).resolve().parents[1] / 'assistant-papers.sqlite3'
+from app_paths import data_dir
+
+DB_PATH = data_dir() / 'assistant-papers.sqlite3'
 MAX_PAPERS = 20
 MAX_BODY_CHARS = 200_000
 MAX_TITLE = 120

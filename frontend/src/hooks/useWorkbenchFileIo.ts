@@ -2,7 +2,8 @@ import type { ChangeEvent, Dispatch, MutableRefObject, SetStateAction } from 're
 import { ApiError, renderSpec, renderSequenceSpec, renderUseCaseSpec } from '../api'
 import { kindSetter } from '../kindState'
 import type { AppCopy } from '../appLocale'
-import { downloadDataUrl, downloadText, safeFileName } from '../download'
+import { isTauri } from '../desktopEnv'
+import { downloadDataUrl, downloadDataUrls, downloadText, pickTextFile, safeFileName } from '../download'
 import { attributePoints, parseSpec, positionsByName, toJsonSpec, validateSpec } from '../spec'
 import { parseSequenceSpec, toSequenceJson, validateSequenceSpec } from '../sequenceSpec'
 import {
@@ -394,44 +395,57 @@ export function useWorkbenchFileIo(args: Args) {
     if (file) void importFile(file)
   }
 
-  const handleExport = () => {
-    if (isSequence) {
-      const payload = toSequenceJson(seqSpec, savedSeqPositions)
-      const name = `${safeFileName(seqSpec.title.trim() || 'sequence-spec')}.json`
-      downloadText(name, `${JSON.stringify(payload, null, 2)}\n`)
-      setNotice({
-        title: copy.current.exported(name),
-        items: [savedSeqPositions ? copy.current.exportedWithLayout : copy.current.exportedSeq],
-      })
+  const handleImportClick = async (fallback: () => void) => {
+    if (!isTauri()) {
+      fallback()
       return
     }
-    if (isUseCase) {
-      const payload = toUseCaseJson(ucSpec, savedUcPositions, savedUcLabelPositions)
-      const name = `${safeFileName(ucSpec.title.trim() || ucSpec.system.trim() || 'usecase-spec')}.json`
-      downloadText(name, `${JSON.stringify(payload, null, 2)}\n`)
-      setNotice({
-        title: copy.current.exported(name),
-        items: [activeSavedPositions ? copy.current.exportedWithLayout : copy.current.exportedUc],
-      })
-      return
-    }
-    const payload = toJsonSpec(spec, savedPositions, savedRelationPositions, attributePoints(spec, attributePositionsById))
-    const name = `${safeFileName(spec.title.trim() || 'er-spec')}.json`
-    downloadText(name, `${JSON.stringify(payload, null, 2)}\n`)
-    setNotice({
-      title: copy.current.exported(name),
-      items: [savedPositions ? copy.current.exportedErPos : copy.current.exportedEr],
-    })
+    const picked = await pickTextFile()
+    if (!picked) return
+    const file = new File([picked.text], picked.name, { type: 'application/json' })
+    await importFile(file)
   }
 
-  const handleDownload = (url: string, filename: string) => downloadDataUrl(url, filename)
+  const handleExport = () => {
+    void (async () => {
+      if (isSequence) {
+        const payload = toSequenceJson(seqSpec, savedSeqPositions)
+        const name = `${safeFileName(seqSpec.title.trim() || 'sequence-spec')}.json`
+        if (!(await downloadText(name, `${JSON.stringify(payload, null, 2)}\n`))) return
+        setNotice({
+          title: copy.current.exported(name),
+          items: [savedSeqPositions ? copy.current.exportedWithLayout : copy.current.exportedSeq],
+        })
+        return
+      }
+      if (isUseCase) {
+        const payload = toUseCaseJson(ucSpec, savedUcPositions, savedUcLabelPositions)
+        const name = `${safeFileName(ucSpec.title.trim() || ucSpec.system.trim() || 'usecase-spec')}.json`
+        if (!(await downloadText(name, `${JSON.stringify(payload, null, 2)}\n`))) return
+        setNotice({
+          title: copy.current.exported(name),
+          items: [activeSavedPositions ? copy.current.exportedWithLayout : copy.current.exportedUc],
+        })
+        return
+      }
+      const payload = toJsonSpec(spec, savedPositions, savedRelationPositions, attributePoints(spec, attributePositionsById))
+      const name = `${safeFileName(spec.title.trim() || 'er-spec')}.json`
+      if (!(await downloadText(name, `${JSON.stringify(payload, null, 2)}\n`))) return
+      setNotice({
+        title: copy.current.exported(name),
+        items: [savedPositions ? copy.current.exportedErPos : copy.current.exportedEr],
+      })
+    })()
+  }
+
+  const handleDownload = (url: string, filename: string) => {
+    void downloadDataUrl(url, filename)
+  }
 
   const handleDownloadAll = () => {
     if (!activeResult) return
     const images = [activeResult.overview, ...activeResult.entities]
-    images.forEach((image, index) => {
-      window.setTimeout(() => downloadDataUrl(image.url, image.filename), index * 400)
-    })
+    void downloadDataUrls(images.map((image) => ({ url: image.url, filename: image.filename })))
   }
 
   const handleVectorExport = async (exportFormat: 'pdf', all: boolean) => {
@@ -449,9 +463,7 @@ export function useWorkbenchFileIo(args: Args) {
           : await renderSpec(toJsonSpec(spec, savedPositions, savedRelationPositions, attributePoints(spec, attributePositionsById)), exportFormat, ratio, token, renderStyle)
       const images = all ? [response.overview, ...response.entities]
         : [response.entities.find(image => image.entity === selectedTab) ?? response.overview]
-      images.forEach((image, index) => {
-        window.setTimeout(() => downloadDataUrl(image.url, image.filename), index * 400)
-      })
+      await downloadDataUrls(images.map((image) => ({ url: image.url, filename: image.filename })))
     } catch (caught) {
       setError({
         title: copy.current.layoutFailed,
@@ -471,6 +483,7 @@ export function useWorkbenchFileIo(args: Args) {
   return {
     importFile,
     handleFileChange,
+    handleImportClick,
     handleExport,
     handleDownload,
     handleDownloadAll,

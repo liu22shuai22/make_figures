@@ -24,6 +24,7 @@ _SKIP_DIR_NAMES = {
     "frontend",
     "dist",
     "build",
+    "desktop",
 }
 
 
@@ -40,13 +41,13 @@ def python_sources():
     return versions
 
 
-def run_with_reload():
+def run_with_reload(host: str, port: int):
     print("已开启后端自动重载，保存项目中的 Python 文件后会自动更新。", flush=True)
     while True:
         versions = python_sources()
         clear_llm_environ()
         server = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "api:app", "--host", "127.0.0.1", "--port", "8000"],
+            [sys.executable, "-m", "uvicorn", "api:app", "--host", host, "--port", str(port)],
             cwd=PROJECT_DIR,
         )
         try:
@@ -80,9 +81,18 @@ def run_with_reload():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="启动 Semantic Sand 后端（模型请在 API 平台配置）")
     parser.add_argument("--no-reload", action="store_true", help="关闭开发时的 Python 代码自动重载")
+    parser.add_argument("--host", default="127.0.0.1", help="监听地址")
+    parser.add_argument("--port", type=int, default=8000, help="监听端口")
+    parser.add_argument(
+        "--data-dir",
+        default=None,
+        help="可写数据目录（SQLite / llm.local.json）；桌面端传入应用数据目录",
+    )
     args = parser.parse_args()
+    if args.data_dir:
+        os.environ["SEMANTIC_SAND_DATA_DIR"] = str(Path(args.data_dir).resolve())
     clear_llm_environ()
     if args.no_reload:
-        uvicorn.run("api:app", host="127.0.0.1", port=8000)
+        uvicorn.run("api:app", host=args.host, port=args.port)
     else:
-        raise SystemExit(run_with_reload())
+        raise SystemExit(run_with_reload(args.host, args.port))

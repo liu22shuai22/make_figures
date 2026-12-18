@@ -1,5 +1,6 @@
 import { channelHeaders } from './channelSession'
 import { invalidateSession } from './auth'
+import { apiUrl } from './apiBase'
 import { readAcceptance, readLayoutQuality, hasLayoutConflicts, type Acceptance, type LayoutQuality } from './generationFeedback'
 import type {
   CanvasRatio,
@@ -107,7 +108,7 @@ export interface AssistantRecord {
 }
 
 export async function assistantRecords(token: string, signal: AbortSignal): Promise<AssistantRecord[]> {
-  const response = await fetch('/api/assistant/traces', {
+  const response = await fetch(apiUrl('/api/assistant/traces'), {
     headers: { Authorization: `Bearer ${token}` }, signal, cache: 'no-store',
   })
   if (!response.ok) throw new Error(String(response.status))
@@ -255,7 +256,7 @@ async function postJson(
     if (options.onEvent) headers.Accept = 'text/event-stream'
     let response: Response
     try {
-      response = await fetch(path, {
+      response = await fetch(apiUrl(path), {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
@@ -399,7 +400,7 @@ export const SAFE_FONT_FALLBACK: RenderFontOption[] = [
 /** 欢迎页发现渠道问卷：服务端是否开启汇总（默认关）。 */
 export async function fetchDiscoveryCollect(signal?: AbortSignal): Promise<boolean> {
   try {
-    const response = await fetch('/api/discovery/config', { signal, cache: 'no-store' })
+    const response = await fetch(apiUrl('/api/discovery/config'), { signal, cache: 'no-store' })
     if (!response.ok) return false
     const data = (await response.json()) as { collect?: boolean }
     return Boolean(data.collect)
@@ -421,7 +422,7 @@ export function submitDiscovery(payload: {
       if (!(await fetchDiscoveryCollect())) return
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
       if (payload.token) headers.Authorization = `Bearer ${payload.token}`
-      await fetch('/api/discovery', {
+      await fetch(apiUrl('/api/discovery'), {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -440,7 +441,7 @@ export function submitDiscovery(payload: {
 /** GET /api/fonts — only fonts the current host can open. */
 export async function fetchRenderFonts(signal?: AbortSignal): Promise<RenderFontOption[]> {
   try {
-    const response = await fetch('/api/fonts', { signal, cache: 'no-store' })
+    const response = await fetch(apiUrl('/api/fonts'), { signal, cache: 'no-store' })
     if (!response.ok) return SAFE_FONT_FALLBACK
     const data = await response.json() as { fonts?: Array<{ id?: string; label?: string; file?: string }> }
     const allowed = new Set(KNOWN_RENDER_FONTS.map((item) => item.id))

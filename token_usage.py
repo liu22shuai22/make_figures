@@ -6,8 +6,9 @@ from pathlib import Path
 import sqlite3
 from urllib.parse import urlsplit
 
+from app_paths import data_dir
 
-DB_PATH = Path(__file__).with_name("token-usage.sqlite3")
+DB_PATH = data_dir() / "token-usage.sqlite3"
 LEGACY_CHANNEL = "_legacy"
 LEGACY_NAME = "未区分渠道"
 logger = logging.getLogger(__name__)

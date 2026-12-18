@@ -27,4 +27,4 @@ We aim to acknowledge private reports. Fix timelines are not guaranteed.
 
 ## Scope notes
 
-This project accepts user-provided model API credentials and stores account data locally or per deployment. Reports related to credential handling, session isolation, auth bypass, and unsafe deserialization of untrusted specs are in scope. Pure layout/quality issues and model-output correctness are out of scope for this policy.
+This project accepts user-provided model API credentials and stores account data locally or per deployment. The desktop shell runs that API on `127.0.0.1` and stores accounts, usage, and `llm.local.json` in the OS app-data directory. Reports related to credential handling, session isolation, auth bypass, that local process, its filesystem access, and unsafe deserialization of untrusted specs are in scope. Pure layout/quality issues and model-output correctness are out of scope for this policy.

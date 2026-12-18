@@ -3,6 +3,7 @@
  * 与 api.ts 同一套错误口径——消息直接面向中文用户，可原样展示。
  */
 
+import { apiUrl } from './apiBase'
 import { AUTH_CHANGE_EVENT, AUTH_STORAGE_KEY } from './brandStorage'
 
 export interface AuthSession {
@@ -112,7 +113,7 @@ async function authFetch(path: string, init?: RequestInit): Promise<unknown> {
   const controller = new AbortController()
   const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   try {
-    const response = await fetch(path, {
+    const response = await fetch(apiUrl(path), {
       headers: { 'Content-Type': 'application/json' },
       signal: controller.signal,
       ...init,

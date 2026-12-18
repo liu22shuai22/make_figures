@@ -2,10 +2,11 @@
 from contextlib import closing
 from datetime import datetime, timezone
 import json
-from pathlib import Path
 import sqlite3
 
-DB_PATH = Path(__file__).resolve().parents[1] / "assistant-traces.sqlite3"
+from app_paths import data_dir
+
+DB_PATH = data_dir() / "assistant-traces.sqlite3"
 KEEP = 30
 
 

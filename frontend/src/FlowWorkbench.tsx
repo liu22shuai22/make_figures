@@ -94,7 +94,13 @@ function parseFlowPositions(raw: unknown, spec: FlowSpec): FlowPositions | undef
   return Object.keys(entries).length === spec.nodes.length ? entries : undefined
 }
 
-function saveBlob(blob: Blob, filename: string) {
+async function saveBlob(blob: Blob, filename: string) {
+  const { isTauri } = await import('./desktopEnv')
+  if (isTauri()) {
+    const { downloadBytes } = await import('./download')
+    await downloadBytes(filename, new Uint8Array(await blob.arrayBuffer()), blob.type || 'application/octet-stream')
+    return
+  }
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
@@ -590,7 +596,7 @@ export default function FlowWorkbench({
       type: 'image/svg+xml;charset=utf-8',
     })
     if (target === 'svg') {
-      saveBlob(blob, `${name}.svg`)
+      await saveBlob(blob, `${name}.svg`)
       return
     }
     const url = URL.createObjectURL(blob)
@@ -611,8 +617,7 @@ export default function FlowWorkbench({
             reject(new Error('png'))
             return
           }
-          saveBlob(png, `${name}.png`)
-          resolve()
+          void saveBlob(png, `${name}.png`).then(resolve, reject)
         }, 'image/png')
       })
     } catch {

@@ -16,7 +16,9 @@ from typing import Any
 from urllib.parse import urlsplit
 from request_scope import current_scope
 
-CONFIG_PATH = Path(__file__).with_name("llm.local.json")
+from app_paths import data_dir
+
+CONFIG_PATH = data_dir() / "llm.local.json"
 BUNDLE_FORMAT = "semantic-sand-providers"
 BUNDLE_VERSION = 1
 LLM_ENV_KEYS = (

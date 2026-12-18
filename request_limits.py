@@ -9,12 +9,14 @@ from uuid import uuid4
 from functools import wraps
 from threading import BoundedSemaphore
 
+from app_paths import data_dir
+
 # Read once at startup, shared by SQLite admission and the local hard ceiling.
 MODEL_CAPACITY = max(1, min(16, int(os.getenv("SEMANTIC_SAND_MODEL_CONCURRENCY", "4"))))
 RENDER_CAPACITY = max(1, min(16, int(os.getenv("SEMANTIC_SAND_RENDER_CONCURRENCY", "2"))))
 model_slot = BoundedSemaphore(MODEL_CAPACITY)
 
-DB_PATH = Path(__file__).with_name("service-limits.sqlite3")
+DB_PATH = data_dir() / "service-limits.sqlite3"
 
 
 class BusyError(Exception):

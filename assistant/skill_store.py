@@ -12,8 +12,10 @@ from .skill_package import SkillPackage
 
 __all__ = ['SkillPackage', 'builtin_packages', 'list_skills', 'install', 'change', 'select_skill', 'execute_skill', 'bundle_dir']
 
-DB_PATH = Path(__file__).resolve().parents[1] / 'assistant-skills.sqlite3'
-BUNDLE_ROOT = Path(__file__).resolve().parents[1] / 'assistant-skill-bundles'
+from app_paths import data_dir
+
+DB_PATH = data_dir() / 'assistant-skills.sqlite3'
+BUNDLE_ROOT = data_dir() / 'assistant-skill-bundles'
 logger = logging.getLogger(__name__)
 
 

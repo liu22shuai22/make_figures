@@ -604,7 +604,7 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
     }
   }
 
-  const onExport = () => {
+  const onExport = async () => {
     if (!token) return
     const withSecrets =
       providers.length > 0 &&
@@ -621,10 +621,11 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
       }
       const stamp = new Date().toISOString().slice(0, 10)
       const suffix = withSecrets ? 'secrets' : 'template'
-      downloadText(
+      const saved = await downloadText(
         safeFileName(`semantic-sand-providers-${suffix}-${stamp}.json`),
         `${JSON.stringify(bundle, null, 2)}\n`,
       )
+      if (!saved) return
       setNotice(
         withSecrets
           ? a.exportedSecrets(bundle.providers.length)

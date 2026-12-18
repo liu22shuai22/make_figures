@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { apiUrl } from '../apiBase'
 import { useLocale } from '../LocaleContext'
 
 interface Skill {
@@ -52,7 +53,7 @@ export default function AssistantSkills({
   identity.current = token
 
   async function request(path = '', method = 'GET', body?: unknown, signal?: AbortSignal) {
-    const response = await fetch('/api/assistant/skills' + path, {
+    const response = await fetch(apiUrl('/api/assistant/skills' + path), {
       method,
       signal,
       cache: 'no-store',

@@ -14,6 +14,7 @@ Many pages below are still Chinese; translate as needed.
 | [Assistant Skills](assistant-skills.md) | Review / general Agent Skills, Claude-minimal SKILL.md, sandbox |
 | [Execution plane](assistant-execution-plane.md) | Routing, tools, permissions, locales, run budgets |
 | [Fonts](../fonts/README.md) | Server Chinese fonts vs local drag consistency |
+| [Desktop](../desktop/README.md) | Windows app: dev shell, installer, app-data directory, logs |
 | [Security](../SECURITY.md) | Private security reporting |
 
 ## Layout and acceptance (living reference)

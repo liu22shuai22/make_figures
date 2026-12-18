@@ -8,7 +8,9 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-DB_PATH = Path(__file__).with_name("discovery-survey.sqlite3")
+from app_paths import data_dir
+
+DB_PATH = data_dir() / "discovery-survey.sqlite3"
 
 CHANNELS = frozenset(
     {

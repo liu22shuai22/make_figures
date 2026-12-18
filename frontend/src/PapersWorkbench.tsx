@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { apiUrl } from './apiBase'
 import BrandMark from './components/BrandMark'
 import DiagramKindSwitch from './components/DiagramKindSwitch'
 import { useLocale } from './LocaleContext'
@@ -121,7 +122,7 @@ export default function PapersWorkbench({
   const request = useCallback(async (path = '', method = 'GET', payload?: unknown, signal?: AbortSignal) => {
     let response: Response
     try {
-      response = await fetch('/api/assistant/papers' + path, {
+      response = await fetch(apiUrl('/api/assistant/papers' + path), {
         method,
         signal,
         cache: 'no-store',
@@ -277,7 +278,7 @@ export default function PapersWorkbench({
       if (!saved) return
     }
     try {
-      const response = await fetch(`/api/assistant/papers/${current.id}/export.${format}`, {
+      const response = await fetch(apiUrl(`/api/assistant/papers/${current.id}/export.${format}`), {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (!response.ok) throw new Error(copy.papersOpFailStatus(response.status))

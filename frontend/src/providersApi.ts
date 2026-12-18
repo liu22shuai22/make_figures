@@ -1,3 +1,4 @@
+import { apiUrl } from './apiBase'
 import { PROVIDERS_BUNDLE_FORMAT } from './brandStorage'
 import { channelHeaders, loadBrowserChannels, saveBrowserChannels } from './channelSession'
 import { invalidateSession } from './auth'
@@ -72,7 +73,7 @@ async function sendChannelRequest(path: string, token: string, init?: RequestIni
   const controller = new AbortController()
   const timer = window.setTimeout(() => controller.abort(), 30_000)
   try {
-    const response = await fetch(path, {
+    const response = await fetch(apiUrl(path), {
       ...init,
       signal: controller.signal,
       headers: {

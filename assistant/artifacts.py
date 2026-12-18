@@ -9,8 +9,10 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-DB_PATH = Path(__file__).resolve().parents[1] / 'assistant-artifacts.sqlite3'
-BLOB_ROOT = Path(__file__).resolve().parents[1] / 'assistant-artifact-blobs'
+from app_paths import data_dir
+
+DB_PATH = data_dir() / 'assistant-artifacts.sqlite3'
+BLOB_ROOT = data_dir() / 'assistant-artifact-blobs'
 MAX_ARTIFACTS = 40
 MAX_BYTES = 2_000_000
 _ID_RE = re.compile(r'^[a-z0-9]{8,32}$')

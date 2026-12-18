@@ -14,6 +14,7 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -56,12 +57,49 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Semantic Sand", lifespan=lifespan)
+# Desktop WebView (Tauri) and Vite dev server call the API cross-origin.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+        "http://127.0.0.1:1420",
+        "http://localhost:1420",
+        "tauri://localhost",
+        "https://tauri.localhost",
+        "http://tauri.localhost",
+    ],
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|tauri\.localhost)(:\d+)?",
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 logger = logging.getLogger(__name__)
 render_slot = BoundedSemaphore(RENDER_CAPACITY)
 usecase_review_slot = BoundedSemaphore(1)
 worker_script = Path(__file__).resolve()
 RENDER_REQUEST_LIMIT = 128 * 1024
 RENDER_WORKER_TIMEOUT = 55
+
+
+def render_worker_command() -> list[str]:
+    """Spawn a one-shot render worker. Frozen desktop builds must not re-enter uvicorn."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--render-worker"]
+    return [sys.executable, "-B", "-X", "utf8", str(worker_script)]
+
+
+def run_render_worker(request: bytes):
+    """Run the render worker subprocess with Windows-safe no-console flags."""
+    kwargs = {
+        "input": request,
+        "capture_output": True,
+        "timeout": RENDER_WORKER_TIMEOUT,
+    }
+    if sys.platform == "win32":
+        # Avoid flashing a console when the frozen sidecar spawns itself as worker.
+        kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    return subprocess.run(render_worker_command(), **kwargs)
 MODEL_REQUEST_TIMEOUT = 90
 MODEL_GENERATION_BUDGET = 120
 WEB_TARGET_ENTITIES = 20
@@ -873,10 +911,7 @@ def render(spec: dict, username: Annotated[str, Depends(require_render_account)]
         raise HTTPException(status_code=429, detail="正在为另一份规格出图，请稍后重试", headers={"Retry-After": "5"})
     try:
         try:
-            result = subprocess.run(
-                [sys.executable, "-B", "-X", "utf8", str(worker_script)],
-                input=request, capture_output=True, timeout=RENDER_WORKER_TIMEOUT,
-            )
+            result = run_render_worker(request)
         except subprocess.TimeoutExpired:
             raise HTTPException(status_code=504, detail="排版超时，请减少实体或联系后重试") from None
         if result.returncode:
@@ -921,10 +956,7 @@ def render_interaction(spec, format, aspect, kind):
         raise HTTPException(status_code=429, detail="正在为另一份规格出图，请稍后重试", headers={"Retry-After": "5"})
     try:
         try:
-            result = subprocess.run(
-                [sys.executable, "-B", "-X", "utf8", str(worker_script)],
-                input=request, capture_output=True, timeout=RENDER_WORKER_TIMEOUT,
-            )
+            result = run_render_worker(request)
         except subprocess.TimeoutExpired:
             raise HTTPException(status_code=504, detail=f"{label}排版超时，请减少{objects}后重试") from None
         if result.returncode:
@@ -1064,7 +1096,14 @@ RENDER_FONT_LABELS = {
     "simkai": "楷体",
     "simfang": "仿宋",
 }
-PROJECT_FONTS_DIR = Path(__file__).resolve().parent / "fonts"
+def _project_fonts_dir() -> Path:
+    env = os.environ.get("SEMANTIC_SAND_FONTS_DIR", "").strip()
+    if env:
+        return Path(env)
+    return Path(__file__).resolve().parent / "fonts"
+
+
+PROJECT_FONTS_DIR = _project_fonts_dir()
 
 
 def _windows_fonts_dir() -> Path:
@@ -1279,7 +1318,9 @@ def render_sequence_in_worker(request):
             "layoutQuality": layout_quality((layout or {}).get('sequenceQuality'))}
 
 
-if __name__ == "__main__":
+def run_render_worker_main() -> None:
+    """One-shot stdin/stdout render worker used by subprocess and frozen sidecars."""
+    os.environ.setdefault("MPLBACKEND", "Agg")
     with redirect_stdout(sys.stderr):
         inbound = json.load(sys.stdin)
         if inbound.get("kind") == "usecase":
@@ -1289,3 +1330,7 @@ if __name__ == "__main__":
         else:
             payload = render_in_worker(inbound)
     json.dump(payload, sys.stdout)
+
+
+if __name__ == "__main__":
+    run_render_worker_main()

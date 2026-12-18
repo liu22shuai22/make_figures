@@ -1,4 +1,5 @@
 import { invalidateSession, loadSession } from './auth'
+import { apiUrl } from './apiBase'
 import { useEffect, useMemo, useState } from 'react'
 import BrandMark from './components/BrandMark'
 import ProviderIcon from './components/ProviderIcon'
@@ -112,7 +113,7 @@ export default function TokenUsage({ onBack }: Props) {
     void (async () => {
       try {
         const token = loadSession()?.token
-        const response = await fetch('/api/usage', {
+        const response = await fetch(apiUrl('/api/usage'), {
           signal: controller.signal,
           cache: 'no-store',
           headers: { Authorization: `Bearer ${token ?? ''}` },

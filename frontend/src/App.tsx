@@ -723,6 +723,7 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
 
   const {
     handleFileChange,
+    handleImportClick,
     handleExport,
     handleDownload,
     handleDownloadAll,
@@ -845,7 +846,9 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
             errorsCount={errors.length}
             ucReview={ucReview}
             activeChannel={activeChannel}
-            onImportClick={() => fileInput.current?.click()}
+            onImportClick={() => {
+              void handleImportClick(() => fileInput.current?.click())
+            }}
             onExport={handleExport}
             onClearLocalDraft={handleClearLocalDraft}
             onLocate={locateSpec}

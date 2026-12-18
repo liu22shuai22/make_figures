@@ -11,7 +11,9 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-DB_PATH = Path(__file__).with_name("auth.sqlite3")
+from app_paths import data_dir
+
+DB_PATH = data_dir() / "auth.sqlite3"
 PBKDF2_ITERATIONS = 240_000
 SESSION_DAYS = 30
 

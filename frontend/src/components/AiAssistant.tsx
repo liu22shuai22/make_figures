@@ -18,6 +18,8 @@ import type { Locale } from '../locale'
 import { assistantApiLocale, dateLocaleTag } from '../localeStrings'
 import { buildCardinalityProposal } from '../assistantCardinality'
 import { ApiError, assistantRecords, assistantTurn, type AssistantBand, type AssistantRecord, type AssistantStep } from '../api'
+import { apiUrl } from '../apiBase'
+import { downloadBytes, safeFileName } from '../download'
 import { toJsonSpec } from '../spec'
 import { toSequenceJson } from '../sequenceSpec'
 import { toUseCaseJson } from '../usecaseSpec'
@@ -1016,16 +1018,15 @@ export default function AiAssistant({
                             className="ai-assist-link is-accent"
                             onClick={() => {
                               if (!token) return
-                              void fetch(item.download_url, { headers: { Authorization: `Bearer ${token}` } })
+                              void fetch(apiUrl(item.download_url), { headers: { Authorization: `Bearer ${token}` } })
                                 .then(async (response) => {
                                   if (!response.ok) throw new Error(String(response.status))
                                   const blob = await response.blob()
-                                  const url = URL.createObjectURL(blob)
-                                  const link = document.createElement('a')
-                                  link.href = url
-                                  link.download = item.filename || 'artifact.bin'
-                                  link.click()
-                                  URL.revokeObjectURL(url)
+                                  await downloadBytes(
+                                    safeFileName(item.filename || item.id || 'artifact.bin'),
+                                    new Uint8Array(await blob.arrayBuffer()),
+                                    blob.type || 'application/octet-stream',
+                                  )
                                 })
                                 .catch(() => undefined)
                             }}

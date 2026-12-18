@@ -94,6 +94,7 @@ The welcome page supports Chinese / English and light / dark themes.
 | --- | --- |
 | Frontend | React 18 · TypeScript · Vite |
 | Backend | FastAPI · Uvicorn · Matplotlib · NetworkX |
+| Desktop | Tauri 2 (Rust shell) + Python FastAPI sidecar |
 | Data | Local SQLite (accounts / usage / admission; not committed) |
 
 ---
@@ -136,7 +137,20 @@ npm run dev
 
 Open `http://127.0.0.1:5173`. In development, `/api` proxies to backend port `8000`. The dev server listens on `127.0.0.1`; if the port is busy, stop the old Vite / `node` process first.
 
-### 3. First use
+### 3. Desktop (optional)
+
+The desktop app is the same UI in a Tauri window, with the API started locally. Development still needs the Python environment above, plus **Rust** and the Windows **MSVC Build Tools**.
+
+```bash
+cd frontend && npm install && cd ..
+cd desktop && npm install
+py -3 scripts/ensure_sidecar_stub.py
+npm run dev
+```
+
+To give the app to someone else, build the Windows installer described in [desktop/README.md](desktop/README.md). Recipients do not need Python or Node. They install, then add their own model key in **API 平台**. Accounts and `llm.local.json` for that install live under the OS app-data directory, not in this repo.
+
+### 4. First use
 
 1. Register / sign in  
 2. Open the **API platform**, import and enable your model channel (use **Get key** to open the vendor site)  
@@ -144,7 +158,7 @@ Open `http://127.0.0.1:5173`. In development, `/api` proxies to backend port `80
 
 Web channels stay in this browser (never enter the repo). By default keys are remembered for about 7 days; the API platform can switch to this-tab-only or do-not-save. Optional CLI config lives in local `llm.local.json` (gitignored) and is independent of web channels.
 
-### 4. Smoke checks
+### 5. Smoke checks
 
 ```bash
 python -m unittest discover -s tests -v
@@ -152,7 +166,7 @@ python scripts/smoke_api.py
 npm.cmd --prefix frontend run build
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same backend tests, API smoke check, and frontend build on push / PR.
+CI (`.github/workflows/ci.yml`) runs the same backend tests, API smoke check, and frontend build on push / PR. It also typechecks the desktop shell with `cargo check`. It does not build the Windows installer.
 
 ---
 
@@ -184,6 +198,7 @@ Notes:
 | [Testing feedback](docs/testing-feedback.md) | Issue categories and recommended test scope |
 | [Flowchart workbench](docs/flowchart-workbench.md) | Flow generate / edit / local layout bounds (Chinese) |
 | [Fonts](fonts/README.md) | Local fonts vs online drag consistency |
+| [Desktop](desktop/README.md) | Tauri dev shell, Windows installer, app-data directory, and logs |
 
 Layout benchmarks, Motif notes, and landed stage records live under [`docs/`](docs/README.md).
 

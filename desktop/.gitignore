@@ -1,0 +1,28 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+sidecar-dist
+*.local
+# Local share folder for built installers (do not commit binaries)
+dist/
+
+# Sidecar / icon build outputs (regenerate with scripts)
+src-tauri/resources/sidecar/
+src-tauri/icons/android/
+src-tauri/icons/ios/
+src-tauri/target
+
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
