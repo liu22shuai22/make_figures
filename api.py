@@ -203,7 +203,7 @@ class AssistantTurnRequest(BaseModel):
     source_text: Annotated[str, StringConstraints(max_length=4000)] = ''
     message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=0, max_length=200)]
     surface: Literal["welcome", "workbench"] = "welcome"
-    locale: Literal["zh", "en"] = "zh"
+    locale: Literal["zh", "zh-Hant", "ja", "en"] = "zh"
     diagram_kind: str = "er"
     spec: dict | None = None
     history: list[AssistantHistoryItem] | None = None

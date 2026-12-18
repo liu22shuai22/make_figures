@@ -89,7 +89,13 @@ def _run_sequence(ctx, clauses, steps, start, eligible, record, *, agent_loop: b
                     raise
                 except Exception:
                     logger.exception("Assistant tool failed: %s", tool)
-                    text = "这一步执行失败，请稍后重试。" if ctx.locale == "zh" else "This step failed. Please try again."
+                    from .locale_util import copy
+                    text = copy(
+                        ctx.locale,
+                        "这一步执行失败，请稍后重试。",
+                        "This step failed. Please try again.",
+                        ja="この手順は失敗しました。しばらくしてから再試行してください。",
+                    )
                     result = TurnResult(plan.band, [TurnMessage("bot", text)], trace={"tool": tool, "error": "internal"})
                 status = tool_status(result)
                 record("tool", tool, status, called_at)
@@ -140,7 +146,13 @@ def _run_sequence(ctx, clauses, steps, start, eligible, record, *, agent_loop: b
         if isinstance(error, BusyError) and not merged.messages:
             raise
         stop_reason = error.reason if isinstance(error, TurnStopped) else "busy"
-        text = "本轮已停止，已保留完成的结果；未完成的操作请重新提出。" if ctx.locale == "zh" else "Turn stopped. Completed results are kept; request unfinished actions again."
+        from .locale_util import copy
+        text = copy(
+            ctx.locale,
+            "本轮已停止，已保留完成的结果；未完成的操作请重新提出。",
+            "Turn stopped. Completed results are kept; request unfinished actions again.",
+            ja="このターンは停止しました。完了分は保持されます。未完了の操作は再度依頼してください。",
+        )
         merged.messages.append(TurnMessage("bot", text))
         record("runtime", "stop", stop_reason, planned_at)
     budget = current_budget.get()

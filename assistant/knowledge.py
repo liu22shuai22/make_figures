@@ -1,9 +1,10 @@
 """Product FAQ knowledge (migrated from frontend keyword table)."""
 from __future__ import annotations
 
+from .locale_util import copy, normalize_locale, to_hant
 from .types import Locale
 
-_FAQ: dict[Locale, list[dict[str, object]]] = {
+_FAQ: dict[str, list[dict[str, object]]] = {
     "zh": [
         {
             "keys": ["开始", "怎么用", "入门", "如何", "流程", "start", "how", "begin"],
@@ -99,6 +100,49 @@ _FAQ: dict[Locale, list[dict[str, object]]] = {
             ),
         },
     ],
+    "ja": [
+        {
+            "keys": ["开始", "怎么用", "入门", "如何", "流程", "start", "how", "begin", "始め", "使い方"],
+            "answer": (
+                "三つの手順です：①「描画を開始」でシステムを自然言語で書く；②作業台で実体・関連・カーディナリティを確認；"
+                "③レイアウト後に PNG / SVG をダウンロード。先に「サンプルを試す」で履修システムの例も見られます。"
+            ),
+        },
+        {
+            "keys": ["还能改", "能改吗", "怎么改", "如何编辑", "怎么编辑", "怎么微调", "怎么拖", "edit", "change", "drag", "編集", "変更"],
+            "answer": (
+                "変更できます。生成結果は固定画像ではなくフォームです。フィールド追加、主キー変更、カーディナリティ調整、"
+                "レイアウトのドラッグが可能で、説明を書き直さずに再レイアウトできます。"
+            ),
+        },
+        {
+            "keys": ["导出", "下载", "糊", "png", "svg", "word", "export", "download", "blurry", "書き出し", "ダウンロード"],
+            "answer": "Word 向けは PNG、印刷や拡大には SVG（ベクター）を使います。どちらもプレビューからダウンロードできます。",
+        },
+        {
+            "keys": ["语义沙", "物质", "未来", "人工智能", "ai", "semantic sand", "sand", "セマンティック"],
+            "answer": (
+                "「セマンティックサンド」は AI × E-R の発想です。説明の粒が編集可能な構造に集まり、"
+                "ノードが実体、細い線が関連になります。今の作業台がその考えを使える形にしたものです。"
+            ),
+        },
+        {
+            "keys": ["多大", "上限", "多少", "实体", "联系", "limit", "max", "size", "上限", "制限"],
+            "answer": "1 システムあたり実体は最大 24、関連は最大 40、各実体/関連の属性は最大 12 です。超えると作業台が理由を示します。",
+        },
+        {
+            "keys": ["保存", "上传", "隐私", "本地", "save", "privacy", "upload", "local", "保存", "プライバシー"],
+            "answer": "説明文はその回の生成にだけ使われ、データベースには残りません。仕様と図は既定でブラウザ内です。利用量はリクエスト数と token のみで、原文は保存しません。",
+        },
+        {
+            "keys": ["sgi", "通向"],
+            "answer": "「To SGI」は Semantic Sand のブランド方向です。外部リンクが必要ならサイト設定に URL を入れてください。",
+        },
+        {
+            "keys": ["登录", "注册", "账号", "login", "sign in", "register", "account", "ログイン", "登録"],
+            "answer": "生成とレイアウトにはログインが必要です。歓迎ページ右上から入れます。未ログインでも紹介の閲覧はできます。",
+        },
+    ],
 }
 
 _SCOPE = {
@@ -116,29 +160,56 @@ _SCOPE = {
         "and on the workbench, E-R cardinality edits or model checks. "
         "Sensitive politics and harmful content are still refused."
     ),
+    "ja": (
+        "その質問はセマンティックサンドの現在の範囲外です。"
+        "始め方、図の編集、書き出し、上限、製品の説明、ログインとプライバシー、"
+        "公開百科の検索（例：UML とは）、作業台での E-R カーディナリティ変更やモデル確認をお手伝いできます。"
+        "機微な時事や有害な内容はお断りします。"
+    ),
 }
 
 _EMPTY = {
     "zh": "可以说说你想了解的：怎么开始、能不能改图、怎么导出，或「语义沙」是什么。",
     "en": "Ask about getting started, editing, export, or what Semantic Sand is.",
+    "ja": "始め方、図の編集、書き出し、またはセマンティックサンドとは何か、について聞いてください。",
 }
+
+
+def _faq_table(locale: Locale) -> list[dict[str, object]]:
+    if locale == "ja":
+        return _FAQ["ja"]
+    if locale == "en":
+        return _FAQ["en"]
+    return _FAQ["zh"]
 
 
 def lookup_faq(message: str, locale: Locale) -> str | None:
     text = message.strip().lower()
     if not text:
         return None
-    for item in _FAQ.get(locale) or _FAQ["zh"]:
+    locale = normalize_locale(locale)
+    for item in _faq_table(locale):
         keys = item["keys"]
         assert isinstance(keys, list)
         if any(str(key).lower() in text for key in keys):
-            return str(item["answer"])
+            answer = str(item["answer"])
+            return to_hant(answer) if locale == "zh-Hant" else answer
     return None
 
 
 def scope_refuse(locale: Locale) -> str:
-    return _SCOPE.get(locale) or _SCOPE["zh"]
+    locale = normalize_locale(locale)
+    if locale == "ja":
+        return _SCOPE["ja"]
+    if locale == "en":
+        return _SCOPE["en"]
+    return copy(locale, _SCOPE["zh"], _SCOPE["en"], ja=_SCOPE["ja"])
 
 
 def empty_prompt(locale: Locale) -> str:
-    return _EMPTY.get(locale) or _EMPTY["zh"]
+    locale = normalize_locale(locale)
+    if locale == "ja":
+        return _EMPTY["ja"]
+    if locale == "en":
+        return _EMPTY["en"]
+    return copy(locale, _EMPTY["zh"], _EMPTY["en"], ja=_EMPTY["ja"])

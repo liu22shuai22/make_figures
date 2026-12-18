@@ -193,14 +193,26 @@ def _execute_review_skill(ctx, skill: dict[str, Any] | None):
             },
         )
 
+    from .locale_util import copy, reply_language_instruction, to_hant
     if not skill or not ctx.spec:
-        return result('请在对应图种打开草稿，并指定一个已启用的 Skill。', 'no_match')
+        return result(copy(
+            ctx.locale,
+            '请在对应图种打开草稿，并指定一个已启用的 Skill。',
+            'Open a matching diagram draft and choose an enabled Skill.',
+            ja='対応する図種の下書きを開き、有効な Skill を指定してください。',
+        ), 'no_match')
     owner = current_scope.get().username
     package = installed_package(owner, skill['id'])
     if not package:
-        return result('Skill 已停用，请重新选择。', 'no_match')
+        return result(copy(
+            ctx.locale,
+            'Skill 已停用，请重新选择。',
+            'That Skill is disabled. Choose another.',
+            ja='Skill は無効です。別のものを選んでください。',
+        ), 'no_match')
     check_budget()
     started = monotonic()
+    lang_line = reply_language_instruction(ctx.locale)
     try:
         provider, model, key, url = llm_settings()
         reply = llm_chat(
@@ -212,16 +224,31 @@ def _execute_review_skill(ctx, skill: dict[str, Any] | None):
             }, ensure_ascii=False)}],
             provider, model, key, url, timeout=85, stream=bool(sink.get()), on_usage=record_usage,
             on_delta=review_delta() if sink.get() else None,
-            system_prompt=REVIEW_PROMPT,
+            system_prompt=f'{REVIEW_PROMPT}\n{lang_line} Write finding message fields in that language; keep JSON keys and evidence quotes unchanged.',
         )
     except LLMError as error:
         reason = 'timeout' if isinstance(error, LLMTimeoutError) else 'connection_closed' if isinstance(error, LLMConnectionClosedError) else 'model_error'
         detail = str(error).strip()[:240]
         logger.warning('Skill review failed: reason=%s elapsed=%.1fs error=%s', reason, monotonic() - started, detail)
         message = {
-            'timeout': 'Skill 审查等待超时，请稍后重试。草稿未修改。',
-            'connection_closed': 'Skill 模型连接提前断开，请稍后重试。草稿未修改。',
-            'model_error': 'Skill 未完成审查，请检查当前模型渠道后重试。草稿未修改。',
+            'timeout': copy(
+                ctx.locale,
+                'Skill 审查等待超时，请稍后重试。草稿未修改。',
+                'Skill review timed out. Try again later. The draft was not changed.',
+                ja='Skill レビューがタイムアウトしました。しばらくしてから再試行してください。下書きは変更されていません。',
+            ),
+            'connection_closed': copy(
+                ctx.locale,
+                'Skill 模型连接提前断开，请稍后重试。草稿未修改。',
+                'Skill model connection closed early. Try again later. The draft was not changed.',
+                ja='Skill モデル接続が途中で切断されました。しばらくしてから再試行してください。下書きは変更されていません。',
+            ),
+            'model_error': copy(
+                ctx.locale,
+                'Skill 未完成审查，请检查当前模型渠道后重试。草稿未修改。',
+                'Skill review did not finish. Check the model channel and retry. The draft was not changed.',
+                ja='Skill レビューが完了しませんでした。モデル経路を確認して再試行してください。下書きは変更されていません。',
+            ),
         }[reason]
         if detail:
             message = f'{message}（{detail}）'
@@ -233,9 +260,37 @@ def _execute_review_skill(ctx, skill: dict[str, Any] | None):
         findings = parse_review(reply, ctx.spec, ctx.diagram_kind, ctx.source_text)
     except (ValueError, TypeError):
         logger.warning('Skill review failed: reason=invalid_format elapsed=%.1fs', monotonic() - started)
-        return result('模型审查结果格式不合要求，未采纳结论。请重试；草稿未修改。', 'shape')
-    source_note = '已参考生成时的业务原文；原文引用已校验，遗漏判断仍需人工核对。' if ctx.source_text else '业务原文未提供，模型判断均按待确认处理。'
-    outcome = result(f"{skill['name']} · {skill['version']}\n{format_review(findings)}\n以上为审查建议，请核对；{source_note}草稿未修改。", 'complete')
+        return result(copy(
+            ctx.locale,
+            '模型审查结果格式不合要求，未采纳结论。请重试；草稿未修改。',
+            'Review result format was invalid; nothing was applied. Retry; the draft was not changed.',
+            ja='レビュー結果の形式が不正なため採用しませんでした。再試行してください。下書きは変更されていません。',
+        ), 'shape')
+    source_note = (
+        copy(
+            ctx.locale,
+            '已参考生成时的业务原文；原文引用已校验，遗漏判断仍需人工核对。',
+            'Generation source text was consulted; quotes were checked, but omission calls still need human review.',
+            ja='生成時の業務原文を参照しました。引用は検証済みですが、欠落判定は人手確認が必要です。',
+        )
+        if ctx.source_text else
+        copy(
+            ctx.locale,
+            '业务原文未提供，模型判断均按待确认处理。',
+            'No source text was provided; model judgments are treated as needs-confirmation.',
+            ja='業務原文が無いため、モデル判断はすべて要確認として扱います。',
+        )
+    )
+    body = format_review(findings)
+    if ctx.locale == 'zh-Hant':
+        body = to_hant(body)
+    footer = copy(
+        ctx.locale,
+        f'以上为审查建议，请核对；{source_note}草稿未修改。',
+        f'These are review suggestions — please verify. {source_note} The draft was not changed.',
+        ja=f'以上はレビュー提案です。確認してください。{source_note}下書きは変更されていません。',
+    )
+    outcome = result(f"{skill['name']} · {skill['version']}\n{body}\n{footer}", 'complete')
     outcome.trace['review_findings'] = [f.model_dump() for f in findings]
     outcome.trace['review_kind'] = ctx.diagram_kind
     return outcome

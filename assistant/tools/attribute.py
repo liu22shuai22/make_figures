@@ -48,10 +48,16 @@ def propose_attribute(ctx):
                           actions=[{"type": "add_attribute", "choices": choices}] if choices else [],
                           trace={"tool": "draft.propose_attribute"})
 
+    from ..locale_util import copy
     if not ctx.spec:
-        return result("请先打开 E-R 草稿。" if ctx.locale == "zh" else "Open an E-R draft first.")
+        return result(copy(ctx.locale, "请先打开 E-R 草稿。", "Open an E-R draft first.", ja="先に E-R の下書きを開いてください。"))
     if re.search(r"[,，;；]|并设置|并添加|同时|然后|以及", ctx.message):
-        return result("请一次只添加一个属性，并明确是否主键。" if ctx.locale == "zh" else "Add one attribute at a time and specify whether it is a primary key.")
+        return result(copy(
+            ctx.locale,
+            "请一次只添加一个属性，并明确是否主键。",
+            "Add one attribute at a time and specify whether it is a primary key.",
+            ja="属性は一度に一つだけ追加し、主キーかどうかも明示してください。",
+        ))
     match = re.fullmatch(r"(?:请)?(?:给|为)\s*[「“\"]?([^「」“”\"]+?)[」”\"]?\s*(?:添加|增加|新增)\s*(?:一个)?(主键)?(?:属性)?\s*[「“\"]?([^「」“”\"]+?)[」”\"]?[。！!]?", ctx.message.strip())
     intent = {"owner": match[1].strip(), "name": match[3].strip(), "pk": bool(match[2])} if match else {}
     owners = [item.get("name") for key in ("entities", "relations") for item in ctx.spec.get(key, [])]
@@ -64,14 +70,40 @@ def propose_attribute(ctx):
             intent = extract_json(reply)
         except (LLMError, ValueError) as error:
             logger.warning("Attribute interpretation failed: %s", type(error).__name__)
-            return result('未能识别，请用“给学生添加入学日期”重试。' if ctx.locale == "zh" else 'Try: add Enrollment date to Student.')
+            return result(copy(
+                ctx.locale,
+                "未能识别，请用“给学生添加入学日期”重试。",
+                "Try: add Enrollment date to Student.",
+                ja="認識できません。「学生に入学日を追加」の形で再試行してください。",
+            ))
     choices, reason = resolve_attribute(intent, ctx.spec) if isinstance(intent, dict) else ([], "invalid")
     if choices:
-        return result("请核对所属对象、属性名与主键标记，确认后才添加。" if ctx.locale == "zh" else "Review the owner, attribute name and primary-key flag before confirming.", choices)
+        return result(copy(
+            ctx.locale,
+            "请核对所属对象、属性名与主键标记，确认后才添加。",
+            "Review the owner, attribute name and primary-key flag before confirming.",
+            ja="所属・属性名・主キー指定を確認してから追加してください。",
+        ), choices)
     messages = {
-        "duplicate": ("该对象已有同名属性，请换一个名称。", "That attribute already exists."),
-        "limit": ("该对象已达到 12 个属性上限（含主键）。", "The owner already has 12 attributes, including primary keys."),
-        "primary": ("实体已有主键，或该对象是联系，不能直接新增主键；请在表单核对主键设置。", "Cannot add a primary key to a relation or an entity that already has one. Review the form."),
+        "duplicate": (
+            "该对象已有同名属性，请换一个名称。",
+            "That attribute already exists.",
+            "同じ名前の属性が既にあります。別名にしてください。",
+        ),
+        "limit": (
+            "该对象已达到 12 个属性上限（含主键）。",
+            "The owner already has 12 attributes, including primary keys.",
+            "属性は主キー込みで 12 個までです。",
+        ),
+        "primary": (
+            "实体已有主键，或该对象是联系，不能直接新增主键；请在表单核对主键设置。",
+            "Cannot add a primary key to a relation or an entity that already has one. Review the form.",
+            "関連、または既に主キーがある実体には主キーを追加できません。フォームで確認してください。",
+        ),
     }
-    text = messages.get(reason, ("请明确已有实体/联系及一个有效属性名。", "Specify an existing owner and one valid attribute name."))
-    return result(text[0 if ctx.locale == "zh" else 1])
+    zh, en, ja = messages.get(reason, (
+        "请明确已有实体/联系及一个有效属性名。",
+        "Specify an existing owner and one valid attribute name.",
+        "既存の実体/関連と有効な属性名を指定してください。",
+    ))
+    return result(copy(ctx.locale, zh, en, ja=ja))

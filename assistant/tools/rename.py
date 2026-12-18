@@ -73,8 +73,9 @@ def propose_rename(ctx):
         return TurnResult("product_tool", [TurnMessage("bot", text)],
                           actions=[{"type": "rename", "choices": choices}] if choices else [],
                           trace={"tool": "draft.propose_rename"})
+    from ..locale_util import copy
     if not ctx.spec:
-        return result("请先打开一份草稿。" if ctx.locale == "zh" else "Open a draft first.")
+        return result(copy(ctx.locale, "请先打开一份草稿。", "Open a draft first.", ja="先に下書きを開いてください。"))
     items = catalog(ctx.spec, ctx.diagram_kind)
     # Exact, single rename commands are safe to resolve without a model.
     match = re.fullmatch(r"(?:请)?(?:把|将)?\s*[「『\"“]?([^「」『』\"“”]+?)[」』\"”]?\s*(?:重命名为|改名为|改成|改为)\s*[「『\"“]?([^「」『』\"“”]+?)[」』\"”]?[。！!]?", ctx.message.strip())
@@ -88,8 +89,23 @@ def propose_rename(ctx):
             intent = extract_json(reply)
         except (LLMError, ValueError) as error:
             logger.warning("Rename interpretation failed: %s", type(error).__name__)
-            return result("未能识别改名，请用“把「旧名」改名为「新名」”重试。" if ctx.locale == "zh" else 'Try: rename “old name” to “new name”.')
+            return result(copy(
+                ctx.locale,
+                "未能识别改名，请用“把「旧名」改名为「新名」”重试。",
+                'Try: rename “old name” to “new name”.',
+                ja="改名を認識できません。「旧名」を「新名」に変更、の形で再試行してください。",
+            ))
     choices = resolve(intent, items) if isinstance(intent, dict) else []
     if not choices:
-        return result("没有可用的改名建议，请检查原名称、新名称是否重名，或补充所属实体/联系。" if ctx.locale == "zh" else "No valid rename found. Check names, duplicates or specify the owner.")
-    return result("请核对修改前后；同名目标请先选择，再确认应用。" if ctx.locale == "zh" else "Review the rename, select a target if ambiguous, then confirm.", choices)
+        return result(copy(
+            ctx.locale,
+            "没有可用的改名建议，请检查原名称、新名称是否重名，或补充所属实体/联系。",
+            "No valid rename found. Check names, duplicates or specify the owner.",
+            ja="有効な改名提案がありません。名称の重複や所属を確認してください。",
+        ))
+    return result(copy(
+        ctx.locale,
+        "请核对修改前后；同名目标请先选择，再确认应用。",
+        "Review the rename, select a target if ambiguous, then confirm.",
+        ja="変更前後を確認し、同名がある場合は先に選択してから適用してください。",
+    ), choices)

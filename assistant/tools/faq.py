@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from ..knowledge import lookup_faq, scope_refuse
-from ..types import Locale, TurnContext, TurnMessage, TurnResult
+from ..locale_util import normalize_locale
+from ..types import TurnContext, TurnMessage, TurnResult
 
 
 def answer_faq(ctx: TurnContext) -> TurnResult:
-    locale: Locale = ctx.locale if ctx.locale in ("zh", "en") else "zh"
+    locale = normalize_locale(ctx.locale)
     hit = lookup_faq(ctx.message, locale)
     if hit:
         return TurnResult(
@@ -21,7 +22,7 @@ def answer_faq(ctx: TurnContext) -> TurnResult:
 
 
 def refuse_scope(ctx: TurnContext) -> TurnResult:
-    locale: Locale = ctx.locale if ctx.locale in ("zh", "en") else "zh"
+    locale = normalize_locale(ctx.locale)
     return TurnResult(
         band="refuse",
         messages=[TurnMessage(role="bot", text=scope_refuse(locale))],

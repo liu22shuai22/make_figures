@@ -38,9 +38,11 @@ def refuse_lit_fetch(ctx: TurnContext) -> TurnResult:
 
 
 def _refuse(ctx: TurnContext, tool: str) -> TurnResult:
+    from ..locale_util import copy
+
     zh, en = _MESSAGES[tool]
     return TurnResult(
         'refuse',
-        [TurnMessage('bot', zh if ctx.locale == 'zh' else en)],
+        [TurnMessage('bot', copy(ctx.locale, zh, en))],
         trace={'tool': tool, 'blocked': 'agent_only'},
     )

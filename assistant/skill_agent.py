@@ -62,19 +62,40 @@ def execute_skill_agent(ctx: TurnContext, skill: dict[str, Any]) -> TurnResult:
             },
         )
 
+    from .locale_util import copy as locale_copy
     if not skill:
-        return fail('请指定一个已启用的 Agent Skill。', 'no_match')
+        return fail(locale_copy(
+            ctx.locale,
+            '请指定一个已启用的 Agent Skill。',
+            'Choose an enabled Agent Skill.',
+            ja='有効な Agent Skill を指定してください。',
+        ), 'no_match')
     owner = current_scope.get().username if current_scope.get() else None
     if not owner:
-        return fail('请先登录后再使用 Agent Skill。', 'auth')
+        return fail(locale_copy(
+            ctx.locale,
+            '请先登录后再使用 Agent Skill。',
+            'Sign in before using Agent Skills.',
+            ja='Agent Skill を使う前にログインしてください。',
+        ), 'auth')
     package = skill_store.installed_package(owner, skill['id'])
     if not package or not next(
         (s for s in skill_store.list_skills(owner) if s['id'] == skill['id'] and s['enabled']),
         None,
     ):
-        return fail('Skill 已停用，请重新选择。', 'no_match')
+        return fail(locale_copy(
+            ctx.locale,
+            'Skill 已停用，请重新选择。',
+            'That Skill is disabled. Choose another.',
+            ja='Skill は無効です。別のものを選んでください。',
+        ), 'no_match')
     if package.diagram_kind and package.diagram_kind != ctx.diagram_kind and ctx.spec:
-        return fail('当前草稿图种与 Skill 不匹配。', 'kind')
+        return fail(locale_copy(
+            ctx.locale,
+            '当前草稿图种与 Skill 不匹配。',
+            'The current diagram kind does not match this Skill.',
+            ja='現在の下書きの図種がこの Skill と一致しません。',
+        ), 'kind')
 
     has_draft = bool(ctx.spec) and ctx.surface == 'workbench'
     allowed = _allowed_tools(package, ctx, has_draft=has_draft)

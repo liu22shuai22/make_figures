@@ -10,7 +10,7 @@ from .knowledge import lookup_faq
 from .policy import force_plan, has_binary_relation
 from .registry import TOOLS
 from .skills.router_prompt import ROUTER_SYSTEM, router_user_payload
-from .types import Locale, RoutePlan, TurnContext
+from .types import RoutePlan, TurnContext
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +47,8 @@ def rule_route(ctx: TurnContext) -> RoutePlan:
     if forced is not None:
         return forced
 
-    locale: Locale = ctx.locale if ctx.locale in ("zh", "en") else "zh"
+    from .locale_util import normalize_locale
+    locale = normalize_locale(ctx.locale)
     if lookup_faq(ctx.message, locale):
         return RoutePlan(band="local_faq", tool="faq.answer", reason="knowledge_hit")
 

@@ -40,10 +40,11 @@ def propose_delete_attribute(ctx):
                           actions=[{"type": "delete_attribute", "choices": choices}] if choices else [],
                           trace={"tool": "draft.propose_delete_attribute"})
 
+    from ..locale_util import copy
     if not ctx.spec:
-        return result("请先打开 E-R 草稿。" if ctx.locale == "zh" else "Open an E-R draft first.")
+        return result(copy(ctx.locale, "请先打开 E-R 草稿。", "Open an E-R draft first.", ja="先に E-R の下書きを開いてください。"))
     if re.search(r"[,，;；]|同时|然后|以及|并删除", ctx.message):
-        return result("请一次只删除一个属性。" if ctx.locale == "zh" else "Delete one attribute at a time.")
+        return result(copy(ctx.locale, "请一次只删除一个属性。", "Delete one attribute at a time.", ja="属性は一度に一つだけ削除してください。"))
     pattern = r"(?:请)?(?:帮我)?(?:删除|移除|去掉)\s*(?:[「“\"]?([^「」“”\"]+?)[」”\"]?的)?(?:属性)?\s*[「“\"]?([^「」“”\"]+?)[」”\"]?(?:属性)?[。！!]?"
     match = re.fullmatch(pattern, ctx.message.strip())
     intent = {"owner": (match[1] or "").strip(), "name": match[2].strip()} if match else {}
@@ -58,9 +59,29 @@ def propose_delete_attribute(ctx):
             choices, reason = resolve_delete_attribute(parsed, ctx.spec) if isinstance(parsed, dict) else ([], "invalid")
         except (LLMError, ValueError) as error:
             logger.warning("Delete attribute interpretation failed: %s", type(error).__name__)
-            return result('未能识别，请用“删除学生的入学日期属性”重试。' if ctx.locale == "zh" else 'Try: delete Enrollment date from Student.')
+            return result(copy(
+                ctx.locale,
+                "未能识别，请用“删除学生的入学日期属性”重试。",
+                "Try: delete Enrollment date from Student.",
+                ja="認識できません。「学生の入学日属性を削除」の形で再試行してください。",
+            ))
     if choices:
-        return result("请核对所属对象与待删属性，确认后才删除；同名目标请先选择。" if ctx.locale == "zh" else "Review the owner and attribute, select an ambiguous target, then confirm deletion.", choices)
+        return result(copy(
+            ctx.locale,
+            "请核对所属对象与待删属性，确认后才删除；同名目标请先选择。",
+            "Review the owner and attribute, select an ambiguous target, then confirm deletion.",
+            ja="所属と削除する属性を確認し、同名がある場合は先に選択してから削除してください。",
+        ), choices)
     if reason == "primary":
-        return result("主键属性不能通过助手删除，请在表单中核对主键设置。" if ctx.locale == "zh" else "Primary-key attributes cannot be deleted by the assistant. Review primary keys in the form.")
-    return result("未找到可删除的属性，请明确已有属性及所属实体/联系。" if ctx.locale == "zh" else "Specify an existing attribute and its owner.")
+        return result(copy(
+            ctx.locale,
+            "主键属性不能通过助手删除，请在表单中核对主键设置。",
+            "Primary-key attributes cannot be deleted by the assistant. Review primary keys in the form.",
+            ja="主キー属性はアシスタントから削除できません。フォームで確認してください。",
+        ))
+    return result(copy(
+        ctx.locale,
+        "未找到可删除的属性，请明确已有属性及所属实体/联系。",
+        "Specify an existing attribute and its owner.",
+        ja="削除できる属性が見つかりません。既存の属性とその所属を指定してください。",
+    ))

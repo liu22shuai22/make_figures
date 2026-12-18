@@ -4,3 +4,4 @@ networkx==3.7
 uvicorn==0.54.0
 langgraph==1.2.22
 python-docx==1.2.0
+zhconv==1.4.3

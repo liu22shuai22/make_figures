@@ -79,9 +79,9 @@ export function isChineseLocale(locale: Locale): boolean {
   return locale === 'zh' || locale === 'zh-Hant'
 }
 
-/** 助手 / 发现问卷等仍只认 zh|en 的后端字段 */
-export function assistantApiLocale(locale: Locale): 'zh' | 'en' {
-  return locale === 'en' || locale === 'ja' ? 'en' : 'zh'
+/** 助手 API 接受与界面相同的四种语言 */
+export function assistantApiLocale(locale: Locale): Locale {
+  return locale
 }
 
 export type DiscoveryLocale = Locale

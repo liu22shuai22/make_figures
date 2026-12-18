@@ -117,7 +117,7 @@ export async function assistantRecords(token: string, signal: AbortSignal): Prom
 export async function assistantTurn(input: {
   message: string
   surface: 'welcome' | 'workbench'
-  locale: 'zh' | 'en'
+  locale: Locale
   diagram_kind?: string
   spec?: JsonSpec | UseCaseJsonSpec | SequenceJsonSpec | null
   token?: string

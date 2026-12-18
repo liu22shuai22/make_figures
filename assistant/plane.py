@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from .harness import execute_turn
+from .locale_util import normalize_locale
 from .memory import normalize_history
 from .types import Locale, Surface, TurnContext, TurnResult
 
@@ -22,7 +23,7 @@ def run_turn(
     ctx = TurnContext(
         message=message or "",
         surface=surface if surface in ("welcome", "workbench") else "welcome",
-        locale=locale if locale in ("zh", "en") else "zh",
+        locale=normalize_locale(locale),
         diagram_kind=diagram_kind or "er",
         spec=spec,
         authenticated=bool(authenticated),

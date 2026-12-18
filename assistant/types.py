@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 Band = Literal["local_faq", "product_tool", "refuse", "open_review", "web_search"]
 Surface = Literal["welcome", "workbench"]
-Locale = Literal["zh", "en"]
+Locale = Literal["zh", "zh-Hant", "ja", "en"]
 
 
 @dataclass

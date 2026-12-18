@@ -4,7 +4,8 @@ from __future__ import annotations
 import re
 
 from .knowledge import empty_prompt, scope_refuse
-from .types import Locale, RoutePlan, TurnContext, TurnMessage, TurnResult
+from .locale_util import copy, normalize_locale
+from .types import RoutePlan, TurnContext, TurnMessage, TurnResult
 
 # Obvious off-product / sensitive probes — keep narrow; router still owns soft refuse.
 _REFUSE_RE = re.compile(
@@ -55,7 +56,7 @@ def is_hard_refuse(message: str) -> bool:
 
 def preflight(ctx: TurnContext) -> TurnResult | None:
     """Return an early TurnResult when a hard gate fires; else None."""
-    locale: Locale = ctx.locale if ctx.locale in ("zh", "en") else "zh"
+    locale = normalize_locale(ctx.locale)
     text = ctx.message.strip()
     if not text:
         return TurnResult(
@@ -139,8 +140,47 @@ def check_access(name: str, ctx: TurnContext) -> TurnResult | None:
     else:
         return None
     band = "open_review" if name == "draft.open_review" else "product_tool"
-    return TurnResult(band, [TurnMessage("bot", zh if ctx.locale == "zh" else en)],
-                      trace={"tool": name, "blocked": reason})
+    ja = {
+        "not_workbench": "先に作業台で下書きを開いてください。",
+        "diagram_kind": "この操作にはユースケース図の下書きが必要です。" if name in {"draft.propose_link", "draft.propose_node"} else "この操作には E-R 図の下書きが必要です。",
+        "auth_web": "外部百科を調べる前にログインしてください。",
+        "auth_rename": "改名提案の前にログインしてください。",
+        "auth_attr": "属性追加の前にログインしてください。",
+        "auth_del": "属性削除提案の前にログインしてください。",
+        "auth_skill": "インストール済み Skill を使う前にログインしてください。",
+        "auth_uc": "ユースケース関連の編集前にログインしてください。",
+        "auth_card": "カーディナリティ変更の前にログインしてください。",
+    }
+    if reason == "not_workbench":
+        ja_text = ja["not_workbench"]
+    elif reason == "diagram_kind":
+        ja_text = ja["diagram_kind"]
+    elif name == "web.lookup":
+        ja_text = ja["auth_web"]
+    elif name == "draft.propose_rename":
+        ja_text = ja["auth_rename"]
+    elif name == "draft.propose_attribute":
+        ja_text = ja["auth_attr"]
+    elif name == "draft.propose_delete_attribute":
+        ja_text = ja["auth_del"]
+    elif name in {
+        "skill.run",
+        "skill.agent",
+        "sandbox.exec",
+        "skill.list_references",
+        "skill.read_reference",
+        "lit.fetch",
+    }:
+        ja_text = ja["auth_skill"]
+    elif name in {"draft.propose_link", "draft.propose_node"}:
+        ja_text = ja["auth_uc"]
+    else:
+        ja_text = ja["auth_card"]
+    return TurnResult(
+        band,
+        [TurnMessage("bot", copy(ctx.locale, zh, en, ja=ja_text))],
+        trace={"tool": name, "blocked": reason},
+    )
 
 
 def has_binary_relation(spec: dict | None) -> bool:

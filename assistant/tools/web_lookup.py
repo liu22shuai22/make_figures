@@ -11,6 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from ..locale_util import copy, normalize_locale, reply_language_instruction, wikipedia_lang
 from ..types import Locale, TurnContext, TurnMessage, TurnResult
 
 logger = logging.getLogger(__name__)
@@ -35,14 +36,15 @@ def lookup(ctx: TurnContext) -> TurnResult:
         return blocked
     from ..memory import resolve_lookup_query
 
-    locale: Locale = ctx.locale if ctx.locale in ("zh", "en") else "zh"
+    locale = normalize_locale(ctx.locale)
     extracted = extract_lookup_query(ctx.message)
     query, topic_used = resolve_lookup_query(ctx, extracted)
     if not query:
-        text = (
-            "请用更具体的名称再问一次，例如「什么是 UML」或「介绍一下范式」。"
-            if locale == "zh"
-            else "Ask with a clearer name, e.g. “What is UML?” or “Tell me about ER models.”"
+        text = copy(
+            locale,
+            "请用更具体的名称再问一次，例如「什么是 UML」或「介绍一下范式」。",
+            "Ask with a clearer name, e.g. “What is UML?” or “Tell me about ER models.”",
+            ja="もう少し具体的な名称で聞いてください。例：「UML とは」「正規化について教えて」。",
         )
         return TurnResult(
             band="web_search",
@@ -64,13 +66,12 @@ def lookup(ctx: TurnContext) -> TurnResult:
         title = page["title"]
         extract = page["extract"]
         url = page["url"]
-        if locale == "zh":
-            text = f"「{title}」\n{extract}\n\n来源：维基百科 · {url}\n（受控外联检索，仅作参考。）"
-        else:
-            text = (
-                f"“{title}”\n{extract}\n\nSource: Wikipedia · {url}\n"
-                "(Controlled web lookup; for reference only.)"
-            )
+        text = copy(
+            locale,
+            f"「{title}」\n{extract}\n\n来源：维基百科 · {url}\n（受控外联检索，仅作参考。）",
+            f"“{title}”\n{extract}\n\nSource: Wikipedia · {url}\n(Controlled web lookup; for reference only.)",
+            ja=f"「{title}」\n{extract}\n\n出典：Wikipedia · {url}\n（制御された外部検索。参考情報です。）",
+        )
         return TurnResult(
             band="web_search",
             messages=[TurnMessage(role="bot", text=text)],
@@ -88,10 +89,11 @@ def lookup(ctx: TurnContext) -> TurnResult:
     # Encyclopedia unreachable or empty → brief answer via active model when possible.
     brief = _model_brief_answer(query, locale) if ctx.authenticated else None
     if brief is not None:
-        note = (
-            "（百科外联暂不可用，以下为启用模型的简要说明，仅供参考。）"
-            if locale == "zh"
-            else "(Encyclopedia lookup unavailable; brief answer from your active model.)"
+        note = copy(
+            locale,
+            "（百科外联暂不可用，以下为启用模型的简要说明，仅供参考。）",
+            "(Encyclopedia lookup unavailable; brief answer from your active model.)",
+            ja="（百科の外部検索は利用できません。以下は有効モデルによる簡潔な説明です。）",
         )
         topic = topic_used or extracted or query
         return TurnResult(
@@ -109,16 +111,18 @@ def lookup(ctx: TurnContext) -> TurnResult:
         )
 
     if wiki_error:
-        text = (
-            f"没能查到「{query}」的可靠公开资料。请确认已接通模型渠道，或稍后再试。"
-            if locale == "zh"
-            else f"Could not reach a public page for “{query}”. Connect a model channel, or try again later."
+        text = copy(
+            locale,
+            f"没能查到「{query}」的可靠公开资料。请确认已接通模型渠道，或稍后再试。",
+            f"Could not reach a public page for “{query}”. Connect a model channel, or try again later.",
+            ja=f"「{query}」の信頼できる公開資料に届きませんでした。モデルチャネルを確認するか、後でもう一度試してください。",
         )
     else:
-        text = (
-            f"公开百科里没有找到与「{query}」足够匹配的条目。"
-            if locale == "zh"
-            else f"No close encyclopedia match for “{query}”."
+        text = copy(
+            locale,
+            f"公开百科里没有找到与「{query}」足够匹配的条目。",
+            f"No close encyclopedia match for “{query}”.",
+            ja=f"公開百科に「{query}」に十分一致する項目はありませんでした。",
         )
     return TurnResult(
         band="web_search",
@@ -189,7 +193,7 @@ def _compound_acronym_title(title: str, acronym: str) -> bool:
 
 
 def _wikipedia_summary(query: str, locale: Locale) -> dict[str, str] | None:
-    primary = "zh" if locale == "zh" else "en"
+    primary = wikipedia_lang(normalize_locale(locale))
     secondary = "en" if primary == "zh" else "zh"
     # Latin acronyms: English first (cleaner redirects), then Chinese search.
     langs = ("en", "zh") if _is_acronym(query) else (primary, secondary)
@@ -391,15 +395,26 @@ def _model_brief_answer(query: str, locale: Locale) -> str | None:
     except Exception:  # noqa: BLE001
         return None
 
-    if locale == "zh":
+    locale = normalize_locale(locale)
+    lang_line = reply_language_instruction(locale)
+    if locale == "ja":
+        system = (
+            "あなたは簡潔な百科アシスタントです。概念・組織・用語を 3～6 文で客観的に説明してください。"
+            f"{lang_line}"
+            "正確な数値を捏造せず、不明ならその旨を述べてください。製品内部名や JSON は出さないでください。"
+        )
+        user = f"簡潔に紹介してください：{query}"
+    elif locale in ("zh", "zh-Hant"):
         system = (
             "你是简明百科助手。用中文回答用户询问的概念/组织/术语，3～6 句，客观准确。"
+            f"{lang_line}"
             "不要编造精确数据；不确定就明说。不要提产品内部实现名，不要输出 JSON。"
         )
         user = f"请简要介绍：{query}"
     else:
         system = (
-            "You are a concise encyclopedia helper. Answer in English in 3–6 sentences. "
+            "You are a concise encyclopedia helper. Answer in 3–6 sentences. "
+            f"{lang_line} "
             "Be factual; say when unsure. Do not mention internal product codenames. No JSON."
         )
         user = f"Briefly explain: {query}"
