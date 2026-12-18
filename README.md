@@ -13,6 +13,8 @@ A self-hostable workbench for E-R, UML use-case, sequence, and flowchart diagram
 [Screenshots](#screenshots) · [Features](#features) · [Capabilities](#capabilities) · [Quick start](#quick-start) · [Deploy](#deploy) · [Docs](#docs) · [License](#license)
 
 [![CI](https://github.com/liu22shuai22/make_figures/actions/workflows/ci.yml/badge.svg)](https://github.com/liu22shuai22/make_figures/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/liu22shuai22/make_figures?label=release)](https://github.com/liu22shuai22/make_figures/releases/latest)
+[![Stars](https://img.shields.io/github/stars/liu22shuai22/make_figures?style=flat)](https://github.com/liu22shuai22/make_figures/stargazers)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
@@ -349,13 +351,28 @@ CI unit-test counts over recent `main` pushes ([Actions](https://github.com/liu2
 
 ---
 
+## Star History
+
+<div align="center">
+
+<a href="https://star-history.com/#liu22shuai22/make_figures&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=liu22shuai22/make_figures&type=Date&theme=dark" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=liu22shuai22/make_figures&type=Date" width="600" />
+  </picture>
+</a>
+
+</div>
+
+---
+
 <div align="center">
 
 ### Thank you for using Semantic Sand
 
 If this project is helpful to you, welcome to give us a ⭐ Star!
 
-[Docs](docs/README.md) · [Issues](https://github.com/liu22shuai22/make_figures/issues/new/choose) · [Latest Release](https://github.com/liu22shuai22/make_figures/releases)
+[Docs](docs/README.md) · [Issues](https://github.com/liu22shuai22/make_figures/issues/new/choose) · [Latest Release](https://github.com/liu22shuai22/make_figures/releases/latest)
 
 <br />
 
