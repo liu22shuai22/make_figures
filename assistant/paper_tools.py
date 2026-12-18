@@ -61,7 +61,3 @@ def run_paper_tool(owner: str, tool: str, args: dict[str, Any]) -> dict[str, Any
         paper = paper_store.update_paper(owner, snap['id'], title=snap['title'], body=snap['body'])
         return {'ok': True, 'paper': paper, 'updated': True, 'undone': True}
     raise ValueError(f'未知文稿工具：{tool}')
-
-
-def peek_undo(owner: str) -> dict[str, Any] | None:
-    return _UNDO.get(owner)

@@ -125,8 +125,3 @@ def delete_paper(owner: str, paper_id: str) -> bool:
     with closing(_connect()) as db, db:
         cur = db.execute('DELETE FROM papers WHERE owner=? AND id=?', (owner, paper_id))
         return cur.rowcount > 0
-
-
-def export_markdown(owner: str, paper_id: str) -> tuple[str, str]:
-    from .paper_export import export_markdown as _export_md
-    return _export_md(owner, paper_id)

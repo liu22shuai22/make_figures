@@ -37,18 +37,11 @@ def parse_skill_md(text: str, *, has_scripts: bool = False, entrypoints: list[di
     return SkillPackage.model_validate(package).model_dump(mode='python')
 
 
-def package_from_import(body: dict) -> dict[str, Any]:
-    """Accept markdown, zip bytes (base64), or a SkillPackage dict (builtin Install).
-
-    Zip may contain one Skill or a monorepo with multiple */SKILL.md trees; returns the first
-    package for backward compatibility. Prefer packages_from_import for multi-install.
-    """
-    packages = packages_from_import(body)
-    return packages[0]
-
-
 def packages_from_import(body: dict) -> list[dict[str, Any]]:
-    """Like package_from_import, but returns every Skill found in a monorepo zip."""
+    """Accept markdown, zip bytes (base64), or a SkillPackage dict (builtin install).
+
+    Zip may contain one Skill or a monorepo with multiple */SKILL.md trees.
+    """
     if not isinstance(body, dict):
         raise ValueError('Skill 包无效')
     if 'zip_base64' in body or 'zip' in body:

@@ -1,24 +1,15 @@
 """Assistant locale helpers: accept zh / zh-Hant / ja / en and pick copy."""
 from __future__ import annotations
 
-from typing import TypeAlias
-
 from .types import Locale
 
 SUPPORTED_LOCALES: frozenset[str] = frozenset({"zh", "zh-Hant", "ja", "en"})
-
-# FAQ / Wikipedia language edition for a UI locale
-FaqLocale: TypeAlias = Locale
 
 
 def normalize_locale(locale: str | None) -> Locale:
     if locale in SUPPORTED_LOCALES:
         return locale  # type: ignore[return-value]
     return "zh"
-
-
-def is_chinese(locale: Locale) -> bool:
-    return locale in ("zh", "zh-Hant")
 
 
 def to_hant(text: str) -> str:

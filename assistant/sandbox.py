@@ -206,12 +206,3 @@ def _collect_out(out_dir: Path) -> list[dict[str, Any]]:
         items.append(item)
         total += size
     return items
-
-
-def health() -> dict[str, Any]:
-    return {
-        'docker': docker_available(),
-        'image': _SANDBOX_IMAGE,
-        'network': 'optional',
-        'timeout_sec': _TIMEOUT_SEC,
-    }
