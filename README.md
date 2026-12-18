@@ -301,11 +301,15 @@ Layout, acceptance, and **ER Motifs (stages 1–6)** are landed, with later auto
 
 ### UI copy and languages
 
+UI languages: **zh** (Simplified), **zh-Hant** (Traditional, derived from zh at runtime), **ja**, **en**.
+
 All interface text lives in `frontend/src/locales/<lang>/{app,welcome}.json`; components read it through `useLocale()` (`app.xxx`, `welcome.xxx`) and never hard-code Chinese or English.
 
 - `zh` and `en` must define the same keys. Traditional Chinese is derived from `zh` at runtime; `ja` is an overlay in `locales/ja/*.json` — anything missing there falls back to English.
 - Text with variables is a template (`{name}`, `{n, plural, =1{…} other{…}}`, `{flag, select, true{…} other{…}}`). Declare its parameters in `locales/app.schema.json`; use `\{` `\}` for literal braces.
 - To add or change copy: edit the JSON, run `cd frontend && npm run locales:types`, then `npm test`. The tests fail on missing keys, undeclared placeholders, unknown `ja` keys, or a stale generated type.
+
+The Semantic Sand assistant turn API accepts the same four locales (`POST /api/assistant/turn` `locale`). Fixed replies (FAQ, gates, tool messages) pick copy via `assistant/locale_util.py`; model-facing brief/review prompts include a reply-language instruction. `zh-Hant` converts Simplified fixed copy with `zhconv`. Command examples in the Chinese guide still work as rule patterns; UI language mainly affects assistant reply language, not which Chinese edit commands are recognized.
 
 Dependabot opens weekly PRs for Python / frontend npm (and monthly for GitHub Actions). Review and merge when CI is green.
 

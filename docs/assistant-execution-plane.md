@@ -1,12 +1,12 @@
 # 语义沙执行面规划与验收
 
-欢迎页和工作台共用 `POST /api/assistant/turn`。前端提交当前页面、图种、最近八条消息和当前图种的可供编辑草稿。服务端从会话令牌解析登录身份。客户端指定的页面和图种用于选择适用工具，账号权限由服务端决定。
+欢迎页和工作台共用 `POST /api/assistant/turn`。前端提交当前页面、图种、界面语言（`locale`：`zh` / `zh-Hant` / `ja` / `en`）、最近八条消息和当前图种的可供编辑草稿。服务端从会话令牌解析登录身份。客户端指定的页面和图种用于选择适用工具，账号权限由服务端决定。
 
 用户操作示例、能力边界和验收清单见 [助手使用说明](assistant-user-guide.md)。审查 / Agent Skills 的安装与包格式见 [助手 Skills](assistant-skills.md)。
 
 ## 已落地
 
-1. **执行入口和路由。** 整条消息先经过策略检查。明确的产品操作走规则；其他请求在账号有可用渠道时尝试模型路由。模型输出只接受登记过的通道和工具组合，模型失效时使用规则。草稿中存在联系不会自动触发基数修改。
+1. **执行入口和路由。** 整条消息先经过策略检查。明确的产品操作走规则；其他请求在账号有可用渠道时尝试模型路由。模型输出只接受登记过的通道和工具组合，模型失效时使用规则。草稿中存在联系不会自动触发基数修改。固定回复与拦截文案按 `locale` 选择（日文有独立文案；繁体由简体转换）；百科简答与 Skill 审查等模型提示会附带回复语言要求。规则口令仍以中文模式为主识别，界面语言主要影响助手回复语言。
 2. **工具访问控制。** 注册表在执行每个工具前检查策略。FAQ、用量说明、渠道说明可在欢迎页和工作台使用；受控百科要求登录。百科检索失败后，已登录用户可使用模型简答。结构检查在工作台可用；草稿编辑类工具（改名、属性增删、基数、用例关联/节点）要求登录，并按图种限制。当前端点数组和旧式 a/b 端点都能识别。
 3. **草稿编辑工具（普通对话：只建议、确认后生效）。** `draft.propose_rename`、`draft.propose_attribute`、`draft.propose_delete_attribute`、`draft.propose_cardinality`、`draft.propose_link`、`draft.propose_node`。明确口令走规则，灵活说法走模型提取后再校验；同名目标先选择。前端确认且排版成功才提交；改名/属性/用例关联与节点共享一步撤销。
 4. **可安装 Skills（审查 + 图种/通用 Agent）。** 审查包走 `skill.run`；Agent 走 `skill.agent`。通用 Skill 可在欢迎页运行；工作台有草稿时可改图并自动落库；论文类可用 `paper.*` 写入账号文稿并下载 Markdown/Word；`skill.list_references` / `skill.read_reference` 按需读包内参考；`sandbox.exec` 收集 `out/` 为 artifacts；`permissions.network` + `lit.fetch` 仅白名单 HTTPS。兼容 Claude 最小 SKILL.md 与学术仓 zip（`agents/` 存盘不执行）。见 [助手 Skills](assistant-skills.md)。
