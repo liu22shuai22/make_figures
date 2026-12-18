@@ -306,15 +306,14 @@ export function useWorkbenchRender(args: Args) {
       : positions
         ? attributePoints(spec, attributePositionsById)
         : undefined
-    if (!busy.generatingRef.current) {
-      return renderDraft(
-        spec,
-        positions,
-        undefined,
-        positions ? relationPositions : undefined,
-        attributes,
-      )
-    }
+    if (busy.generatingRef.current) return false
+    return renderDraft(
+      spec,
+      positions,
+      undefined,
+      positions ? relationPositions : undefined,
+      attributes,
+    )
   }
 
   const layoutPositions = (): DiagramPositions => Object.fromEntries(
@@ -584,7 +583,8 @@ export function useWorkbenchRender(args: Args) {
   )
 
   const runOrQueue = (kick: () => void) => {
-    if (busy.submitting.current) {
+    // 出图中或生成中都只保留最新一次；生成结束后 submitting 解锁路径也会 flush
+    if (busy.submitting.current || busy.generatingRef.current) {
       busy.pendingRender.current = kick
       return
     }

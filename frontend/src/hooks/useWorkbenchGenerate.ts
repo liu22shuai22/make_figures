@@ -49,6 +49,7 @@ type RenderOptions = Pick<WorkbenchDraftSnapshot, 'format' | 'ratio' | 'renderSt
 interface BusyRefs {
   generatingRef: MutableRefObject<boolean>
   submitting: MutableRefObject<boolean>
+  pendingRender?: MutableRefObject<(() => void) | null>
 }
 
 interface RenderFns {
@@ -337,6 +338,9 @@ export function useWorkbenchGenerate(args: Args) {
       generationController.current = null
       busy.generatingRef.current = false
       setGenerating(false)
+      const next = busy.pendingRender?.current
+      if (busy.pendingRender) busy.pendingRender.current = null
+      if (next) queueMicrotask(next)
     }
   }, [busy, copy, descriptionVersion, setError, setGenerating, setNotice, token])
 

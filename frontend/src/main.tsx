@@ -12,6 +12,7 @@ import { clearSession, loadSession, logoutSession, verifySession } from './auth'
 import type { AuthSession } from './auth'
 import { AUTH_CHANGE_EVENT, AUTH_STORAGE_KEY } from './brandStorage'
 import type { DiagramKind, FlowWorkbenchCommand, WorkbenchCommand } from './types'
+import { isEmptyWorkbenchSnapshot, loadWorkbenchDraft } from './workbenchDraft'
 
 const TokenUsage = lazy(() => import('./TokenUsage'))
 const ApiPlatform = lazy(() => import('./ApiPlatform'))
@@ -161,25 +162,32 @@ function Root() {
     }
   }, [])
 
-  const clearTransientNav = () => {
-    // 避免换账号后重挂载工作台时，父级残留的欢迎页指令 / 审查请求再次执行
-    setCommand(null)
-    setFlowCommand(null)
-    setReviewRequest(undefined)
-    setSelectedKind(undefined)
-    setAssistantDraft(undefined)
-    setAssistantTarget(undefined)
-  }
+  // 必须在 render 阶段处理换号：若放到 useEffect，子组件 effect 会先跑并重放旧 command。
+  const authUser = auth?.username ?? null
+  const seenUser = useRef(authUser)
+  if (seenUser.current !== authUser) {
+    const prev = seenUser.current
+    seenUser.current = authUser
+    const leavingAccount = prev != null
+    const guestLoggingIn = prev == null && authUser != null
+    const incomingHasDraft = (() => {
+      if (!authUser) return false
+      const snapshot = loadWorkbenchDraft(authUser)
+      return Boolean(snapshot && !isEmptyWorkbenchSnapshot(snapshot))
+    })()
 
-  const prevUsername = useRef(auth?.username ?? null)
-  useEffect(() => {
-    const next = auth?.username ?? null
-    const prev = prevUsername.current
-    prevUsername.current = next
-    if (prev === next) return
-    // 游客→登录保留欢迎页指令；已登录用户离开或换号时清掉，避免重挂载后重放
-    if (prev != null) clearTransientNav()
-  }, [auth?.username])
+    setPaperFocusId(undefined)
+    setReviewRequest(undefined)
+    setAssistantTarget(undefined)
+
+    // 离开账号必清；游客登录但目标账号已有草稿也清，避免样例盖掉 hydrate
+    if (leavingAccount || (guestLoggingIn && incomingHasDraft)) {
+      setCommand(null)
+      setFlowCommand(null)
+      setSelectedKind(undefined)
+      setAssistantDraft(undefined)
+    }
+  }
 
   const handleLogout = () => {
     if (auth) void logoutSession(auth)
@@ -325,9 +333,12 @@ function Root() {
             onBack={() => go(WORKBENCH)}
           />
         </div>
-        {route === USAGE && <TokenUsage onBack={() => go(WORKBENCH)} />}
+        {route === USAGE && (
+          <TokenUsage key={auth?.username ?? 'guest'} onBack={() => go(WORKBENCH)} />
+        )}
         {route === API_PLATFORM && (
           <ApiPlatform
+            key={auth?.username ?? 'guest'}
             onBack={() => go(WORKBENCH)}
             onLogin={() => go(LOGIN)}
             token={auth?.token ?? null}

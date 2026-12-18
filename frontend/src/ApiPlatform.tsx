@@ -895,6 +895,7 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
       setError(a.probeNeedUrl)
       return
     }
+    const gen = ++loadGen.current
     setBusy(true)
     setProbing(true)
     setError(null)
@@ -907,6 +908,7 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
         api_key: form.api_key || undefined,
         id: form.id || undefined,
       })
+      if (gen !== loadGen.current) return
       setModels(result.models)
       if (!result.ok) {
         const detail = result.error || a.gatewayDown
@@ -928,17 +930,21 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
         showProbeEcho({ ok: true, models: result.models.length, detail })
       }
     } catch (err) {
+      if (gen !== loadGen.current) return
       const detail = err instanceof Error ? err.message : a.probeFail
       setError(detail)
       showProbeEcho({ ok: false, models: 0, detail })
     } finally {
-      setBusy(false)
-      setProbing(false)
+      if (gen === loadGen.current) {
+        setBusy(false)
+        setProbing(false)
+      }
     }
   }
 
   const onListModels = async () => {
     if (!token) return
+    const gen = ++loadGen.current
     setBusy(true)
     setError(null)
     try {
@@ -947,12 +953,14 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
         api_key: form.api_key,
         id: form.id || undefined,
       })
+      if (gen !== loadGen.current) return
       setModels(listed)
       setNotice(listed.length ? a.listedModels(listed.length) : a.listedEmpty)
     } catch (err) {
+      if (gen !== loadGen.current) return
       setError(err instanceof Error ? err.message : a.listFail)
     } finally {
-      setBusy(false)
+      if (gen === loadGen.current) setBusy(false)
     }
   }
 
