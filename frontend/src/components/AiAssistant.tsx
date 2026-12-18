@@ -274,7 +274,7 @@ export default function AiAssistant({
       if (!controller.signal.aborted) { setRecords(items); setRecordState('ready') }
     }).catch(() => { if (!controller.signal.aborted) setRecordState('error') })
     return () => controller.abort()
-  }, [open, view, token, sessionRecords])
+  }, [open, view, token])
   const [checkRequest, setCheckRequest] = useState(0)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -465,9 +465,9 @@ export default function AiAssistant({
     }
   }
 
-  const ask = async (text: string) => {
+  const ask = async (text: string): Promise<boolean> => {
     const cleaned = text.trim()
-    if (!cleaned || busy) return
+    if (!cleaned || busy) return false
     const request = new AbortController()
     let reasoning = ''
     let thinkEndedAt = 0
@@ -527,7 +527,7 @@ export default function AiAssistant({
         token,
         history: historyPayload(),
       })
-      if (request.signal.aborted) return
+      if (request.signal.aborted) return true
 
       if (turn.actions.some((item) => item.type === 'open_review')) {
         if (turn.messages.length === 1) setView('review')
@@ -615,6 +615,7 @@ export default function AiAssistant({
         else if (planned.length === 1) selectProposal(planned[0])
       }
     } catch (error) {
+      if (request.signal.aborted || (error instanceof ApiError && error.kind === 'cancelled')) return true
       push('bot', error instanceof ApiError ? error.message : a.turnFailed, 'refuse')
     } finally {
       if (turnRequest.current === request) turnRequest.current = null
@@ -623,21 +624,24 @@ export default function AiAssistant({
       thinkStartedAt.current = 0
       setBusy(false)
     }
+    return true
   }
 
   const handledReview = useRef<number>()
   useEffect(() => {
     if (!reviewRequest || handledReview.current === reviewRequest.nonce || !token ||
-        reviewRequest.token !== token || !workbench || variant !== 'workbench') return
-    handledReview.current = reviewRequest.nonce
+        reviewRequest.token !== token || !workbench || variant !== 'workbench' || busy) return
+    const nonce = reviewRequest.nonce
     setView('chat')
     const skillId = workbench.diagramKind === 'usecase'
       ? 'uml-usecase-review'
       : workbench.diagramKind === 'sequence'
         ? 'uml-sequence-review'
         : 'er-design-review'
-    void ask('/skill ' + skillId)
-  }, [reviewRequest?.nonce])
+    void ask('/skill ' + skillId).then((started) => {
+      if (started) handledReview.current = nonce
+    })
+  }, [reviewRequest?.nonce, busy, token, variant, workbench])
 
   const applyProposal = async () => {
     if (!proposal || !workbench?.applyCardinality || busy) return

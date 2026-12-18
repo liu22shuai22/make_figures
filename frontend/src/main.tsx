@@ -164,6 +164,7 @@ function Root() {
   const handleLogout = () => {
     if (auth) void logoutSession(auth)
     setAuth(null)
+    setAssistantDraft(undefined)
   }
 
   // 保留工作台的挂载状态，切换页面时可以继续编辑原草稿。
@@ -227,6 +228,7 @@ function Root() {
       </div>
       <div hidden={route !== WORKBENCH}>
         <App
+          key={auth?.username ?? 'guest'}
           command={command}
           selectedKind={selectedKind}
           onFlow={() => go(FLOW)}

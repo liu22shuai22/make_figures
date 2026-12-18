@@ -426,8 +426,10 @@ export default function FlowWorkbench({
     return window.confirm(message)
   }
 
+  const handledFlowCommand = useRef<number>()
   useEffect(() => {
-    if (!command) return
+    if (!command || handledFlowCommand.current === command.nonce) return
+    handledFlowCommand.current = command.nonce
     if (command.type === 'sample') {
       const ok = confirmReplaceFlow(t.flow.confirmReplaceSample(countLabelRef.current))
       if (!ok) return
@@ -451,7 +453,8 @@ export default function FlowWorkbench({
       setError(null)
       setNotice(null)
     }
-  }, [command, locale])
+    // 只跟 command.nonce：locale 变化时不能重跑，否则欢迎页切语言会再次 confirm/覆盖草稿
+  }, [command])
 
   const starters = [
     {

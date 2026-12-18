@@ -125,26 +125,32 @@ export function setKeyRetention(token: string, next: KeyRetention): KeyRetention
   const prev = getKeyRetention(username)
   if (prev === next) return next
 
-  try {
-    window.localStorage.setItem(retentionKey(username), next)
-  } catch {
-    /* private mode：仍按内存策略工作 */
-  }
-
-  removeRaw(window.sessionStorage, channelKey(username))
-  removeRaw(window.localStorage, channelKey(username))
-  memoryByUser.delete(username)
-
   if (next === 'none') {
     memoryByUser.set(username, current)
+    try {
+      window.localStorage.setItem(retentionKey(username), next)
+    } catch {
+      /* private mode：仍按内存策略工作 */
+    }
+    removeRaw(window.sessionStorage, channelKey(username))
+    removeRaw(window.localStorage, channelKey(username))
     return next
   }
 
   const expiresAt = next === 'days7' ? Date.now() + DAYS7_MS : null
   const serialized = encodePayload(current, expiresAt)
   assertSize(serialized)
+  // 先写入目标存储，成功后再删另一侧，避免写失败时密钥已被清掉
   if (next === 'days7') writeRaw(window.localStorage, channelKey(username), serialized)
   else writeRaw(window.sessionStorage, channelKey(username), serialized)
+  try {
+    window.localStorage.setItem(retentionKey(username), next)
+  } catch {
+    /* private mode：仍按内存策略工作 */
+  }
+  if (next === 'days7') removeRaw(window.sessionStorage, channelKey(username))
+  else removeRaw(window.localStorage, channelKey(username))
+  memoryByUser.delete(username)
   return next
 }
 
@@ -225,16 +231,17 @@ export function saveBrowserChannels(token: string, payload: unknown) {
   const serialized = encodePayload(store, retention === 'days7' ? Date.now() + DAYS7_MS : null)
   assertSize(serialized)
 
-  removeRaw(window.sessionStorage, channelKey(username))
-  removeRaw(window.localStorage, channelKey(username))
-  memoryByUser.delete(username)
-
   if (retention === 'none') {
     memoryByUser.set(username, store)
+    removeRaw(window.sessionStorage, channelKey(username))
+    removeRaw(window.localStorage, channelKey(username))
     return
   }
   if (retention === 'days7') writeRaw(window.localStorage, channelKey(username), serialized)
   else writeRaw(window.sessionStorage, channelKey(username), serialized)
+  if (retention === 'days7') removeRaw(window.sessionStorage, channelKey(username))
+  else removeRaw(window.localStorage, channelKey(username))
+  memoryByUser.delete(username)
 }
 
 export function clearChannelsForUser(username: string) {

@@ -482,15 +482,19 @@ export function useWorkbenchRender(args: Args) {
     }
     if (kind === 'er' && 'entities' in source && 'entities' in draft) {
       if (currentSpec.current !== source) return false
-      const points = savedPositions && Object.fromEntries(draft.entities.map((node) => {
-        const old = source.entities.find((item) => item.id === node.id)!
-        return [node.name, savedPositions[old.name]]
-      }))
+      const sameNodes = source.entities.length === draft.entities.length
+        && draft.entities.every((node) => source.entities.some((old) => old.id === node.id))
+      const points = sameNodes && savedPositions
+        ? Object.fromEntries(draft.entities.map((node) => {
+            const old = source.entities.find((item) => item.id === node.id)!
+            return [node.name, savedPositions[old.name]]
+          }))
+        : undefined
       return renderDraft(draft, points, () => {
         if (activeDiagram.current !== 'er' || currentSpec.current !== source) return false
         setSpec(draft)
         return true
-      }, savedRelationPositions)
+      }, sameNodes ? savedRelationPositions : undefined)
     }
     return false
   }, [
@@ -549,8 +553,10 @@ export function useWorkbenchRender(args: Args) {
 
   const resetLayout = async () => {
     if (isSequence) {
-      setSeqPositionsById(undefined)
-      if (await renderSequenceDraft(seqSpec)) setTab('overview')
+      if (await renderSequenceDraft(seqSpec, undefined, () => {
+        setSeqPositionsById(undefined)
+        return true
+      })) setTab('overview')
       return
     }
     if (isUseCase) {
@@ -605,9 +611,14 @@ export function useWorkbenchRender(args: Args) {
         y,
       )
       if (!nextMessages) return
+      const source = seqSpec
       const nextSpec = { ...seqSpec, messages: nextMessages }
-      setSeqSpec(nextSpec)
-      void renderSequenceDraft(nextSpec, savedSeqPositions)
+      // 出图成功后再提交消息顺序，避免 busy 锁拒绝时编辑器与预览分叉
+      void renderSequenceDraft(nextSpec, savedSeqPositions, () => {
+        if (activeDiagram.current !== 'sequence' || currentSeqSpec.current !== source) return false
+        setSeqSpec(nextSpec)
+        return true
+      })
       return
     }
     if (isUseCase) {

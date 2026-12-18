@@ -98,7 +98,8 @@ describe('app copy files', () => {
   })
 
   it('the generated AppCopy type is up to date (run npm run locales:types)', () => {
-    expect(typesSource).toBe(generateAppCopyTypes(enApp, appSchema))
+    // Windows checkout may store CRLF while the generator emits LF
+    expect(typesSource.replace(/\r\n/g, '\n')).toBe(generateAppCopyTypes(enApp, appSchema))
   })
 })
 

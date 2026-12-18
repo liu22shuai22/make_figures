@@ -60,6 +60,8 @@ export function useWorkbenchDraft({
     pendingDraftRelayout.current = false
     const snapshot = loadWorkbenchDraft(username)
     if (!snapshot || isEmptyWorkbenchSnapshot(snapshot)) {
+      // 换账号且无本地草稿时必须清空内存，否则会继承上一用户的图并自动存到新账号。
+      resetBlankDraft()
       draftSaveEnabled.current = true
       setDraftHint(null)
       return
@@ -67,8 +69,10 @@ export function useWorkbenchDraft({
     applyHydratedSnapshot(snapshot)
     draftSaveEnabled.current = true
     setDraftHint(copy.current.draftRestored)
+    const hydratedUser = username
     void (async () => {
       const rendered = await relayoutFromSnapshot(snapshot)
+      if (draftHydratedUser.current !== hydratedUser) return
       if (!rendered) pendingDraftRelayout.current = true
       setNotice({
         title: copy.current.draftRestored,
@@ -81,16 +85,17 @@ export function useWorkbenchDraft({
           : undefined,
       })
     })()
-  }, [username, relayoutFromSnapshot, applyHydratedSnapshot, copy, setNotice])
+  }, [username, relayoutFromSnapshot, applyHydratedSnapshot, resetBlankDraft, copy, setNotice])
 
   useEffect(() => {
     if (!username || !token || !pendingDraftRelayout.current || !draftSaveEnabled.current) return
     pendingDraftRelayout.current = false
     const snapshot = buildSnapshot()
     if (isEmptyWorkbenchSnapshot(snapshot)) return
+    const hydratedUser = username
     void (async () => {
       const rendered = await relayoutFromSnapshot(snapshot)
-      if (!rendered) return
+      if (!rendered || draftHydratedUser.current !== hydratedUser) return
       setNotice({
         title: copy.current.draftRestored,
         items: [copy.current.draftRestoredHint],

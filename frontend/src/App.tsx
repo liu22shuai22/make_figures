@@ -475,6 +475,7 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
       usecase: mode === 'hydrate' ? (snapshot.usecase.sourceText ?? '') : '',
       sequence: mode === 'hydrate' ? (snapshot.sequence.sourceText ?? '') : '',
     })
+    descriptionVersion.current += 1
     setDescribeByKind({
       er: mode === 'hydrate' ? snapshot.er.describe : '',
       usecase: mode === 'hydrate' ? snapshot.usecase.describe : '',
@@ -504,8 +505,9 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
       lastGeneratedSpec.current = null
       lastGeneratedUcSpec.current = null
       lastGeneratedSeqSpec.current = null
-      originalByKind.current = emptyKindRecord(null)
     }
+    // hydrate / blank 都要丢掉上一份预览，避免换账号后比例重排画出旧图
+    originalByKind.current = emptyKindRecord(null)
     setResultByKind(emptyKindRecord(null))
     setAcceptances({})
     setLayoutFeedback({})
@@ -696,6 +698,7 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
     }
     if (command.type === 'describe') {
       const kind = command.diagramKind ?? 'er'
+      descriptionVersion.current += 1
       setDiagramKind(kind)
       setDescribeByKind((current) => ({ ...current, [kind]: command.text ?? '' }))
       setDescribeErrorByKind((current) => ({ ...current, [kind]: null }))

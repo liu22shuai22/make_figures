@@ -485,13 +485,11 @@ export function useWorkbenchGenerate(args: Args) {
         setSpec(parsed.spec)
         setErSource(text)
         retainAcceptance('er', acceptance, parsed.spec, text)
+        lastGeneratedSpec.current = parsed.spec
         setPositionsById(undefined)
         setRelationPositionsById(undefined)
         setAttributePositionsById(undefined)
         setTab('overview')
-      },
-      afterAdoptInCommit: (parsed) => {
-        lastGeneratedSpec.current = parsed.spec
       },
       renderWithCommit: (next, commit, signal) =>
         renderDraft(next, undefined, commit, undefined, undefined, { ...opts, signal }),
