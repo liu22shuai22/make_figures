@@ -77,6 +77,49 @@ describe('flow layout geometry', () => {
       expect(points[0].x).toBe(points[1].x)
     }
   })
+  it('drops a same-column decision branch straight instead of jogging aside', () => {
+    const spec: FlowSpec = {
+      title: '商品下单与支付业务流程图',
+      nodes: [
+        { id: 'n0', label: '开始', type: 'start' },
+        { id: 'n1', label: '选择商品及购买数量', type: 'process' },
+        { id: 'n2', label: '库存是否充足', type: 'decision' },
+        { id: 'n3', label: '调整购买数量', type: 'process' },
+        { id: 'n4', label: '预留库存并创建订单', type: 'process' },
+        { id: 'n5', label: '顾客发起支付', type: 'process' },
+        { id: 'n6', label: '支付是否成功', type: 'decision' },
+        { id: 'n7', label: '确认订单并扣减库存', type: 'process' },
+        { id: 'n8', label: '发送订单通知', type: 'process' },
+        { id: 'n9', label: '结束', type: 'end' },
+        { id: 'n10', label: '是否继续支付', type: 'decision' },
+        { id: 'n11', label: '释放库存并取消订单', type: 'process' },
+      ],
+      edges: [
+        { from: 'n0', to: 'n1', label: '' },
+        { from: 'n1', to: 'n2', label: '' },
+        { from: 'n2', to: 'n3', label: '否' },
+        { from: 'n3', to: 'n1', label: '返回' },
+        { from: 'n2', to: 'n4', label: '是' },
+        { from: 'n4', to: 'n5', label: '' },
+        { from: 'n5', to: 'n6', label: '' },
+        { from: 'n6', to: 'n7', label: '是' },
+        { from: 'n7', to: 'n8', label: '' },
+        { from: 'n8', to: 'n9', label: '' },
+        { from: 'n6', to: 'n10', label: '否' },
+        { from: 'n10', to: 'n5', label: '是' },
+        { from: 'n10', to: 'n11', label: '否' },
+        { from: 'n11', to: 'n9', label: '' },
+      ],
+    }
+    const layout = layoutFlow(spec, 10.5)
+    const pay = layout.nodes.find(node => node.id === 'n6')!
+    const confirm = layout.nodes.find(node => node.id === 'n7')!
+    expect(pay.x).toBe(confirm.x)
+    const yes = layout.edges.find(edge => edge.index === 7)!
+    expect(yes.points).toHaveLength(2)
+    expect(yes.points[0].x).toBe(yes.points[1].x)
+    expect(yes.points[0].x).toBe(pay.x)
+  })
   it('keeps the main merge parent straight while side branches enter aside', () => {
     const spec = graph(
       ['start', 'decision', 'process', 'process', 'end'],

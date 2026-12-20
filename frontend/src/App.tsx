@@ -669,6 +669,7 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
     removeSeqParticipant,
     addSeqMessage,
     removeSeqMessage,
+    moveSeqMessage,
   } = useWorkbenchSpecEditors({
     spec,
     setSpec,
@@ -894,6 +895,7 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
             onSeqParticipantAdd={addSeqParticipant}
             onSeqMessageChange={replaceSeqMessage}
             onSeqMessageRemove={removeSeqMessage}
+            onSeqMessageMove={moveSeqMessage}
             onSeqMessageAdd={addSeqMessage}
           />
 

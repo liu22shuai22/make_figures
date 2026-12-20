@@ -279,6 +279,10 @@ export type AppCopy = {
     delSeqParticipantAria: (name: string | number) => string
     delSeqMessage: string
     delSeqMessageAria: (n: number) => string
+    moveSeqMessageUp: string
+    moveSeqMessageDown: string
+    moveSeqMessageUpAria: (n: number) => string
+    moveSeqMessageDownAria: (n: number) => string
     useCaseName: string
     useCasePh: string
     linkN: (n: number) => string

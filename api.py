@@ -53,6 +53,10 @@ from auth import (
 async def lifespan(app):
     # Validate the actual font file before accepting rendering requests.
     await run_in_threadpool(check_render_fonts)
+    try:
+        import docx  # noqa: F401
+    except ImportError:
+        print('Warning: python-docx is not installed; Word export will return 503.', flush=True)
     yield
 
 
@@ -757,7 +761,7 @@ def assistant_export_paper_docx(paper_id: str, username: Annotated[str, Depends(
     except ValueError as error:
         raise HTTPException(404, str(error)) from None
     except ImportError:
-        raise HTTPException(503, 'Word 导出依赖未安装（python-docx）') from None
+        raise HTTPException(503, 'Word 导出依赖未安装（python-docx）。请在服务器执行 pip install -r requirements.txt 后重启服务。') from None
     return Response(
         content=data,
         media_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',

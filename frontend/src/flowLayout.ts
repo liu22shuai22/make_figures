@@ -245,7 +245,10 @@ function buildFlow(
       if (outs.length <= 1) return false
       const minRank = Math.min(...outs.map(item => placed.get(item.to)?.rank ?? Infinity))
       const atMin = outs.filter(item => (placed.get(item.to)?.rank ?? Infinity) === minRank)
-      if (atMin.length > 1) return true
+      if (atMin.length > 1) {
+        // Keep a same-column next-layer branch on the bottom face so the main chain can drop straight.
+        return !(to.rank === minRank && from.x === to.x)
+      }
       return to.rank !== minRank
     }
     function usesFace(from: PlacedNode, to: PlacedNode, outgoing: boolean, direction: 'top' | 'bottom' | 'left' | 'right') {

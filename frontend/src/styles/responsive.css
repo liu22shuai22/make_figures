@@ -479,6 +479,13 @@
     min-height: 36px;
   }
 
+  .preview-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .preview-actions,
+  .preview-head > .preview-tools,
   .preview-tools {
     margin-left: 0;
   }

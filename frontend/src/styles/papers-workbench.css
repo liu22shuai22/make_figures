@@ -198,16 +198,80 @@
 .papers-wb-preview h3 { font-size: 1.12em; }
 
 .papers-wb-preview p,
-.papers-wb-preview ul {
+.papers-wb-preview ul,
+.papers-wb-preview ol,
+.papers-wb-preview blockquote,
+.papers-wb-preview pre,
+.papers-wb-preview table {
   margin: 0 0 0.85em;
 }
 
-.papers-wb-preview ul {
+.papers-wb-preview ul,
+.papers-wb-preview ol {
   padding-left: 1.25em;
 }
 
 .papers-wb-preview li {
   margin: 0.2em 0;
+}
+
+.papers-wb-preview strong {
+  font-weight: 700;
+}
+
+.papers-wb-preview em {
+  font-style: italic;
+}
+
+.papers-wb-preview code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.92em;
+  padding: 0.08em 0.35em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--panel-soft, var(--border)) 80%, var(--border));
+}
+
+.papers-wb-preview pre {
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel-soft, var(--panel)) 70%, transparent);
+}
+
+.papers-wb-preview pre code {
+  padding: 0;
+  background: transparent;
+  white-space: pre;
+}
+
+.papers-wb-preview blockquote {
+  padding: 0.15em 0 0.15em 0.9em;
+  border-left: 3px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--text-soft, var(--muted));
+}
+
+.papers-wb-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.papers-wb-preview th,
+.papers-wb-preview td {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.papers-wb-preview th {
+  background: var(--panel-soft, var(--panel));
+  font-weight: 650;
+}
+
+.papers-wb-preview a {
+  color: var(--accent);
 }
 
 .papers-wb-foot {

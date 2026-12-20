@@ -253,31 +253,24 @@ export function signatureOfSequence(spec: SequenceSpecDraft, positions?: Diagram
   return JSON.stringify(toSequenceJson(spec, positions))
 }
 
-/**
- * 按拖拽后的 y 重排消息。ys 为当前布局中各消息中心 y（index 对应 messages 下标）。
- * 顺序未变时返回 null。
- */
-export function reorderMessagesByY(
+/** Move a message by delta slots. Out-of-range moves return null. */
+export function moveSequenceMessage(
   messages: SequenceMessageDraft[],
-  ys: ReadonlyArray<{ index: number; y: number }>,
-  movedIndex: number,
-  nextY: number,
+  index: number,
+  delta: number,
 ): SequenceMessageDraft[] | null {
+  const nextIndex = index + delta
   if (
-    movedIndex < 0
-    || movedIndex >= messages.length
-    || ys.length !== messages.length
-    || ys.some((item) => item.index < 0 || item.index >= messages.length)
+    index < 0
+    || index >= messages.length
+    || nextIndex < 0
+    || nextIndex >= messages.length
+    || delta === 0
   ) {
     return null
   }
-  const ranked = ys
-    .map((item) => ({
-      index: item.index,
-      y: item.index === movedIndex ? nextY : item.y,
-    }))
-    .sort((a, b) => a.y - b.y || a.index - b.index)
-  const nextOrder = ranked.map((item) => item.index)
-  if (nextOrder.every((index, order) => index === order)) return null
-  return nextOrder.map((index) => messages[index])
+  const next = messages.slice()
+  const [moved] = next.splice(index, 1)
+  next.splice(nextIndex, 0, moved)
+  return next
 }

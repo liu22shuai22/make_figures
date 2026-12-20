@@ -17,6 +17,7 @@ interface WorkbenchSequenceEditorProps {
   onParticipantAdd: (kind: SequenceParticipantKind) => void
   onMessageChange: (message: SequenceMessageDraft) => void
   onMessageRemove: (message: SequenceMessageDraft) => void
+  onMessageMove: (message: SequenceMessageDraft, delta: number) => void
   onMessageAdd: () => void
 }
 
@@ -35,6 +36,7 @@ export default function WorkbenchSequenceEditor({
   onParticipantAdd,
   onMessageChange,
   onMessageRemove,
+  onMessageMove,
   onMessageAdd,
 }: WorkbenchSequenceEditorProps) {
   const { app: t } = useLocale()
@@ -207,6 +209,28 @@ export default function WorkbenchSequenceEditor({
                     onChange={(event) => onMessageChange({ ...message, label: event.target.value })}
                   />
                 </label>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => onMessageMove(message, -1)}
+                  disabled={index === 0}
+                  title={t.form.moveSeqMessageUp}
+                  aria-label={t.form.moveSeqMessageUpAria(index + 1)}
+                  data-testid={`seq-message-up-${index}`}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => onMessageMove(message, 1)}
+                  disabled={index === spec.messages.length - 1}
+                  title={t.form.moveSeqMessageDown}
+                  aria-label={t.form.moveSeqMessageDownAria(index + 1)}
+                  data-testid={`seq-message-down-${index}`}
+                >
+                  ↓
+                </button>
                 <button
                   type="button"
                   className="icon-btn icon-btn-danger"

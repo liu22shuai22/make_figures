@@ -2,6 +2,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import type { AppCopy } from '../appLocale'
 import { newEntity, newRelation, uniqueName } from '../spec'
 import {
+  moveSequenceMessage,
   newSequenceMessage,
   newSequenceParticipant,
 } from '../sequenceSpec'
@@ -265,6 +266,13 @@ export function useWorkbenchSpecEditors({
       messages: current.messages.filter((message) => message.id !== target.id),
     }))
 
+  const moveSeqMessage = (target: SequenceMessageDraft, delta: number) =>
+    setSeqSpec((current) => {
+      const index = current.messages.findIndex((message) => message.id === target.id)
+      const messages = moveSequenceMessage(current.messages, index, delta)
+      return messages ? { ...current, messages } : current
+    })
+
   return {
     replaceEntity,
     replaceRelation,
@@ -290,5 +298,6 @@ export function useWorkbenchSpecEditors({
     removeSeqParticipant,
     addSeqMessage,
     removeSeqMessage,
+    moveSeqMessage,
   }
 }

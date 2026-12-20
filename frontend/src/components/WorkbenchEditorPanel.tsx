@@ -85,6 +85,7 @@ interface WorkbenchEditorPanelProps {
   onSeqParticipantAdd: (kind: SequenceParticipantKind) => void
   onSeqMessageChange: (message: SequenceMessageDraft) => void
   onSeqMessageRemove: (message: SequenceMessageDraft) => void
+  onSeqMessageMove: (message: SequenceMessageDraft, delta: number) => void
   onSeqMessageAdd: () => void
 }
 
@@ -151,6 +152,7 @@ export default function WorkbenchEditorPanel(props: WorkbenchEditorPanelProps) {
     onSeqParticipantAdd,
     onSeqMessageChange,
     onSeqMessageRemove,
+    onSeqMessageMove,
     onSeqMessageAdd,
   } = props
 
@@ -277,6 +279,7 @@ export default function WorkbenchEditorPanel(props: WorkbenchEditorPanelProps) {
             onParticipantAdd={onSeqParticipantAdd}
             onMessageChange={onSeqMessageChange}
             onMessageRemove={onSeqMessageRemove}
+            onMessageMove={onSeqMessageMove}
             onMessageAdd={onSeqMessageAdd}
           />
         ) : isUseCase ? (

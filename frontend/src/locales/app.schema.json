@@ -572,6 +572,18 @@
         "number"
       ]
     ],
+    "form/moveSeqMessageUpAria": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "form/moveSeqMessageDownAria": [
+      [
+        "n",
+        "number"
+      ]
+    ],
     "form/delSeqParticipantAria": [
       [
         "name",

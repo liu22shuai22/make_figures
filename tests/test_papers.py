@@ -71,6 +71,16 @@ class PaperWorkspaceTests(unittest.TestCase):
         self.assertEqual(self.client.delete(url + '/' + paper_id, headers=self.headers).status_code, 200)
         self.assertEqual(self.client.get(url, headers=self.headers).json()['papers'], [])
 
+    def test_docx_export_reports_missing_dependency(self):
+        url = '/api/assistant/papers'
+        created = self.client.post(url, headers=self.headers, json={'title': '大纲', 'body': '# 一\n'})
+        self.assertEqual(created.status_code, 200, created.text)
+        paper_id = created.json()['paper']['id']
+        with patch('assistant.paper_export.export_docx', side_effect=ImportError('docx')):
+            response = self.client.get(url + '/' + paper_id + '/export.docx', headers=self.headers)
+        self.assertEqual(response.status_code, 503, response.text)
+        self.assertIn('python-docx', response.json()['detail'])
+
     def test_limits_reject_oversized_body(self):
         response = self.client.post(
             '/api/assistant/papers',

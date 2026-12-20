@@ -8,7 +8,6 @@ import { reframeDiagrams } from '../canvasRatio'
 import type { LayoutQuality } from '../generationFeedback'
 import { attributePoints, signatureOf, toJsonSpec, validateSpec } from '../spec'
 import {
-  reorderMessagesByY,
   signatureOfSequence,
   toSequenceJson,
   validateSequenceSpec,
@@ -619,25 +618,7 @@ export function useWorkbenchRender(args: Args) {
   const moveRelation = (index: number, x: number, y: number) => {
     if (stale) return
     if (isSequence) {
-      const handles = seqResult?.layout?.messages
-      if (!handles?.length || !seqSpec.messages[index]) return
-      const nextMessages = reorderMessagesByY(
-        seqSpec.messages,
-        handles.map((handle) => ({ index: handle.index, y: handle.y })),
-        index,
-        y,
-      )
-      if (!nextMessages) return
-      const source = seqSpec
-      const nextSpec = { ...seqSpec, messages: nextMessages }
-      // 出图成功后再提交消息顺序，避免 busy 锁拒绝时编辑器与预览分叉
-      runOrQueue(() => {
-        void renderSequenceDraft(nextSpec, savedSeqPositions, () => {
-          if (activeDiagram.current !== 'sequence' || currentSeqSpec.current !== source) return false
-          setSeqSpec(nextSpec)
-          return true
-        })
-      })
+      // Message order is a business sequence, not a layout pin. Reorder from the spec editor.
       return
     }
     if (isUseCase) {

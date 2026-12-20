@@ -281,7 +281,7 @@ export default function PreviewPanel({
               />
               {showOverlay && layout && (
                 <DragOverlay
-                  layout={layout}
+                  layout={isSequence ? { ...layout, messages: undefined } : layout}
                   onMove={onMoveEntity}
                   onMoveRelation={onMoveRelation}
                   lockAxis={isSequence ? 'x' : undefined}

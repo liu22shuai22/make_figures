@@ -3,6 +3,7 @@ import { apiUrl } from './apiBase'
 import BrandMark from './components/BrandMark'
 import DiagramKindSwitch from './components/DiagramKindSwitch'
 import { useLocale } from './LocaleContext'
+import { escapeHtml, previewHtml } from './paperPreview'
 import type { DiagramKind } from './types'
 
 type EditorMode = 'write' | 'preview' | 'split'
@@ -21,36 +22,6 @@ interface PaperDoc {
   updated_at: string
 }
 
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
-
-function previewHtml(markdown: string) {
-  if (!markdown.trim()) return ''
-  const blocks = markdown.replace(/\r\n/g, '\n').split(/\n{2,}/)
-  return blocks.map((block) => {
-    const lines = block.split('\n')
-    const first = lines[0] ?? ''
-    if (/^#{1,6}\s+/.test(first)) {
-      const level = Math.min(6, first.match(/^#+/)?.[0].length ?? 1)
-      const text = escapeHtml(first.replace(/^#{1,6}\s+/, ''))
-      const rest = lines.slice(1).map((line) => escapeHtml(line)).join('<br />')
-      return `<h${level}>${text}</h${level}>${rest ? `<p>${rest}</p>` : ''}`
-    }
-    if (lines.every((line) => /^\s*[-*]\s+/.test(line))) {
-      const items = lines
-        .map((line) => `<li>${escapeHtml(line.replace(/^\s*[-*]\s+/, ''))}</li>`)
-        .join('')
-      return `<ul>${items}</ul>`
-    }
-    return `<p>${lines.map((line) => escapeHtml(line)).join('<br />')}</p>`
-  }).join('')
-}
-
 function isAbortError(caught: unknown) {
   return Boolean(caught && typeof caught === 'object' && (caught as { name?: string }).name === 'AbortError')
 }
@@ -59,6 +30,16 @@ function isNetworkFailure(caught: unknown) {
   if (caught instanceof TypeError) return true
   if (!(caught instanceof Error)) return false
   return /Failed to fetch|NetworkError|Load failed|网络/i.test(caught.message)
+}
+
+async function readApiDetail(response: Response) {
+  try {
+    const data = await response.clone().json() as { detail?: unknown }
+    if (typeof data.detail === 'string' && data.detail.trim()) return data.detail.trim()
+  } catch {
+    /* keep the status fallback */
+  }
+  return ''
 }
 
 export default function PapersWorkbench({
@@ -135,7 +116,12 @@ export default function PapersWorkbench({
       throw caught
     }
     if (!response.ok) {
-      throw new Error(response.status === 401 ? copy.skillsRelogin : copy.papersOpFailStatus(response.status))
+      const detail = await readApiDetail(response)
+      throw new Error(
+        response.status === 401
+          ? copy.skillsRelogin
+          : detail || copy.papersOpFailStatus(response.status),
+      )
     }
     if (method === 'DELETE') return null
     return response.json()
@@ -281,7 +267,10 @@ export default function PapersWorkbench({
       const response = await fetch(apiUrl(`/api/assistant/papers/${current.id}/export.${format}`), {
         headers: { Authorization: `Bearer ${token}` },
       })
-      if (!response.ok) throw new Error(copy.papersOpFailStatus(response.status))
+      if (!response.ok) {
+        const detail = await readApiDetail(response)
+        throw new Error(detail || copy.papersOpFailStatus(response.status))
+      }
       const blob = await response.blob()
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
