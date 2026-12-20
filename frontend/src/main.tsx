@@ -38,6 +38,17 @@ function readyApiBase(): string {
 async function hydrateDesktopApiBase() {
   const { isTauri } = await import('./desktopEnv')
   if (!isTauri()) return
+  const openExternal = window.open.bind(window)
+  window.open = ((url?: string | URL, target?: string, features?: string) => {
+    const href = typeof url === 'string' ? url : url?.href
+    if (href && /^https?:/i.test(href)) {
+      void import('@tauri-apps/api/core').then(({ invoke }) =>
+        invoke('plugin:opener|open_url', { url: href }),
+      )
+      return null
+    }
+    return openExternal(url, target, features)
+  }) as typeof window.open
   if (readyApiBase()) return
   const { invoke } = await import('@tauri-apps/api/core')
   const deadline = Date.now() + 90_000
@@ -51,10 +62,11 @@ async function hydrateDesktopApiBase() {
         return
       }
     } catch {
-      /* Sidecar is still starting, or the shell already sealed the property. */
+      /* The desktop shell has not published the API address yet. */
     }
     await new Promise((resolve) => window.setTimeout(resolve, 200))
   }
+  throw new Error('desktop api base unavailable')
 }
 
 const container = document.getElementById('root')
@@ -387,12 +399,17 @@ function Root() {
   )
 }
 
-void hydrateDesktopApiBase().finally(() => {
-  createRoot(container).render(
-    <StrictMode>
-      <LocaleProvider>
-        <Root />
-      </LocaleProvider>
-    </StrictMode>,
-  )
-})
+void hydrateDesktopApiBase().then(
+  () => {
+    createRoot(container).render(
+      <StrictMode>
+        <LocaleProvider>
+          <Root />
+        </LocaleProvider>
+      </StrictMode>,
+    )
+  },
+  () => {
+    container.textContent = '连不上服务器。请检查网络后关闭窗口重试，并查看应用数据目录中的 startup-error.log。'
+  },
+)

@@ -3,7 +3,7 @@
  * 与 api.ts 同一套错误口径——消息直接面向中文用户，可原样展示。
  */
 
-import { apiUrl } from './apiBase'
+import { apiBase, apiUrl } from './apiBase'
 import { AUTH_CHANGE_EVENT, AUTH_STORAGE_KEY } from './brandStorage'
 
 export interface AuthSession {
@@ -140,7 +140,11 @@ async function authFetch(path: string, init?: RequestInit): Promise<unknown> {
     return data
   } catch (error) {
     if ((error as Error).name === 'AbortError') throw new Error('请求超时，请稍后重试')
-    if (error instanceof TypeError) throw new Error('连不上后端服务，请确认 uvicorn 已在 127.0.0.1:8000 运行')
+    if (error instanceof TypeError) {
+      throw new Error(apiBase()
+        ? '连不上服务器，请检查网络后重试'
+        : '连不上后端服务，请确认 uvicorn 已在 127.0.0.1:8000 运行')
+    }
     throw error
   } finally {
     window.clearTimeout(timer)

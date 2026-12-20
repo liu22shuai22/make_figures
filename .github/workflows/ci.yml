@@ -100,8 +100,6 @@ jobs:
         run: npm run build
       - name: Install desktop CLI
         run: npm ci
-      - name: Ensure sidecar resource stub for tauri-build
-        run: python3 scripts/ensure_sidecar_stub.py
       - uses: dtolnay/rust-toolchain@stable
       - name: Cargo check
         working-directory: desktop/src-tauri

@@ -94,12 +94,11 @@ function parseFlowPositions(raw: unknown, spec: FlowSpec): FlowPositions | undef
   return Object.keys(entries).length === spec.nodes.length ? entries : undefined
 }
 
-async function saveBlob(blob: Blob, filename: string) {
+async function saveBlob(blob: Blob, filename: string): Promise<boolean> {
   const { isTauri } = await import('./desktopEnv')
   if (isTauri()) {
     const { downloadBytes } = await import('./download')
-    await downloadBytes(filename, new Uint8Array(await blob.arrayBuffer()), blob.type || 'application/octet-stream')
-    return
+    return downloadBytes(filename, new Uint8Array(await blob.arrayBuffer()), blob.type || 'application/octet-stream')
   }
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
@@ -107,6 +106,7 @@ async function saveBlob(blob: Blob, filename: string) {
   anchor.download = filename
   anchor.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return true
 }
 
 function FlowDiagram({
@@ -524,8 +524,9 @@ export default function FlowWorkbench({
       edges: flow.edges,
     }
     const name = (flow.title.trim() || (t.flow.flowchart)).replace(/[\\/:*?"<>|]+/g, '_')
-    saveBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `${name}.json`)
-    setNotice({ title: t.flow.exportedFile(name) })
+    void saveBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `${name}.json`).then((saved) => {
+      if (saved) setNotice({ title: t.flow.exportedFile(name) })
+    })
   }
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -617,7 +618,7 @@ export default function FlowWorkbench({
             reject(new Error('png'))
             return
           }
-          void saveBlob(png, `${name}.png`).then(resolve, reject)
+          void saveBlob(png, `${name}.png`).then(() => resolve(), reject)
         }, 'image/png')
       })
     } catch {

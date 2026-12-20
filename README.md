@@ -96,7 +96,7 @@ The welcome page supports Chinese / English and light / dark themes.
 | --- | --- |
 | Frontend | React 18 · TypeScript · Vite |
 | Backend | FastAPI · Uvicorn · Matplotlib · NetworkX |
-| Desktop | Tauri 2 (Rust shell) + Python FastAPI sidecar |
+| Desktop | Tauri 2 window; API calls go to the hosted server |
 | Data | Local SQLite (accounts / usage / admission; not committed) |
 
 ---
@@ -141,16 +141,15 @@ Open `http://127.0.0.1:5173`. In development, `/api` proxies to backend port `80
 
 ### 3. Desktop (optional)
 
-The desktop app is the same UI in a Tauri window, with the API started locally. Development still needs the Python environment above, plus **Rust** and the Windows **MSVC Build Tools**.
+The desktop app is the same UI in a Tauri window. It calls the hosted server at `http://121.199.255.109` for login, registration, and rendering. Development needs **Rust**, the Windows **MSVC Build Tools**, and network access to that server. It does not start the local Python API.
 
 ```bash
 cd frontend && npm install && cd ..
 cd desktop && npm install
-py -3 scripts/ensure_sidecar_stub.py
 npm run dev
 ```
 
-To give the app to someone else, build the Windows installer described in [desktop/README.md](desktop/README.md). Recipients do not need Python or Node. They install, then add their own model key in **API 平台**. Accounts and `llm.local.json` for that install live under the OS app-data directory, not in this repo.
+Windows users can install the desktop app from [GitHub Releases](https://github.com/liu22shuai22/make_figures/releases/latest). To build the installer yourself, follow [desktop/README.md](desktop/README.md). Recipients do not need Python or Node. They install, register or sign in against the server, then add their own model key in **API 平台**.
 
 ### 4. First use
 

@@ -1,4 +1,4 @@
-/** API origin for desktop (Tauri injects window.__SEMANTIC_SAND_API__). Web keeps relative /api. */
+/** API origin for desktop (Tauri injects the local proxy base). Web keeps relative /api. */
 
 declare global {
   interface Window {

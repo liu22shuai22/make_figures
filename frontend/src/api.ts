@@ -1,6 +1,6 @@
 import { channelHeaders } from './channelSession'
 import { invalidateSession } from './auth'
-import { apiUrl } from './apiBase'
+import { apiBase, apiUrl } from './apiBase'
 import { readAcceptance, readLayoutQuality, hasLayoutConflicts, type Acceptance, type LayoutQuality } from './generationFeedback'
 import type {
   CanvasRatio,
@@ -367,7 +367,9 @@ function messageForRenderFailure(status: number, detail: unknown, rawBody: strin
       break
   }
   if (looksLikeHtml(rawBody)) {
-    return `后端服务不可用（HTTP ${status}）。请确认已在 127.0.0.1:8000 运行 python -m uvicorn api:app。`
+    return apiBase()
+      ? `服务器不可用（HTTP ${status}），请稍后重试。`
+      : `后端服务不可用（HTTP ${status}）。请确认已在 127.0.0.1:8000 运行 python -m uvicorn api:app。`
   }
   if (status >= 500) {
     return detailText
@@ -563,7 +565,9 @@ function messageForGenerateFailure(status: number, detail: unknown, rawBody: str
       break
   }
   if (looksLikeHtml(rawBody)) {
-    return `后端服务不可用（HTTP ${status}）。请确认已在 127.0.0.1:8000 运行 python -m uvicorn api:app。`
+    return apiBase()
+      ? `服务器不可用（HTTP ${status}），请稍后重试。`
+      : `后端服务不可用（HTTP ${status}）。请确认已在 127.0.0.1:8000 运行 python -m uvicorn api:app。`
   }
   if (status >= 500) {
     return detailText ? `生成失败（HTTP ${status}）：${detailText}` : `生成失败（HTTP ${status}），请查看后端日志。`

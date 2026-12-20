@@ -1,7 +1,7 @@
 [package]
 name = "semantic-sand-desktop"
-version = "0.3.0"
-description = "Semantic Sand desktop shell (Tauri + Python sidecar)"
+version = "0.4.0"
+description = "Semantic Sand desktop shell (Tauri window for the hosted API)"
 authors = ["Semantic Sand"]
 edition = "2021"
 

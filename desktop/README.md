@@ -1,54 +1,40 @@
 # Semantic Sand Desktop (Tauri)
 
-A Windows desktop shell for the existing React UI and FastAPI backend. The window is Tauri 2. In development it starts `start_backend.py` from this checkout. The installer ships a PyInstaller copy of that API and does not need Python or Node on the recipient's machine.
+A Windows desktop shell for the existing React UI. The window is Tauri 2. Login, registration, rendering, and the other API calls go to the hosted server at `http://121.199.255.109`. The app does not start a local Python API.
 
-The published installer target is Windows NSIS. There is no code signing or auto-update yet. macOS and Linux are not packaged.
+The published installer target is Windows NSIS. Download it from [GitHub Releases](https://github.com/liu22shuai22/make_figures/releases/latest). There is no code signing or auto-update yet. macOS and Linux are not packaged.
 
 ## Prerequisites
 
 - Rust stable and the MSVC Build Tools (Windows)
 - Node.js 18+
-- For `npm run dev`: Python 3.11+ with the repo `requirements.txt` installed
-- For an installer: the same Python, plus PyInstaller ( `build_sidecar.py` installs it if missing )
 
 ## Development
-
-From the repo root, with a virtualenv that can import the backend:
 
 ```bash
 cd frontend && npm install && cd ..
 cd desktop && npm install
-py -3 scripts/ensure_sidecar_stub.py
 npm run dev
 ```
 
-`tauri dev` starts Vite on `127.0.0.1:5173`, spawns `start_backend.py --no-reload` on a free localhost port, then opens the window. The page reads the API origin from `window.__SEMANTIC_SAND_API__`.
+`tauri dev` starts Vite on `127.0.0.1:5173` and opens the window. The shell checks that the hosted server answers, then starts a localhost proxy. The page reads that proxy address from `window.__SEMANTIC_SAND_API__`. The proxy forwards `/api` to the server and adds the CORS headers the desktop window needs.
 
-`ensure_sidecar_stub.py` only creates an empty placeholder so `tauri-build` can see `resources/sidecar/`. Development does not run that placeholder. It uses the checkout Python.
-
-SQLite databases and `llm.local.json` go to the OS app-data directory, not the repo and not the install folder. The shell sets `SEMANTIC_SAND_DATA_DIR` before the API imports those paths.
+The computer needs network access to `http://121.199.255.109`. Accounts, mail, and rendering stay on that server.
 
 ## Installer
 
-Build the sidecar first, then the installer. `npm run build` does not run PyInstaller for you.
-
 ```bash
 cd desktop
-py -3 scripts/build_sidecar.py
 npm run build
 ```
 
-`build_sidecar.py` writes a PyInstaller onedir to `src-tauri/resources/sidecar/` (`semantic-sand-api.exe` plus `_internal/`, and `fonts/` when the repo `fonts/` directory has `.ttf` / `.ttc` / `.otf` files). The NSIS bundle copies that directory to `sidecar/` next to the installed executable. A release build starts that copy only. It does not fall back to Python in the source tree.
-
-Do not ship an installer built from the stub alone. The stub has no `_internal/` directory, and the shell will refuse to start it.
-
 After `npm run build`, the installer is:
 
-`dist/Semantic Sand_0.3.0_x64-setup.exe`
+`dist/Semantic Sand_0.4.0_x64-setup.exe`
 
 The same file is also under `src-tauri/target/release/bundle/nsis/`. Both paths are gitignored.
 
-Recipients install it like any other Windows app, then open **API 平台** and add their own model key. The first window can take a few seconds while the local API becomes ready. The API listens on `127.0.0.1` only and has no console window.
+Recipients install it like any other Windows app. They do not need Python or Node. They need network access to the server, then they register or sign in. Model keys are added in **API 平台**.
 
 Save and open use the system file dialogs. Canceling a dialog leaves the document unchanged.
 
@@ -58,9 +44,9 @@ On Windows the writable directory is:
 
 `%APPDATA%\app.semanticsand.desktop`
 
-That folder holds the account, usage, papers, skills, and admission databases, `llm.local.json`, `sidecar.log`, and `startup-error.log` when launch fails. Uninstalling the app does not delete this folder.
+That folder holds `startup-error.log` when launch fails. Account data lives on the server. Uninstalling the app does not delete this folder.
 
-If the window never appears, read `startup-error.log` there. API tracebacks go to `sidecar.log`.
+If the window never appears, read `startup-error.log` there.
 
 ## Icons
 
@@ -73,8 +59,7 @@ npm run build
 
 ## Notes
 
-- CI typechecks the frontend and runs `cargo check` for the shell. It does not build the PyInstaller sidecar or the NSIS installer.
-- Chart rendering on a machine without the bundled `sidecar/fonts` uses fonts already installed on Windows.
-- The assistant Docker sandbox is optional. Leave it unused unless Docker is installed.
+- CI typechecks the frontend and runs `cargo check` for the shell. It does not build the NSIS installer.
+- The assistant Docker sandbox is optional and runs on the server, not on the desktop machine.
 - Model keys in the desktop window use the same browser storage helpers as the website. On a shared computer, prefer this-tab-only or do-not-save in **API 平台**.
-- `sidecar-dist/`, `src-tauri/resources/sidecar/`, and `src-tauri/target/` are build outputs. Regenerate the sidecar with `npm run sidecar`.
+- `src-tauri/target/` is a build output.

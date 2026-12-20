@@ -272,12 +272,12 @@ export default function PapersWorkbench({
         throw new Error(detail || copy.papersOpFailStatus(response.status))
       }
       const blob = await response.blob()
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `${title || current.id}.${format === 'docx' ? 'docx' : 'md'}`
-      link.click()
-      URL.revokeObjectURL(url)
+      const { downloadBytes } = await import('./download')
+      await downloadBytes(
+        `${title || current.id}.${format === 'docx' ? 'docx' : 'md'}`,
+        new Uint8Array(await blob.arrayBuffer()),
+        blob.type || 'application/octet-stream',
+      )
     } catch (caught) {
       const message = failMessage(caught)
       if (message) setError(message)
