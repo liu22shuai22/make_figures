@@ -1007,5 +1007,25 @@
     "describeAProcessEditAnExportable": "描述业务，生成可编辑的流程图",
     "flowchartWorkbench": "流程图工作台",
     "language": "切换语言"
+  },
+  "compare": {
+    "open": "四图对照",
+    "title": "四图对照",
+    "lead": "四种图分开写描述，填好的一起生成并排查看。",
+    "describe": "描述",
+    "placeholderEr": "例如：图书馆管理系统，读者借阅图书，图书属于分类",
+    "placeholderUsecase": "例如：读者借书、还书，管理员维护馆藏",
+    "placeholderSequence": "例如：用户登录时，前端把账号密码发给后端，后端查库后返回令牌",
+    "placeholderFlow": "例如：提交请假，审批通过后归档，驳回则修改后重提",
+    "generate": "一起生成",
+    "generating": "正在生成…",
+    "close": "关闭",
+    "needLogin": "登录后才能生成。",
+    "goLogin": "去登录",
+    "confirmReplace": "生成会覆盖已填写图种的当前草稿。继续？",
+    "empty": "尚未生成",
+    "openEditor": "打开编辑",
+    "failed": "生成失败",
+    "stop": "停止"
   }
 }

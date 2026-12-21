@@ -11,7 +11,10 @@ import { LocaleProvider, useLocale } from './LocaleContext'
 import { clearSession, loadSession, logoutSession, verifySession } from './auth'
 import type { AuthSession } from './auth'
 import { AUTH_CHANGE_EVENT, AUTH_STORAGE_KEY } from './brandStorage'
-import type { DiagramKind, FlowWorkbenchCommand, WorkbenchCommand } from './types'
+import ComparePanel from './components/ComparePanel'
+import type { CompareKind } from './compareGenerate'
+import type { CompareAdoptBundle, DiagramKind, FlowWorkbenchCommand, WorkbenchCommand } from './types'
+import type { FlowSpec } from './flowSpec'
 import { isEmptyWorkbenchSnapshot, loadWorkbenchDraft } from './workbenchDraft'
 
 const TokenUsage = lazy(() => import('./TokenUsage'))
@@ -122,7 +125,11 @@ function Root() {
   const [assistantDraft, setAssistantDraft] = useState<AssistantDraft>()
   const [assistantTarget, setAssistantTarget] = useState<string>()
   const [selectedKind, setSelectedKind] = useState<{ kind: DiagramKind; nonce: number }>()
+  const [workbenchKind, setWorkbenchKind] = useState<DiagramKind>('er')
+  const [compareOpen, setCompareOpen] = useState(false)
   const nonce = useRef(0)
+  const activeKind: DiagramKind | 'flow' | 'papers' =
+    route === FLOW ? 'flow' : route === PAPERS ? 'papers' : workbenchKind
 
   // 首帧对齐 index.html 里预设的 data-theme，避免闪一下浅色
   useEffect(() => {
@@ -297,6 +304,8 @@ function Root() {
           key={auth?.username ?? 'guest'}
           command={command}
           selectedKind={selectedKind}
+          onOpenCompare={() => setCompareOpen(true)}
+          onDiagramKindChange={setWorkbenchKind}
           onFlow={() => go(FLOW)}
           onHome={() => go(HOME)}
           onUsage={() => go(USAGE)}
@@ -342,10 +351,12 @@ function Root() {
             token={auth?.token}
             username={auth?.username ?? null}
             command={flowCommand}
+            onOpenCompare={() => setCompareOpen(true)}
             onKind={(kind) => {
               setSelectedKind({ kind, nonce: ++nonce.current })
               go(WORKBENCH)
             }}
+            onFlow={() => go(FLOW)}
             onHome={() => go(HOME)}
             onLogin={() => go(LOGIN)}
             onChannel={() => go(API_PLATFORM)}
@@ -361,6 +372,7 @@ function Root() {
             focusPaperId={paperFocusId}
             focusNonce={paperFocusNonce}
             onHome={() => go(HOME)}
+            onOpenCompare={() => setCompareOpen(true)}
             onKind={(kind) => {
               setSelectedKind({ kind, nonce: ++nonce.current })
               go(WORKBENCH)
@@ -395,6 +407,34 @@ function Root() {
           />
         )}
       </Suspense>
+      {(route === WORKBENCH || route === FLOW || route === PAPERS) && (
+        <ComparePanel
+          open={compareOpen}
+          current={activeKind}
+          token={auth?.token}
+          onClose={() => setCompareOpen(false)}
+          onKind={(kind: CompareKind) => {
+            if (kind === 'flow') {
+              go(FLOW)
+              return
+            }
+            setSelectedKind({ kind, nonce: ++nonce.current })
+            go(WORKBENCH)
+          }}
+          onLogin={() => {
+            setCompareOpen(false)
+            go(LOGIN)
+          }}
+          onAdopt={(bundle: CompareAdoptBundle, flow?: FlowSpec) => {
+            nonce.current += 1
+            setCommand({ type: 'adopt-compare', nonce: nonce.current, adopt: bundle })
+            if (flow) {
+              nonce.current += 1
+              setFlowCommand({ type: 'adopt', nonce: nonce.current, text: bundle.describe.flow ?? '', spec: flow })
+            }
+          }}
+        />
+      )}
     </>
   )
 }

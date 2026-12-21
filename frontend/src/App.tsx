@@ -69,6 +69,8 @@ interface AppProps {
   /** 欢迎页传来的一次性指令：聚焦描述框，或载入选课样例 */
   command?: WorkbenchCommand | null
   selectedKind?: { kind: DiagramKind; nonce: number }
+  onOpenCompare: () => void
+  onDiagramKindChange?: (kind: DiagramKind) => void
   onFlow?: () => void
   onHome: () => void
   onUsage: () => void
@@ -84,7 +86,7 @@ interface AppProps {
   onPapers?: () => void
 }
 
-export default function App({ command, selectedKind, onFlow, onHome, onUsage, onLogin, username, token, active = true, onOpenApiPlatform, onAssistantDraft, onReview, onPapers }: AppProps) {
+export default function App({ command, selectedKind, onOpenCompare, onDiagramKindChange, onFlow, onHome, onUsage, onLogin, username, token, active = true, onOpenApiPlatform, onAssistantDraft, onReview, onPapers }: AppProps) {
   const { app: t } = useLocale()
   const [acceptances, setAcceptances] = useState<Partial<Record<DiagramKind, { acceptance: Acceptance; report: SkillReport }>>>({})
   const [layoutFeedback, setLayoutFeedback] = useState<Partial<Record<DiagramKind, LayoutQuality>>>({})
@@ -98,6 +100,9 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
   const copy = useRef(t)
   copy.current = t
   const [diagramKind, setDiagramKind] = useState<DiagramKind>('er')
+  useEffect(() => {
+    onDiagramKindChange?.(diagramKind)
+  }, [diagramKind, onDiagramKindChange])
   const isUseCase = diagramKind === 'usecase'
   const isSequence = diagramKind === 'sequence'
 
@@ -713,6 +718,55 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
       setDescribeByKind((current) => ({ ...current, [kind]: command.text ?? '' }))
       setDescribeErrorByKind((current) => ({ ...current, [kind]: null }))
     }
+    if (command.type === 'adopt-compare' && command.adopt) {
+      const adopted = command.adopt
+      descriptionVersion.current += 1
+      setDescribeByKind((current) => ({
+        er: adopted.er && adopted.describe.er != null ? adopted.describe.er : current.er,
+        usecase: adopted.usecase && adopted.describe.usecase != null ? adopted.describe.usecase : current.usecase,
+        sequence: adopted.sequence && adopted.describe.sequence != null ? adopted.describe.sequence : current.sequence,
+      }))
+      setDescribeErrorByKind(emptyKindRecord(null))
+      setSourceByKind((current) => ({
+        er: adopted.er && adopted.describe.er != null ? adopted.describe.er : current.er,
+        usecase: adopted.usecase && adopted.describe.usecase != null ? adopted.describe.usecase : current.usecase,
+        sequence: adopted.sequence && adopted.describe.sequence != null ? adopted.describe.sequence : current.sequence,
+      }))
+      if (adopted.er) {
+        setSpec(adopted.er.spec)
+        lastGeneratedSpec.current = adopted.er.spec
+        setPositionsById(undefined)
+        setRelationPositionsById(undefined)
+        setAttributePositionsById(undefined)
+        originalByKind.current.er = adopted.er.result
+        setResultByKind((current) => ({ ...current, er: adopted.er!.result }))
+      }
+      if (adopted.usecase) {
+        setUcSpec(adopted.usecase.spec)
+        lastGeneratedUcSpec.current = adopted.usecase.spec
+        setUcPositionsById(undefined)
+        setUcLabelPositionsById(undefined)
+        setUcReview(null)
+        originalByKind.current.usecase = adopted.usecase.result
+        setResultByKind((current) => ({ ...current, usecase: adopted.usecase!.result }))
+      }
+      if (adopted.sequence) {
+        setSeqSpec(adopted.sequence.spec)
+        lastGeneratedSeqSpec.current = adopted.sequence.spec
+        setSeqPositionsById(undefined)
+        originalByKind.current.sequence = adopted.sequence.result
+        setResultByKind((current) => ({ ...current, sequence: adopted.sequence!.result }))
+      }
+      setManualOpenByKind((current) => ({
+        er: adopted.er ? true : current.er,
+        usecase: adopted.usecase ? true : current.usecase,
+        sequence: adopted.sequence ? true : current.sequence,
+      }))
+      setError(null)
+      setNotice(null)
+      setTab('overview')
+      return
+    }
     const timer = window.setTimeout(() => {
       const input = document.querySelector<HTMLTextAreaElement>('[data-testid="describe-input"]')
       if (!input) return
@@ -778,7 +832,9 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
   return (
     <div className="app">
       <WorkbenchTopbar
+        onOpenCompare={onOpenCompare}
         onFlow={onFlow}
+        onDiagramKindChange={changeDiagramKind}
         diagramKind={diagramKind}
         generating={generating}
         onStopGeneration={stopGeneration}
@@ -790,7 +846,6 @@ export default function App({ command, selectedKind, onFlow, onHome, onUsage, on
         username={username}
         fileInput={fileInput}
         onHome={onHome}
-        onDiagramKindChange={changeDiagramKind}
         onFileChange={handleFileChange}
         onRender={renderCurrent}
         onOpenApiPlatform={onOpenApiPlatform}

@@ -30,5 +30,25 @@
   },
   "shell": {
     "language": "言語"
+  },
+  "compare": {
+    "open": "四図対照",
+    "title": "四図対照",
+    "lead": "四種類それぞれに記述を書き、記入した図をまとめて生成して並べて見る。",
+    "describe": "記述",
+    "placeholderEr": "例：図書館システム。読者が本を借り、本は分類に属する",
+    "placeholderUsecase": "例：読者が貸出と返却をし、管理者が蔵書を管理する",
+    "placeholderSequence": "例：ログイン時にフロントが資格情報を送り、バックエンドがDBを確認してトークンを返す",
+    "placeholderFlow": "例：休暇を申請し、承認なら保管、却下なら修正して再提出",
+    "generate": "まとめて生成",
+    "generating": "生成中…",
+    "close": "閉じる",
+    "needLogin": "ログイン後に生成できます。",
+    "goLogin": "ログイン",
+    "confirmReplace": "生成すると、記入した図種の現在の下書きを置き換えます。続けますか？",
+    "empty": "未生成",
+    "openEditor": "編集を開く",
+    "failed": "生成に失敗しました",
+    "stop": "停止"
   }
 }

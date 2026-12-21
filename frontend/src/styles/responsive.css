@@ -341,9 +341,15 @@
     gap: 10px;
   }
 
-  .topbar > .kind-switch {
+  .topbar > .topbar-kinds {
     grid-column: 1 / -1;
     justify-self: stretch;
+    flex-wrap: wrap;
+  }
+
+  .compare-grid,
+  .compare-describes {
+    grid-template-columns: 1fr;
   }
 
   .kind-switch {

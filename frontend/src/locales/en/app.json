@@ -1007,5 +1007,25 @@
     "describeAProcessEditAnExportable": "Describe a process, edit an exportable flowchart",
     "flowchartWorkbench": "Flowchart workbench",
     "language": "Language"
+  },
+  "compare": {
+    "open": "Compare four",
+    "title": "Compare four diagrams",
+    "lead": "Describe each diagram separately, then generate the filled ones together.",
+    "describe": "Description",
+    "placeholderEr": "For example: a library system where readers borrow books and books belong to categories",
+    "placeholderUsecase": "For example: readers borrow and return books, and staff maintain the catalog",
+    "placeholderSequence": "For example: during login, the frontend sends credentials, the backend checks the database, and a token comes back",
+    "placeholderFlow": "For example: submit a leave request, archive it if approved, or revise and resubmit if rejected",
+    "generate": "Generate together",
+    "generating": "Generating…",
+    "close": "Close",
+    "needLogin": "Sign in to generate.",
+    "goLogin": "Sign in",
+    "confirmReplace": "Generating replaces the current drafts of the filled diagram kinds. Continue?",
+    "empty": "Not generated yet",
+    "openEditor": "Open editor",
+    "failed": "Generation failed",
+    "stop": "Stop"
   }
 }

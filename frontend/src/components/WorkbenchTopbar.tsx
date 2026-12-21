@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import type { ChangeEvent } from 'react'
 import BrandMark from './BrandMark'
+import CompareKindTrigger from './CompareKindTrigger'
 import DiagramKindSwitch from './DiagramKindSwitch'
 import ProviderIcon from './ProviderIcon'
 import { useLocale } from '../LocaleContext'
@@ -20,9 +21,7 @@ interface WorkbenchTopbarProps {
   fileInput: RefObject<HTMLInputElement>
   /** 流程图等本地即时预览可不显示「重新排版」 */
   showRender?: boolean
-  onFlow?: () => void
   onHome: () => void
-  onDiagramKindChange: (kind: DiagramKind) => void
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
   onRender?: () => void
   onStopGeneration: () => void
@@ -30,6 +29,9 @@ interface WorkbenchTopbarProps {
   onUsage: () => void
   onLogin: () => void
   onPapers?: () => void
+  onOpenCompare: () => void
+  onFlow?: () => void
+  onDiagramKindChange: (kind: DiagramKind) => void
 }
 
 export default function WorkbenchTopbar({
@@ -43,9 +45,7 @@ export default function WorkbenchTopbar({
   username,
   fileInput,
   showRender = true,
-  onFlow,
   onHome,
-  onDiagramKindChange,
   onFileChange,
   onRender,
   onStopGeneration,
@@ -53,6 +53,9 @@ export default function WorkbenchTopbar({
   onUsage,
   onLogin,
   onPapers,
+  onOpenCompare,
+  onFlow,
+  onDiagramKindChange,
 }: WorkbenchTopbarProps) {
   const { app: t } = useLocale()
   const a = t.assistant
@@ -84,12 +87,15 @@ export default function WorkbenchTopbar({
         </div>
       </a>
 
-      <DiagramKindSwitch
-        onFlow={onFlow}
-        value={diagramKind}
-        onChange={onDiagramKindChange}
-        disabled={generating || loading}
-      />
+      <div className="topbar-kinds">
+        <DiagramKindSwitch
+          value={diagramKind}
+          onChange={onDiagramKindChange}
+          onFlow={onFlow}
+          disabled={generating || loading}
+        />
+        <CompareKindTrigger onOpen={onOpenCompare} disabled={generating || loading} />
+      </div>
 
       <div className="toolbar">
         <input

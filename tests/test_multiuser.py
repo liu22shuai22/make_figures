@@ -362,14 +362,21 @@ class MultiuserTests(unittest.TestCase):
         self.assertEqual(response.status_code, 502)
 
     def test_admission_releases_failures_and_enforces_shared_capacity(self):
-        with admit("alice", "render"):
-            with self.assertRaises(BusyError):
-                with admit("alice", "render"):
-                    pass
-            with patch.object(request_limits, "RENDER_CAPACITY", 1):
+        held = [admit("alice", "render") for _ in range(4)]
+        for slot in held:
+            slot.__enter__()
+        try:
+            with patch.object(request_limits, "RENDER_CAPACITY", 8):
+                with self.assertRaises(BusyError):
+                    with admit("alice", "render"):
+                        pass
+            with patch.object(request_limits, "RENDER_CAPACITY", 4):
                 with self.assertRaises(BusyError):
                     with admit("bob", "render"):
                         pass
+        finally:
+            for slot in reversed(held):
+                slot.__exit__(None, None, None)
         with self.assertRaises(RuntimeError):
             with admit("alice", "render"):
                 raise RuntimeError("failed task")

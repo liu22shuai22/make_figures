@@ -36,7 +36,7 @@
   "heroBrand": "Semantic Sand",
   "heroSgi": "To SGI",
   "heroSub": "Describe your system, get editable diagrams, export PNG or SVG.",
-  "heroSubLine": "Switch E-R, use case, sequence, or flowchart in the workbench. Sample on the right.",
+  "heroSubLine": "Generate and compare E-R, use case, sequence, and flowchart together in the workbench. Sample on the right.",
   "startDrawing": "Start drawing",
   "trySample": "Try a sample",
   "tryEr": "E-R",
@@ -126,7 +126,7 @@
   "caps": [
     {
       "title": "Multiple kinds",
-      "desc": "Switch E-R, use case, sequence, and flowchart in the workbench toolbar."
+      "desc": "The four top-bar buttons switch kinds. Open the compare panel to describe each kind and generate them together."
     },
     {
       "title": "Entity attribute diagrams",
@@ -162,7 +162,7 @@
     },
     {
       "q": "Which diagrams are supported?",
-      "a": "E-R, UML use case, sequence, and flowchart today. Switch kinds in the workbench toolbar; flowcharts have their own workbench. Try a sample above by kind."
+      "a": "E-R, UML use case, sequence, and flowchart today. The four top-bar buttons switch kinds. Open the compare panel to describe each kind and generate them together. Flowcharts still have their own workbench. Try a sample above by kind."
     },
     {
       "q": "How do I connect my own model channel?",

@@ -961,4 +961,24 @@ export type AppCopy = {
     flowchartWorkbench: string
     language: string
   }
+  compare: {
+    open: string
+    title: string
+    lead: string
+    describe: string
+    placeholderEr: string
+    placeholderUsecase: string
+    placeholderSequence: string
+    placeholderFlow: string
+    generate: string
+    generating: string
+    close: string
+    needLogin: string
+    goLogin: string
+    confirmReplace: string
+    empty: string
+    openEditor: string
+    failed: string
+    stop: string
+  }
 }

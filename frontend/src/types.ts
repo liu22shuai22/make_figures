@@ -213,20 +213,35 @@ export interface SequenceJsonSpec {
   positions?: DiagramPositions
 }
 
+/** 对照框一次生成后写回草稿。描述按图种分开。 */
+export interface CompareAdoptBundle {
+  describe: {
+    er?: string
+    usecase?: string
+    sequence?: string
+    flow?: string
+  }
+  er?: { spec: SpecDraft; result: RenderResult }
+  usecase?: { spec: UseCaseSpecDraft; result: RenderResult }
+  sequence?: { spec: SequenceSpecDraft; result: RenderResult }
+}
+
 /** 欢迎页跳到工作台时携带的一次性指令 */
 export interface WorkbenchCommand {
-  type: 'focus' | 'sample' | 'usecase-sample' | 'sequence-sample' | 'describe'
+  type: 'focus' | 'sample' | 'usecase-sample' | 'sequence-sample' | 'describe' | 'adopt-compare'
   nonce: number
   /** describe：预填描述框 */
   text?: string
   diagramKind?: DiagramKind
+  adopt?: CompareAdoptBundle
 }
 
 /** 欢迎页跳到流程图工作台时携带的一次性指令 */
 export interface FlowWorkbenchCommand {
-  type: 'sample' | 'describe'
+  type: 'sample' | 'describe' | 'adopt'
   nonce: number
   text?: string
+  spec?: import('./flowSpec').FlowSpec
 }
 
 export interface RenderResult {

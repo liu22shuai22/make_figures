@@ -14,6 +14,8 @@ from app_paths import data_dir
 # Read once at startup, shared by SQLite admission and the local hard ceiling.
 MODEL_CAPACITY = max(1, min(16, int(os.getenv("SEMANTIC_SAND_MODEL_CONCURRENCY", "8"))))
 RENDER_CAPACITY = max(1, min(16, int(os.getenv("SEMANTIC_SAND_RENDER_CONCURRENCY", "4"))))
+# One account may run the four diagram kinds together. Probe stays single-flight.
+PERSONAL_CAPACITY = {"model": 4, "render": 4, "probe": 1}
 BUSY_WAIT_SECONDS = max(0.0, min(30.0, float(os.getenv("SEMANTIC_SAND_BUSY_WAIT", "8"))))
 BUSY_WAIT_POLL = 0.2
 BUSY_WAITERS = 8
@@ -55,7 +57,7 @@ def _reserve(owner, kind):
         if kind not in {"auth", "assistant"}:
             count = db.execute("SELECT COUNT(*) FROM leases WHERE kind=?", (kind,)).fetchone()[0]
             personal = db.execute("SELECT COUNT(*) FROM leases WHERE owner=? AND kind=?", (owner, kind)).fetchone()[0]
-            if personal or count >= capacity:
+            if personal >= PERSONAL_CAPACITY.get(kind, 1) or count >= capacity:
                 raise BusyError("任务正在处理中，请稍后重试")
             db.execute("INSERT INTO leases VALUES(?,?,?,?)", (ticket, owner, kind, now + 240))
         db.execute("INSERT INTO rates VALUES(?,?,?,1) ON CONFLICT(owner,kind,minute) DO UPDATE SET count=count+1", (owner, kind, minute))

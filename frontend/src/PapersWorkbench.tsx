@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiUrl } from './apiBase'
 import BrandMark from './components/BrandMark'
+import CompareKindTrigger from './components/CompareKindTrigger'
 import DiagramKindSwitch from './components/DiagramKindSwitch'
+import type { DiagramKind } from './types'
 import { useLocale } from './LocaleContext'
 import { escapeHtml, previewHtml } from './paperPreview'
-import type { DiagramKind } from './types'
-
 type EditorMode = 'write' | 'preview' | 'split'
 
 interface PaperSummary {
@@ -48,6 +48,7 @@ export default function PapersWorkbench({
   focusPaperId,
   focusNonce = 0,
   onHome,
+  onOpenCompare,
   onKind,
   onFlow,
   onLogin,
@@ -60,6 +61,7 @@ export default function PapersWorkbench({
   focusPaperId?: string
   focusNonce?: number
   onHome: () => void
+  onOpenCompare: () => void
   onKind: (kind: DiagramKind) => void
   onFlow: () => void
   onLogin: () => void
@@ -327,12 +329,10 @@ export default function PapersWorkbench({
           </div>
         </a>
 
-        <DiagramKindSwitch
-          onFlow={onFlow}
-          value="papers"
-          onChange={onKind}
-          disabled={busy}
-        />
+        <div className="topbar-kinds">
+          <DiagramKindSwitch value="papers" onChange={onKind} onFlow={onFlow} disabled={busy} />
+          <CompareKindTrigger onOpen={onOpenCompare} disabled={busy} />
+        </div>
 
         <div className="toolbar">
           <button type="button" className="btn" onClick={onBack} data-testid="papers-back">

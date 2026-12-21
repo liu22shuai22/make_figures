@@ -324,7 +324,9 @@ interface FlowWorkbenchProps {
   token?: string
   username?: string | null
   command?: FlowWorkbenchCommand | null
+  onOpenCompare: () => void
   onKind: (kind: DiagramKind) => void
+  onFlow: () => void
   onHome: () => void
   onLogin: () => void
   onChannel: () => void
@@ -336,7 +338,9 @@ export default function FlowWorkbench({
   token,
   username = null,
   command = null,
+  onOpenCompare,
   onKind,
+  onFlow,
   onHome,
   onLogin,
   onChannel,
@@ -456,6 +460,15 @@ export default function FlowWorkbench({
     if (command.type === 'describe' && typeof command.text === 'string') {
       setDescribe(command.text.slice(0, FLOW_LIMITS.describe))
       setManualOpen(false)
+      setError(null)
+      setNotice(null)
+    }
+    if (command.type === 'adopt' && command.spec) {
+      setFlow(command.spec)
+      if (typeof command.text === 'string') setDescribe(command.text.slice(0, FLOW_LIMITS.describe))
+      setPositionsById(undefined)
+      setAdjusting(false)
+      setManualOpen(true)
       setError(null)
       setNotice(null)
     }
@@ -640,9 +653,10 @@ export default function FlowWorkbench({
         activeChannel={activeChannel}
         username={username}
         fileInput={fileInput}
-        onFlow={() => {}}
-        onHome={onHome}
+        onOpenCompare={onOpenCompare}
+        onFlow={onFlow}
         onDiagramKindChange={onKind}
+        onHome={onHome}
         onFileChange={(event) => void handleFileChange(event)}
         onStopGeneration={() => abortRef.current?.abort()}
         onOpenApiPlatform={onChannel}

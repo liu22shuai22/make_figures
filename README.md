@@ -238,7 +238,7 @@ cp smtp.local.example.json smtp.local.json
 
 **Egress:** Public HTTPS:443 with certificate verification. If system DNS returns a `198.18/15` proxy virtual address, resolution falls back through Cloudflare HTTPS DNS.
 
-**Concurrency:** `start_backend.py` and the Docker image default to 2 API processes (`SEMANTIC_SAND_WORKERS`, max 4). Defaults are 8 model jobs and 4 render jobs globally across those processes, and 1 concurrent job per account per class. When those slots are full, the request waits up to `SEMANTIC_SAND_BUSY_WAIT` seconds (default 8) for a free slot. Rate limits include model 30/min, render 60/min, assistant 60/min; still-busy or over-limit responses return 429. Assistant model routing may fall back to rules when busy; confirm-style edit tools still return 429 when busy. Desktop sidecar stays on 1 process.
+**Concurrency:** `start_backend.py` and the Docker image default to 2 API processes (`SEMANTIC_SAND_WORKERS`, max 4). Defaults are 8 model jobs and 4 render jobs globally across those processes, and 4 concurrent model or render jobs per account so the four diagram kinds can generate together. Probe stays at 1 concurrent job per account. When those slots are full, the request waits up to `SEMANTIC_SAND_BUSY_WAIT` seconds (default 8) for a free slot. Rate limits include model 30/min, render 60/min, assistant 60/min; still-busy or over-limit responses return 429. Assistant model routing may fall back to rules when busy; confirm-style edit tools still return 429 when busy. Desktop sidecar stays on 1 process.
 
 **Use-case diagrams:** Cyclic `extend` is unsupported (product limit); ordinary multi-level extend chains work.
 
