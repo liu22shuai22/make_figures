@@ -1,6 +1,6 @@
 import base64
 import asyncio
-from contextlib import closing
+from contextlib import ExitStack, closing, contextmanager
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
@@ -29,6 +29,15 @@ from er_generator import llm_settings, LLMConfigurationError
 def store(secret, name="own"):
     return {"active_id": name, "providers": [{"id": name, "name": name, "kind": "openai",
             "base_url": "https://api.deepseek.com/v1", "model": "deepseek-chat", "api_key": secret}]}
+
+
+@contextmanager
+def model_busy(owner):
+    """Hold every per-account model slot so the next model call for this owner is refused."""
+    with ExitStack() as stack:
+        for _ in range(request_limits.PERSONAL_CAPACITY["model"]):
+            stack.enter_context(admit(owner, "model"))
+        yield
 
 
 def header(token, config=None):
@@ -448,7 +457,7 @@ class MultiuserTests(unittest.TestCase):
             self.assertEqual(response.headers["x-content-type-options"], "nosniff")
 
     def test_local_review_and_faq_work_while_account_model_is_busy(self):
-        with admit("account:alice", "model"):
+        with model_busy("account:alice"):
             response = self.client.post("/api/assistant/turn", headers=header(self.a, store("unused")),
                                         json={"message": "怎么开始？", "surface": "workbench", "locale": "zh"})
             self.assertEqual(response.status_code, 200, response.text)
@@ -460,7 +469,7 @@ class MultiuserTests(unittest.TestCase):
         from er_generator import llm_chat
         marker = current_scope.set(RequestScope("alice", store("unused")))
         try:
-            with admit("account:alice", "model"):
+            with model_busy("account:alice"):
                 with self.assertRaises(BusyError):
                     llm_chat([], "openai", "unused", "unused", "https://127.0.0.1")
         finally:
@@ -483,7 +492,7 @@ class MultiuserTests(unittest.TestCase):
     def test_busy_soft_router_falls_back_without_model_request(self):
         config = store("unused")
         config["providers"][0]["base_url"] = "https://1.1.1.1/v1"
-        with admit("account:alice", "model"):
+        with model_busy("account:alice"):
             response = self.client.post("/api/assistant/turn", headers=header(self.a, config),
                                         json={"message": "你好呀", "surface": "workbench"})
         self.assertEqual(response.status_code, 200, response.text)
@@ -563,7 +572,7 @@ class MultiuserTests(unittest.TestCase):
     def test_busy_continue_preserves_completed_messages_and_actions(self):
         config = store("unused")
         config["providers"][0]["base_url"] = "https://1.1.1.1/v1"
-        with admit("account:alice", "model"):
+        with model_busy("account:alice"):
             response = self.client.post("/api/assistant/turn", headers=header(self.a, config),
                                         json={"message": "检查模型", "surface": "workbench"})
         self.assertEqual(response.status_code, 200, response.text)
@@ -578,7 +587,7 @@ class MultiuserTests(unittest.TestCase):
         spec = {"entities": [{"name": "学生", "attrs": ["*编号"]},
                              {"name": "课程", "attrs": ["*编号"]}],
                 "relations": [{"name": "选修", "a": "学生", "b": "课程", "card": ["m", "n"]}]}
-        with admit("account:alice", "model"):
+        with model_busy("account:alice"):
             response = self.client.post("/api/assistant/turn", headers=header(self.a, config),
                                         json={"message": "改成每个学生只能选一门课程", "surface": "workbench", "spec": spec})
         self.assertEqual(response.status_code, 429, response.text)
@@ -588,7 +597,7 @@ class MultiuserTests(unittest.TestCase):
         config = store("unused")
         config["providers"][0]["base_url"] = "https://1.1.1.1/v1"
         with patch("assistant.tools.web_lookup._wikipedia_summary", return_value=None):
-            with admit("account:alice", "model"):
+            with model_busy("account:alice"):
                 response = self.client.post(
                     "/api/assistant/turn",
                     headers=header(self.a, config),
