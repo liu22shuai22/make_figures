@@ -12,9 +12,13 @@ from threading import BoundedSemaphore
 from app_paths import data_dir
 
 # Read once at startup, shared by SQLite admission and the local hard ceiling.
-MODEL_CAPACITY = max(1, min(16, int(os.getenv("SEMANTIC_SAND_MODEL_CONCURRENCY", "4"))))
-RENDER_CAPACITY = max(1, min(16, int(os.getenv("SEMANTIC_SAND_RENDER_CONCURRENCY", "2"))))
+MODEL_CAPACITY = max(1, min(16, int(os.getenv("SEMANTIC_SAND_MODEL_CONCURRENCY", "8"))))
+RENDER_CAPACITY = max(1, min(16, int(os.getenv("SEMANTIC_SAND_RENDER_CONCURRENCY", "4"))))
+BUSY_WAIT_SECONDS = max(0.0, min(30.0, float(os.getenv("SEMANTIC_SAND_BUSY_WAIT", "8"))))
+BUSY_WAIT_POLL = 0.2
+BUSY_WAITERS = 8
 model_slot = BoundedSemaphore(MODEL_CAPACITY)
+wait_slot = BoundedSemaphore(BUSY_WAITERS)
 
 DB_PATH = data_dir() / "service-limits.sqlite3"
 
@@ -23,8 +27,15 @@ class BusyError(Exception):
     pass
 
 
-@contextmanager
-def admit(owner, kind):
+def acquire_slot(semaphore):
+    """Take a local work slot, waiting briefly when the default busy wait is on."""
+    wait = BUSY_WAIT_SECONDS
+    if wait <= 0:
+        return semaphore.acquire(blocking=False)
+    return semaphore.acquire(timeout=wait)
+
+
+def _reserve(owner, kind):
     capacity = {"model": MODEL_CAPACITY, "render": RENDER_CAPACITY, "probe": MODEL_CAPACITY,
                 "auth": 10, "assistant": 1}[kind]
     owner = sha256(owner.encode()).hexdigest()
@@ -48,10 +59,33 @@ def admit(owner, kind):
                 raise BusyError("任务正在处理中，请稍后重试")
             db.execute("INSERT INTO leases VALUES(?,?,?,?)", (ticket, owner, kind, now + 240))
         db.execute("INSERT INTO rates VALUES(?,?,?,1) ON CONFLICT(owner,kind,minute) DO UPDATE SET count=count+1", (owner, kind, minute))
+    return ticket
+
+
+@contextmanager
+def admit(owner, kind):
+    deadline = time.monotonic() + BUSY_WAIT_SECONDS
+    ticket = None
+    waiting = False
     try:
+        while True:
+            try:
+                ticket = _reserve(owner, kind)
+                break
+            except BusyError as error:
+                # Rate limits stay immediate; only a full work slot waits for a free place.
+                if str(error) != "任务正在处理中，请稍后重试" or time.monotonic() >= deadline:
+                    raise
+                if not waiting:
+                    if not wait_slot.acquire(blocking=False):
+                        raise
+                    waiting = True
+                time.sleep(min(BUSY_WAIT_POLL, max(0.0, deadline - time.monotonic())))
         yield
     finally:
-        if kind not in {"auth", "assistant"}:
+        if waiting:
+            wait_slot.release()
+        if ticket and kind not in {"auth", "assistant"}:
             with closing(sqlite3.connect(DB_PATH, timeout=3)) as db, db:
                 db.execute("DELETE FROM leases WHERE id=?", (ticket,))
 
@@ -72,7 +106,7 @@ def model_admitted(function):
         with admit("account:" + scope.username, "model"):
             if budget:
                 kwargs["timeout"] = min(kwargs["timeout"], budget.remaining())
-            if not model_slot.acquire(blocking=False):
+            if not acquire_slot(model_slot):
                 raise BusyError("模型任务繁忙，请稍后重试")
             scope.model_depth += 1
             try:

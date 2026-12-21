@@ -14,7 +14,7 @@ docker build -t semantic-sand-api .
 docker run --rm -p 127.0.0.1:8000:8000 semantic-sand-api
 ```
 
-此镜像只包含后端；前端及 HTTPS 代理需按现有部署方式配置。上面是临时验收命令，正式部署还需为账号等 SQLite 数据配置持久化，不要直接依赖容器可写层。
+此镜像只包含后端，默认用 `start_backend.py --no-reload` 启动 2 个 API 进程；前端及 HTTPS 代理需按现有部署方式配置。上面是临时验收命令，正式部署还需为账号等 SQLite 数据配置持久化，不要直接依赖容器可写层。进程数可用 `SEMANTIC_SAND_WORKERS` 调整。
 
 非容器 Debian/Ubuntu 部署：先执行 `sudo bash deploy/install-fonts.sh`，再启动后端。安装脚本必须在实际服务器运行；GitHub CI 安装成功不代表服务器已经安装。
 

@@ -41,13 +41,26 @@ def python_sources():
     return versions
 
 
-def run_with_reload(host: str, port: int):
+def worker_count(value: int | None = None) -> int:
+    raw = os.getenv("SEMANTIC_SAND_WORKERS", "2") if value is None else str(value)
+    return max(1, min(4, int(raw)))
+
+
+def uvicorn_command(host: str, port: int, workers: int) -> list[str]:
+    command = [sys.executable, "-m", "uvicorn", "api:app", "--host", host, "--port", str(port)]
+    if workers > 1:
+        command.extend(["--workers", str(workers)])
+    return command
+
+
+def run_with_reload(host: str, port: int, workers: int):
     print("已开启后端自动重载，保存项目中的 Python 文件后会自动更新。", flush=True)
+    print(f"后端进程数：{workers}", flush=True)
     while True:
         versions = python_sources()
         clear_llm_environ()
         server = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "api:app", "--host", host, "--port", str(port)],
+            uvicorn_command(host, port, workers),
             cwd=PROJECT_DIR,
         )
         try:
@@ -84,15 +97,23 @@ if __name__ == "__main__":
     parser.add_argument("--host", default="127.0.0.1", help="监听地址")
     parser.add_argument("--port", type=int, default=8000, help="监听端口")
     parser.add_argument(
+        "--workers",
+        type=int,
+        default=None,
+        help="后端进程数，默认 2，可用 SEMANTIC_SAND_WORKERS 覆盖，最多 4",
+    )
+    parser.add_argument(
         "--data-dir",
         default=None,
         help="可写数据目录（SQLite / llm.local.json）；桌面端传入应用数据目录",
     )
     args = parser.parse_args()
+    workers = worker_count(args.workers)
     if args.data_dir:
         os.environ["SEMANTIC_SAND_DATA_DIR"] = str(Path(args.data_dir).resolve())
     clear_llm_environ()
     if args.no_reload:
-        uvicorn.run("api:app", host=args.host, port=args.port)
+        print(f"后端进程数：{workers}", flush=True)
+        uvicorn.run("api:app", host=args.host, port=args.port, workers=workers)
     else:
-        raise SystemExit(run_with_reload(args.host, args.port))
+        raise SystemExit(run_with_reload(args.host, args.port, workers))

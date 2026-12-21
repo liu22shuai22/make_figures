@@ -23,7 +23,7 @@ from layout_quality import layout_quality
 from starlette.concurrency import run_in_threadpool
 from fastapi.concurrency import contextmanager_in_threadpool
 from request_scope import RequestScope, current_scope
-from request_limits import admit, BusyError, RENDER_CAPACITY
+from request_limits import admit, acquire_slot, BusyError, RENDER_CAPACITY
 from pydantic import BaseModel, StringConstraints
 from token_usage import read_usage, record_usage
 from auth import (
@@ -817,7 +817,7 @@ def assistant_review_usecase(body: UseCaseReviewRequest):
 
     if len(render_request_body(body.spec, "png", kind="usecase")) > RENDER_REQUEST_LIMIT:
         raise HTTPException(413, "用例图草稿太大")
-    if not usecase_review_slot.acquire(blocking=False):
+    if not acquire_slot(usecase_review_slot):
         raise HTTPException(429, "正在审查另一份用例图", headers={"Retry-After": "5"})
     try:
         apply_active_to_environ()
@@ -911,7 +911,7 @@ def render(spec: dict, username: Annotated[str, Depends(require_render_account)]
     request = render_request_body(spec, format, aspect)
     if len(request) > RENDER_REQUEST_LIMIT:
         raise HTTPException(status_code=413, detail="JSON 规格太大")
-    if not render_slot.acquire(blocking=False):
+    if not acquire_slot(render_slot):
         raise HTTPException(status_code=429, detail="正在为另一份规格出图，请稍后重试", headers={"Retry-After": "5"})
     try:
         try:
@@ -956,7 +956,7 @@ def render_interaction(spec, format, aspect, kind):
     request = render_request_body(spec, format, aspect, kind=kind)
     if len(request) > RENDER_REQUEST_LIMIT:
         raise HTTPException(status_code=413, detail="JSON 规格太大")
-    if not render_slot.acquire(blocking=False):
+    if not acquire_slot(render_slot):
         raise HTTPException(status_code=429, detail="正在为另一份规格出图，请稍后重试", headers={"Retry-After": "5"})
     try:
         try:
@@ -1325,15 +1325,17 @@ def render_sequence_in_worker(request):
 def run_render_worker_main() -> None:
     """One-shot stdin/stdout render worker used by subprocess and frozen sidecars."""
     os.environ.setdefault("MPLBACKEND", "Agg")
+    # Frozen Windows builds read pipes with the ANSI code page unless told otherwise.
+    # The API always sends UTF-8 JSON, including Chinese entity names.
+    inbound = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     with redirect_stdout(sys.stderr):
-        inbound = json.load(sys.stdin)
         if inbound.get("kind") == "usecase":
             payload = render_usecase_in_worker(inbound)
         elif inbound.get("kind") == "sequence":
             payload = render_sequence_in_worker(inbound)
         else:
             payload = render_in_worker(inbound)
-    json.dump(payload, sys.stdout)
+    sys.stdout.buffer.write(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
 
 
 if __name__ == "__main__":

@@ -18,7 +18,8 @@ class BackendRouteTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         root = Path(self.temp.name)
         self.patches = [patch.object(auth, 'DB_PATH', root / 'auth.db'),
-                        patch.object(request_limits, 'DB_PATH', root / 'limits.db')]
+                        patch.object(request_limits, 'DB_PATH', root / 'limits.db'),
+                        patch.object(request_limits, 'BUSY_WAIT_SECONDS', 0)]
         for change in self.patches:
             change.start()
         auth._init_table()

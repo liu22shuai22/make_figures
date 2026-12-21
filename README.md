@@ -177,7 +177,8 @@ For production, prefer **HTTPS** + a reverse proxy + a writable data directory. 
 
 ```bash
 cd frontend && npm run build
-# Point Nginx root at dist; keep the backend running via start_backend.py or uvicorn
+# Point Nginx root at dist; keep the backend running via start_backend.py --no-reload
+# Direct uvicorn stays on 1 process unless you pass --workers
 ```
 
 Notes:
@@ -185,7 +186,7 @@ Notes:
 - Model egress must be public HTTPS:443; private networks and insecure redirects are rejected  
 - In mainland China, domain access usually needs ICP filing; unfiled domains may be blocked—use an IP for self-test, or an overseas node / Tunnel  
 - Chart fonts: [`fonts/README.md`](fonts/README.md) and [`deploy/install-fonts.sh`](deploy/install-fonts.sh)  
-- Concurrency and rate limits: `SEMANTIC_SAND_MODEL_CONCURRENCY` / `SEMANTIC_SAND_RENDER_CONCURRENCY`, see [Configuration](#configuration)  
+- Concurrency and rate limits: `SEMANTIC_SAND_WORKERS` / `SEMANTIC_SAND_MODEL_CONCURRENCY` / `SEMANTIC_SAND_RENDER_CONCURRENCY` / `SEMANTIC_SAND_BUSY_WAIT`, see [Configuration](#configuration)  
 
 ---
 
@@ -222,6 +223,10 @@ Please use the [9 Issue templates](https://github.com/liu22shuai22/make_figures/
 | `assistant-traces.sqlite3` | Assistant execution traces (gitignored) |
 | `assistant-skills.sqlite3` | Per-account Skills installs (gitignored) |
 | `discovery-survey.sqlite3` | Optional welcome “how did you find us” aggregates when `SEMANTIC_SAND_DISCOVERY_COLLECT=1` (gitignored) |
+| `SEMANTIC_SAND_WORKERS` | API process count for `start_backend.py` and the Docker image; default 2, max 4 |
+| `SEMANTIC_SAND_MODEL_CONCURRENCY` | Global model jobs across those processes; default 8, max 16 |
+| `SEMANTIC_SAND_RENDER_CONCURRENCY` | Global render jobs across those processes; default 4, max 16 |
+| `SEMANTIC_SAND_BUSY_WAIT` | Seconds to wait for a free model or render slot; default 8, max 30 |
 
 ```bash
 cp smtp.local.example.json smtp.local.json
@@ -233,7 +238,7 @@ cp smtp.local.example.json smtp.local.json
 
 **Egress:** Public HTTPS:443 with certificate verification. If system DNS returns a `198.18/15` proxy virtual address, resolution falls back through Cloudflare HTTPS DNS.
 
-**Concurrency:** Defaults are 4 model jobs and 2 render jobs globally, and 1 concurrent job per account per class. Rate limits include model 30/min, render 60/min, assistant 60/min; busy responses return 429. Assistant model routing may fall back to rules when busy; confirm-style edit tools still return 429 when busy.
+**Concurrency:** `start_backend.py` and the Docker image default to 2 API processes (`SEMANTIC_SAND_WORKERS`, max 4). Defaults are 8 model jobs and 4 render jobs globally across those processes, and 1 concurrent job per account per class. When those slots are full, the request waits up to `SEMANTIC_SAND_BUSY_WAIT` seconds (default 8) for a free slot. Rate limits include model 30/min, render 60/min, assistant 60/min; still-busy or over-limit responses return 429. Assistant model routing may fall back to rules when busy; confirm-style edit tools still return 429 when busy. Desktop sidecar stays on 1 process.
 
 **Use-case diagrams:** Cyclic `extend` is unsupported (product limit); ordinary multi-level extend chains work.
 
@@ -306,7 +311,7 @@ Layout, acceptance, and **ER Motifs (stages 1–6)** are landed, with later auto
 
 | Command | Description |
 | --- | --- |
-| `python start_backend.py` | Start backend (`--no-reload` available; on Windows use `py -3`) |
+| `python start_backend.py` | Start backend (`--no-reload` / `--workers` available; on Windows use `py -3`) |
 | `cd frontend && npm run dev` | Frontend dev server on `127.0.0.1:5173` |
 | `cd frontend && npm run build` | Typecheck and build |
 | `cd frontend && npm test` | Frontend Vitest (draft parse / acceptance feedback, locale file checks, etc.) |

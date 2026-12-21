@@ -9,6 +9,8 @@ import tempfile
 import sqlite3
 import subprocess
 import sys
+import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -274,7 +276,8 @@ class MultiuserTests(unittest.TestCase):
         root = Path(self.temp.name)
         self.patches = [patch.object(auth, "DB_PATH", root / "auth.sqlite3"),
                         patch.object(token_usage, "DB_PATH", root / "usage.sqlite3"),
-                        patch.object(request_limits, "DB_PATH", root / "limits.sqlite3")]
+                        patch.object(request_limits, "DB_PATH", root / "limits.sqlite3"),
+                        patch.object(request_limits, "BUSY_WAIT_SECONDS", 0)]
         for change in self.patches:
             change.start()
         auth._init_table()
@@ -372,6 +375,32 @@ class MultiuserTests(unittest.TestCase):
                 raise RuntimeError("failed task")
         with admit("alice", "render"):
             pass
+
+    def test_admission_waits_until_a_slot_frees(self):
+        started = threading.Event()
+
+        def hold():
+            with admit("alice", "render"):
+                started.set()
+                time.sleep(0.35)
+
+        with patch.object(request_limits, "BUSY_WAIT_SECONDS", 2), patch.object(request_limits, "RENDER_CAPACITY", 1):
+            holder = threading.Thread(target=hold)
+            holder.start()
+            self.assertTrue(started.wait(1))
+            with admit("bob", "render"):
+                pass
+            holder.join(2)
+            self.assertFalse(holder.is_alive())
+
+    def test_admission_times_out_when_the_slot_stays_busy(self):
+        with patch.object(request_limits, "BUSY_WAIT_SECONDS", 0.3), patch.object(request_limits, "RENDER_CAPACITY", 1):
+            with admit("alice", "render"):
+                began = time.monotonic()
+                with self.assertRaises(BusyError):
+                    with admit("bob", "render"):
+                        pass
+                self.assertGreaterEqual(time.monotonic() - began, 0.25)
 
     def test_request_size_and_malformed_credentials_fail_closed(self):
         response = self.client.post("/api/providers", headers=header(self.a),
@@ -588,8 +617,10 @@ except request_limits.BusyError:
 '''
         with patch.object(request_limits, "RENDER_CAPACITY", 1):
             with admit("parent", "render"):
+                env = os.environ.copy()
+                env["SEMANTIC_SAND_BUSY_WAIT"] = "0"
                 result = subprocess.run([sys.executable, "-c", code, str(request_limits.DB_PATH)],
-                                         capture_output=True, text=True, timeout=20)
+                                         capture_output=True, text=True, timeout=20, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "busy")
 
