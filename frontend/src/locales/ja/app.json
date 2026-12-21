@@ -18,7 +18,6 @@
   "relations": "関連",
   "attrs": "属性",
   "auth": {
-    "tabLogin": "ログイン",
     "submitLogin": "ログイン",
     "switchLogin": "ログイン"
   },

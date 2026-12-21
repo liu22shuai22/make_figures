@@ -1058,34 +1058,6 @@
         "number"
       ]
     ],
-    "usage/meterAria": [
-      [
-        "input",
-        "string"
-      ],
-      [
-        "inputPct",
-        "number"
-      ],
-      [
-        "output",
-        "string"
-      ],
-      [
-        "outputPct",
-        "number"
-      ],
-      [
-        "today",
-        "string"
-      ]
-    ],
-    "usage/peakScale": [
-      [
-        "n",
-        "string"
-      ]
-    ],
     "usage/peakStory": [
       [
         "days",
@@ -1108,48 +1080,10 @@
         "string"
       ]
     ],
-    "usage/ringAria": [
-      [
-        "caption",
-        "string"
-      ],
-      [
-        "inputPct",
-        "number"
-      ],
-      [
-        "outputPct",
-        "number"
-      ]
-    ],
     "usage/shareStory": [
       [
         "share",
         "number"
-      ]
-    ],
-    "usage/todayShareAria": [
-      [
-        "pct",
-        "number"
-      ]
-    ],
-    "usage/unitWan": [
-      [
-        "n",
-        "string"
-      ]
-    ],
-    "usage/unitYi": [
-      [
-        "n",
-        "string"
-      ]
-    ],
-    "usage/unreported": [
-      [
-        "n",
-        "string"
       ]
     ],
     "usage/unreportedCalls": [
@@ -1161,28 +1095,6 @@
     "usage/updated": [
       [
         "time",
-        "string"
-      ]
-    ],
-    "usage/volumeAria": [
-      [
-        "input",
-        "string"
-      ],
-      [
-        "inputPct",
-        "number"
-      ],
-      [
-        "output",
-        "string"
-      ],
-      [
-        "outputPct",
-        "number"
-      ],
-      [
-        "tx",
         "string"
       ]
     ],

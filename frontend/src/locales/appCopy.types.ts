@@ -421,8 +421,6 @@ export type AppCopy = {
     planarOk: string
     planarConflicts: (n: number) => string
     planarBlocked: string
-    downloadAll: string
-    download: string
     downloadCurrent: string
     downloadAllCount: (n: number) => string
     figuresCount: (n: number, time: string) => string
@@ -432,10 +430,7 @@ export type AppCopy = {
   auth: {
     loginTitle: string
     registerTitle: string
-    loginSub: string
     registerSub: string
-    tabLogin: string
-    tabRegister: string
     username: string
     usernamePh: string
     email: string
@@ -446,7 +441,6 @@ export type AppCopy = {
     passwordPh: string
     confirm: string
     confirmPh: string
-    confirmHint: string
     sendCode: string
     sending: string
     cooldown: (n: number) => string
@@ -482,22 +476,13 @@ export type AppCopy = {
     period30d: string
     periodAll: string
     periodAria: string
-    metricTokens: string
-    metricCalls: string
-    metricInputShare: string
-    metricUnreported: string
-    metricEmpty: string
     windowConfirmed: string
     lifetimeConfirmed: string
-    strataHint: string
     scrubbing: string
     scrubHint: string
     byChannel: string
     byChannelHint: string
-    channel: string
-    model: string
     noModelLabel: string
-    channelShare: string
     legacyChannel: string
     legacyHint: string
     splitReady: string
@@ -510,19 +495,13 @@ export type AppCopy = {
     readFailHint: string
     retry: string
     overview: string
-    todayConfirmed: string
-    totalConfirmed: string
     input: string
     output: string
     calls: (n: string) => string
     noCallsToday: string
-    unreported: (n: string) => string
-    noToday: string
-    todayShare: string
     note: string
     recent: (d: number) => string
     recentAll: string
-    story: string
     missing: string
     emptyRecent: (d: number) => string
     emptyRecentAll: string
@@ -534,29 +513,10 @@ export type AppCopy = {
     total: string
     requests: string
     today: string
-    totalComposition: string
-    ringAria: (caption: string, inputPct: number, outputPct: number) => string
     peakStory: (days: number, share: number) => string
     shareStory: (share: number) => string
-    todayShareAria: (pct: number) => string
     chartAria: (days: number) => string
-    todayParen: string
     unreportedCalls: (n: string) => string
-    peakToday: string
-    peakScale: (n: string) => string
-    meterAria: (input: string, inputPct: number, output: string, outputPct: number, today: string) => string
-    volumeAria: (input: string, inputPct: number, output: string, outputPct: number, tx: string) => string
-    transistors: string
-    inspecting: string
-    inspectHint: string
-    scopeToday: string
-    scopeTotal: string
-    resetView: string
-    chartView3d: string
-    chartViewFront: string
-    chartViewTop: string
-    unitYi: (n: string) => string
-    unitWan: (n: string) => string
     pageTitle: string
   }
   api: {
@@ -613,7 +573,6 @@ export type AppCopy = {
     activated: string
     confirmDelete: string
     deleted: string
-    newApiGateway: string
     gatewayDown: string
     foundModels: (n: number) => string
     connectedNoModels: string

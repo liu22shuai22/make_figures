@@ -574,14 +574,6 @@
   color: var(--ink);
 }
 
-.ai-assist-record-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 2px;
-  min-width: 0;
-}
-
 .ai-assist-record-tag {
   display: inline-flex;
   align-items: center;
