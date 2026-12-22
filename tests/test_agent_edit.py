@@ -189,6 +189,54 @@ class UseCaseOpsTests(unittest.TestCase):
         self.assertEqual(ok["spec"]["actors"][1], {"name": "管理员", "kind": "secondary"})
 
 
+SEQ = {
+    "kind": "sequence", "title": "登录",
+    "participants": [{"name": "用户", "kind": "actor"}, {"name": "系统", "kind": "object"}],
+    "messages": [
+        {"from": "用户", "to": "系统", "label": "提交登录", "type": "sync"},
+        {"from": "系统", "to": "用户", "label": "登录成功", "type": "return"},
+    ],
+}
+
+ADD_TOKEN = [
+    ToolCall("1", "add_message", {"from": "系统", "to": "用户", "label": "返回令牌", "type": "return", "after": 1}),
+]
+
+
+class SequenceOpsTests(unittest.TestCase):
+    def test_insert_after_and_stale_index(self):
+        spec = copy.deepcopy(SEQ)
+        applied = ops.apply("sequence", spec, "add_message", ADD_TOKEN[0].args)
+        self.assertEqual([m["label"] for m in spec["messages"]], ["提交登录", "返回令牌", "登录成功"])
+        ops.sequence.validate(spec)
+        changes = ops.changeset([("add_message", applied)])
+        self.assertEqual(ops.replay("sequence", SEQ, changes)["messages"][1]["label"], "返回令牌")
+        before = copy.deepcopy(spec)
+        with self.assertRaises(ops.OpError):
+            ops.apply("sequence", spec, "delete_message", {"index": 2, "expect_label": "登录成功"})
+        self.assertEqual(spec, before)
+
+    def test_rename_updates_messages_and_orphan_is_rejected(self):
+        spec = copy.deepcopy(SEQ)
+        ops.apply("sequence", spec, "rename_participant", {"participant": "用户", "name": "访客"})
+        self.assertEqual(spec["messages"][0]["from"], "访客")
+        with self.assertRaises(ops.OpError):
+            ops.replay("sequence", SEQ, [{"op": "add_participant", "args": {"name": "缓存", "kind": "object"}}])
+
+    def test_sequence_changeset_endpoint(self):
+        from api import ChangesetRequest, assistant_changeset
+        ok = assistant_changeset(ChangesetRequest(diagram_kind="sequence", spec=SEQ, ops=[
+            {"op": "add_message", "args": {"from": "系统", "to": "用户", "label": "返回令牌", "type": "return", "after": 1}},
+        ]))
+        self.assertEqual(ok["spec"]["messages"][1]["label"], "返回令牌")
+        with self.assertRaises(HTTPException) as caught:
+            assistant_changeset(ChangesetRequest(diagram_kind="sequence", spec=SEQ, ops=[
+                {"op": "delete_message", "args": {"index": 1, "expect_label": "提交登录"}},
+                {"op": "delete_message", "args": {"index": 1, "expect_label": "登录成功"}},
+            ]))
+        self.assertEqual(caught.exception.status_code, 422)
+
+
 class EditAgentTests(unittest.TestCase):
     def setUp(self):
         self.marker = current_scope.set(RequestScope("agent-user", CONFIG))
@@ -252,8 +300,10 @@ class EditAgentTests(unittest.TestCase):
         with patch("assistant.model.chat_with_tools", side_effect=AssertionError):
             guest = self.turn("加一个节点", authenticated=False)
             self.assertEqual(guest.trace["blocked"], "auth")
-            other = run_turn("加一个节点", surface="workbench", diagram_kind="sequence", spec={"participants": []})
-            self.assertNotIn("draft.agent_edit", other.trace["tools"])
+            other = run_turn("在提交登录之后加一条返回令牌", surface="workbench", diagram_kind="sequence",
+                             spec=copy.deepcopy(SEQ), authenticated=False)
+            self.assertEqual(other.trace["blocked"], "auth")
+            self.assertIn("请先登录", other.messages[0].text)
 
     def test_er_multi_step_edit_and_single_command_stays_on_old_card(self):
         fake, _ = scripted(ModelTurn(tool_calls=ADD_TEACHER), ModelTurn(text="已加入教师和授课。"))
@@ -283,6 +333,26 @@ class EditAgentTests(unittest.TestCase):
             single = run_turn("让读者参与还书", surface="workbench", diagram_kind="usecase",
                               spec=copy.deepcopy(UC), authenticated=True)
         self.assertEqual(single.trace["tools"], ["draft.propose_link"])
+
+    def test_sequence_multi_step_and_single_rename_stays_on_old_card(self):
+        fake, _ = scripted(ModelTurn(tool_calls=ADD_TOKEN), ModelTurn(text="已在提交登录后加入返回令牌。"))
+        with patch("assistant.model.chat_with_tools", side_effect=fake):
+            result = run_turn("在提交登录之后加一条返回令牌", surface="workbench",
+                              diagram_kind="sequence", spec=copy.deepcopy(SEQ), authenticated=True)
+        self.assertEqual(result.trace["tools"], ["draft.agent_edit"])
+        change = next(a for a in result.actions if a["type"] == "changeset")
+        self.assertEqual(change["diagram_kind"], "sequence")
+        ops.sequence.validate(change["spec"])
+        self.assertEqual(change["spec"]["messages"][1]["label"], "返回令牌")
+        with patch("assistant.model.chat_with_tools", side_effect=AssertionError):
+            single = run_turn("把用户改名为访客", surface="workbench", diagram_kind="sequence",
+                              spec=copy.deepcopy(SEQ), authenticated=True)
+        self.assertEqual(single.trace["tools"], ["draft.propose_rename"])
+        fake, _ = scripted(ModelTurn(text="没有改。"))
+        with patch("assistant.model.chat_with_tools", side_effect=fake):
+            deleted = run_turn("删除第2条消息", surface="workbench", diagram_kind="sequence",
+                               spec=copy.deepcopy(SEQ), authenticated=True)
+        self.assertEqual(deleted.trace["tools"], ["draft.agent_edit"])
 
     def test_step_limit_stops_with_valid_partial_work(self):
         rename = ModelTurn(tool_calls=[ToolCall("x", "rename_node", {"node": "k", "label": "存档"})])

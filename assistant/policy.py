@@ -114,7 +114,7 @@ def check_access(name: str, ctx: TurnContext) -> TurnResult | None:
     elif kinds and ctx.diagram_kind not in kinds:
         reason = "diagram_kind"
         zh, en = ("这个操作需要用例图草稿。", "This operation requires a use-case draft.") if name in {"draft.propose_link", "draft.propose_node"} \
-            else ("这个操作需要流程图、E-R 图或用例图草稿。", "This operation requires a flowchart, E-R or use-case draft.") if name == "draft.agent_edit" \
+            else ("这个操作需要流程图、E-R 图、用例图或时序图草稿。", "This operation requires a flowchart, E-R, use-case or sequence draft.") if name == "draft.agent_edit" \
             else ("这个操作需要 E-R 图草稿。", "This operation requires an E-R draft.")
     elif login and not ctx.authenticated:
         reason = "auth"
@@ -154,7 +154,7 @@ def check_access(name: str, ctx: TurnContext) -> TurnResult | None:
         "auth_skill": "インストール済み Skill を使う前にログインしてください。",
         "auth_uc": "ユースケース関連の編集前にログインしてください。",
         "auth_card": "カーディナリティ変更の前にログインしてください。",
-        "kind_flow": "この操作にはフローチャート、E-R 図またはユースケース図の下書きが必要です。",
+        "kind_flow": "この操作にはフローチャート、E-R 図、ユースケース図またはシーケンス図の下書きが必要です。",
         "auth_flow": "図を編集する前にログインしてください。",
     }
     if reason == "not_workbench":

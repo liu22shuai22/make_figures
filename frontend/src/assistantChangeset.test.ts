@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { readChangeset, sameNodeIds, toggleOp, type ChangesetOp } from './assistantChangeset'
+import { readChangeset, sameNodeIds, sequenceDraftFromSpec, toggleOp, type ChangesetOp } from './assistantChangeset'
+import type { SequenceSpecDraft } from './types'
 
 const op = (id: string, dependsOn: string[] = []): ChangesetOp => ({ id, op: 'add_edge', args: {}, zh: id, en: id, dependsOn })
 const ops = [op('op1'), op('op2'), op('op3', ['op1']), op('op4', ['op1', 'op3'])]
@@ -24,7 +25,29 @@ describe('assistant changeset', () => {
     expect(readChangeset({ type: 'changeset', diagram_kind: 'er', spec: er, ops })?.kind).toBe('er')
     const uc = { actors: [{ name: '读者' }], useCases: [{ name: '借书' }], links: [{ actor: '读者', useCase: '借书' }] }
     expect(readChangeset({ type: 'changeset', diagram_kind: 'usecase', spec: uc, ops })?.kind).toBe('usecase')
+    const seq = { title: '登录', participants: [{ name: '用户', kind: 'actor' }, { name: '系统', kind: 'object' }],
+      messages: [{ from: '用户', to: '系统', label: '提交登录', type: 'sync' }] }
+    expect(readChangeset({ type: 'changeset', diagram_kind: 'sequence', spec: seq, ops })?.kind).toBe('sequence')
     expect(readChangeset({ type: 'changeset', diagram_kind: 'flow', spec: { nodes: 1 }, ops })).toBeNull()
+  })
+
+  it('keeps sequence participant ids for unchanged names', () => {
+    const source: SequenceSpecDraft = {
+      title: '登录',
+      participants: [{ id: 'p-user', name: '用户', kind: 'actor' }, { id: 'p-sys', name: '系统', kind: 'object' }],
+      messages: [{ id: 'm1', fromId: 'p-user', toId: 'p-sys', label: '提交登录', type: 'sync' }],
+    }
+    const next = sequenceDraftFromSpec(source, {
+      title: '登录',
+      participants: [{ name: '用户', kind: 'actor' }, { name: '系统', kind: 'object' }],
+      messages: [
+        { from: '用户', to: '系统', label: '提交登录', type: 'sync' },
+        { from: '系统', to: '用户', label: '返回令牌', type: 'return' },
+      ],
+    })
+    expect(next?.participants.map(item => item.id)).toEqual(['p-user', 'p-sys'])
+    expect(next?.messages[0].id).toBe('m1')
+    expect(next?.messages[1].fromId).toBe('p-sys')
   })
 
   it('detects node set changes for layout reset', () => {

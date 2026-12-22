@@ -6,10 +6,10 @@ import hashlib
 import json
 from types import ModuleType
 
-from . import er, flow, usecase
+from . import er, flow, sequence, usecase
 from .base import Applied, OpError
 
-MODULES: dict[str, ModuleType] = {"flow": flow, "er": er, "usecase": usecase}
+MODULES: dict[str, ModuleType] = {"flow": flow, "er": er, "usecase": usecase, "sequence": sequence}
 MAX_CHANGESET_OPS = 40
 
 

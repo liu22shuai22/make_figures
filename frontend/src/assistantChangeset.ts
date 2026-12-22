@@ -1,7 +1,8 @@
 import { asFlowSpec, type FlowSpec } from './flowSpec'
 import { parseSpec } from './spec'
 import { parseUseCaseSpec } from './usecaseSpec'
-import type { SpecDraft, UseCaseSpecDraft } from './types'
+import { parseSequenceSpec } from './sequenceSpec'
+import type { SequenceSpecDraft, SpecDraft, UseCaseSpecDraft } from './types'
 
 export interface ChangesetOp {
   id: string
@@ -13,7 +14,7 @@ export interface ChangesetOp {
 }
 
 export interface Changeset {
-  kind: 'flow' | 'er' | 'usecase'
+  kind: 'flow' | 'er' | 'usecase' | 'sequence'
   ops: ChangesetOp[]
   spec: FlowSpec | Record<string, unknown>
 }
@@ -27,7 +28,7 @@ function isOp(value: unknown): value is ChangesetOp {
 }
 
 export function readChangeset(action: { type: string; diagram_kind?: string; spec?: unknown; ops?: unknown }): Changeset | null {
-  if (action.type !== 'changeset' || !['flow', 'er', 'usecase'].includes(action.diagram_kind ?? '')) return null
+  if (action.type !== 'changeset' || !['flow', 'er', 'usecase', 'sequence'].includes(action.diagram_kind ?? '')) return null
   if (!Array.isArray(action.ops) || !action.ops.length || !action.ops.every(isOp)) return null
   const ids = new Set(action.ops.map(op => op.id))
   if (ids.size !== action.ops.length || action.ops.some(op => op.dependsOn.some(dep => !ids.has(dep)))) return null
@@ -36,8 +37,9 @@ export function readChangeset(action: { type: string; diagram_kind?: string; spe
     return spec ? { kind: 'flow', ops: action.ops, spec } : null
   }
   if (!action.spec || typeof action.spec !== 'object') return null
-  const parsed = action.diagram_kind === 'er' ? parseSpec(action.spec) : parseUseCaseSpec(action.spec)
-  return parsed.ok ? { kind: action.diagram_kind as 'er' | 'usecase', ops: action.ops, spec: action.spec as Record<string, unknown> } : null
+  const parsed = action.diagram_kind === 'er' ? parseSpec(action.spec)
+    : action.diagram_kind === 'usecase' ? parseUseCaseSpec(action.spec) : parseSequenceSpec(action.spec)
+  return parsed.ok ? { kind: action.diagram_kind as 'er' | 'usecase' | 'sequence', ops: action.ops, spec: action.spec as Record<string, unknown> } : null
 }
 
 /** Ticking an op also ticks what it depends on; unticking also unticks what depends on it. */
@@ -125,4 +127,23 @@ export function useCaseDraftFromSpec(source: UseCaseSpecDraft, raw: unknown): Us
     system: parsed.spec.system || source.system,
     actors, useCases, links, dependencies,
   }
+}
+
+/** Keep participant ids for unchanged names; messages are matched back by content and order. */
+export function sequenceDraftFromSpec(source: SequenceSpecDraft, raw: unknown): SequenceSpecDraft | null {
+  const parsed = parseSequenceSpec(raw)
+  if (!parsed.ok) return null
+  const byName = new Map(source.participants.map(item => [item.name.trim(), item.id]))
+  const participants = parsed.spec.participants.map(item => ({ ...item, id: byName.get(item.name.trim()) ?? item.id }))
+  const idOf = new Map(parsed.spec.participants.map((item, index) => [item.id, participants[index].id]))
+  const used = new Set<string>()
+  const messages = parsed.spec.messages.map(message => {
+    const next = { ...message, fromId: idOf.get(message.fromId) ?? message.fromId, toId: idOf.get(message.toId) ?? message.toId }
+    const prev = source.messages.find(old => !used.has(old.id) && old.fromId === next.fromId && old.toId === next.toId
+      && old.label.trim() === next.label.trim() && old.type === next.type)
+    if (!prev) return next
+    used.add(prev.id)
+    return { ...next, id: prev.id }
+  })
+  return { title: parsed.spec.title || source.title, participants, messages }
 }

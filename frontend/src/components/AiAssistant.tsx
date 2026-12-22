@@ -18,8 +18,8 @@ import type { Locale } from '../locale'
 import { assistantApiLocale, dateLocaleTag } from '../localeStrings'
 import { buildCardinalityProposal } from '../assistantCardinality'
 import { ApiError, applyAssistantChangeset, assistantRecords, assistantTurn, type AssistantBand, type AssistantRecord, type AssistantStep } from '../api'
-import { erDraftFromSpec, opLabel, readChangeset, useCaseDraftFromSpec, toggleOp, type Changeset } from '../assistantChangeset'
-import type { SpecDraft, UseCaseSpecDraft } from '../types'
+import { erDraftFromSpec, opLabel, readChangeset, sequenceDraftFromSpec, useCaseDraftFromSpec, toggleOp, type Changeset } from '../assistantChangeset'
+import type { SequenceSpecDraft, SpecDraft, UseCaseSpecDraft } from '../types'
 import { asFlowSpec, type FlowSpec } from '../flowSpec'
 import { apiUrl } from '../apiBase'
 import { downloadBytes, safeFileName } from '../download'
@@ -293,11 +293,12 @@ export default function AiAssistant({
   const [renameChoices, setEditChoices] = useState<EditPlan[]>([])
   const [renamePlan, setEditPlan] = useState<EditPlan>()
   const [renameUndo, setRenameUndo] = useState<EditPlan>()
-  const [changeset, setChangeset] = useState<{ kind: 'flow' | 'er' | 'usecase'; source: FlowSpec | SpecDraft | UseCaseSpecDraft; data: Changeset; selected: Set<string> }>()
+  const [changeset, setChangeset] = useState<{ kind: 'flow' | 'er' | 'usecase' | 'sequence'; source: FlowSpec | SpecDraft | UseCaseSpecDraft | SequenceSpecDraft; data: Changeset; selected: Set<string> }>()
   const [flowUndo, setFlowUndo] = useState<
     | { kind: 'flow'; before: FlowSpec; after: FlowSpec }
     | { kind: 'er'; before: SpecDraft; after: SpecDraft }
     | { kind: 'usecase'; before: UseCaseSpecDraft; after: UseCaseSpecDraft }
+    | { kind: 'sequence'; before: SequenceSpecDraft; after: SequenceSpecDraft }
   >()
   useEffect(() => {
     setProposal(undefined)
@@ -592,9 +593,10 @@ export default function AiAssistant({
       }
 
       const useCaseSource = kind === 'usecase' && workbench?.applyRename ? workbench.useCaseSpec : undefined
-      const changeSource = flowSource ?? useCaseSource ?? (kind === 'er' && erDraft && workbench?.applyRename ? erDraft : undefined)
+      const sequenceSource = kind === 'sequence' && workbench?.applyRename ? workbench.sequenceSpec : undefined
+      const changeSource = flowSource ?? useCaseSource ?? sequenceSource ?? (kind === 'er' && erDraft && workbench?.applyRename ? erDraft : undefined)
       const proposed = changeSource ? turn.actions.map(readChangeset).find(item => item !== null) : undefined
-      const changeKind = flowSource ? 'flow' : useCaseSource ? 'usecase' : 'er'
+      const changeKind = flowSource ? 'flow' : useCaseSource ? 'usecase' : sequenceSource ? 'sequence' : 'er'
       if (changeSource && proposed && proposed.kind === changeKind) {
         setChangeset({ kind: proposed.kind, source: changeSource, data: proposed, selected: new Set(proposed.ops.map(op => op.id)) })
       }
@@ -729,7 +731,8 @@ export default function AiAssistant({
     const { kind, source, data, selected } = changeset
     const chosen = data.ops.filter(op => selected.has(op.id))
     if (!chosen.length) return
-    const live = kind === 'flow' ? workbench?.flowSpec : kind === 'usecase' ? workbench?.useCaseSpec : workbench?.spec
+    const live = kind === 'flow' ? workbench?.flowSpec : kind === 'usecase' ? workbench?.useCaseSpec
+      : kind === 'sequence' ? workbench?.sequenceSpec : workbench?.spec
     if (variant !== 'workbench' || live !== source) {
       setChangeset(undefined)
       push('bot', a.editStale)
@@ -737,7 +740,8 @@ export default function AiAssistant({
     }
     setBusy(true)
     try {
-      const payload = kind === 'flow' ? source : kind === 'usecase' ? toUseCaseJson(source as UseCaseSpecDraft) : toJsonSpec(source as SpecDraft)
+      const payload = kind === 'flow' ? source : kind === 'usecase' ? toUseCaseJson(source as UseCaseSpecDraft)
+        : kind === 'sequence' ? toSequenceJson(source as SequenceSpecDraft) : toJsonSpec(source as SpecDraft)
       const raw = chosen.length === data.ops.length ? data.spec
         : await applyAssistantChangeset(token, kind, payload, chosen.map(({ op, args }) => ({ op, args })))
       setChangeset(undefined)
@@ -757,6 +761,14 @@ export default function AiAssistant({
           return
         }
         setFlowUndo({ kind: 'usecase', before: source as UseCaseSpecDraft, after: next })
+      } else if (kind === 'sequence') {
+        const next = sequenceDraftFromSpec(source as SequenceSpecDraft, raw)
+        if (!next || !workbench?.applyRename) throw new ApiError(a.editNotApplied, 'shape')
+        if (!await workbench.applyRename(source as SequenceSpecDraft, next, 'sequence')) {
+          push('bot', a.editStale)
+          return
+        }
+        setFlowUndo({ kind: 'sequence', before: source as SequenceSpecDraft, after: next })
       } else {
         const next = erDraftFromSpec(source as SpecDraft, raw)
         if (!next || !workbench?.applyRename) throw new ApiError(a.editNotApplied, 'shape')

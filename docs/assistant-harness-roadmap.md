@@ -325,9 +325,14 @@ DSH 的 Creator 模式（在对话里生成插件）对应为：在对话里生�
 - `assistant/ops/er.py`：实体、属性、主键、联系、基数、标题的纯函数操作；校验复用 `normalize_spec` 与 `validate_web_spec`。
 - E-R 工作台上，单步改名 / 加属性 / 删属性 / 改基数仍走原来的确认卡；多步，或改动实体、联系本身的请求，交给 `draft.agent_edit`，确认卡与撤销和流程图相同。
 
-### 第一阶段 · 用例图（已落地，未提交）
+### 第一阶段 · 用例图（已落地）
 
 - `assistant/ops/usecase.py`：参与者、用例、关联、包含 / 扩展 / 泛化、系统边界与标题；校验复用 `normalize_usecase_spec` 与 `validate_usecase_workflow`。
 - 单步新增节点、改关联、改名仍走原来的确认卡；多步，或涉及依赖的请求，交给 `draft.agent_edit`。
 
-尚未做：时序 ops 与迁移、旧 `loop.py` 与 Skill Agent 合并到统一循环、普通对话预算上调、E-R 与用例图真实渠道验收。
+### 第一阶段 · 时序图（已落地）
+
+- `assistant/ops/sequence.py`：参与者增删改名和类型、消息增删改和调序、标题；消息按从 1 开始的序号定位，并用当前内容核对。校验复用 `normalize_sequence_spec` 与 `validate_sequence_workflow`。
+- 单步改名仍走原来的确认卡；加消息、删消息、调顺序，以及多步修改，交给 `draft.agent_edit`。确认卡按参与者名称保留原来的位置。
+
+尚未做：旧 `loop.py` 与 Skill Agent 合并到统一循环、普通对话预算上调、E-R 与用例图真实渠道验收。时序图已用真实渠道试过加消息。
