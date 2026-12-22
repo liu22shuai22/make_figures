@@ -111,17 +111,21 @@ class PaperWorkspaceTests(unittest.TestCase):
             '{"tool":"finish","args":{"summary":"大纲已写入文稿"}}',
         ]
 
-        def fake_chat(*_a, **_k):
+        from assistant.model import ModelTurn, ToolCall
+        import json
+
+        def fake_chat(messages, tools, *, system, timeout=40):
             text = replies.pop(0)
             if 'PLACEHOLDER' in text:
                 paper_id = papers.list_papers('paper-owner')[0]['id']
                 text = text.replace('PLACEHOLDER', paper_id)
-            return text
+            data = json.loads(text)
+            return ModelTurn(tool_calls=[ToolCall('c', data['tool'], data.get('args') or {})])
 
         marker = current_scope.set(RequestScope('paper-owner'))
         try:
             with patch('er_generator.llm_settings', return_value=('openai', 'test', 'k', 'http://x')), \
-                 patch('er_generator.llm_chat', side_effect=fake_chat), \
+                 patch('assistant.model.chat_with_tools', side_effect=fake_chat), \
                  patch('token_usage.record_usage'):
                 result = run_turn('/skill paper-helper', surface='welcome', authenticated=True, spec=None)
             self.assertTrue(result.trace.get('paper_updated'))

@@ -57,7 +57,13 @@ def propose_cardinality(ctx: TurnContext) -> TurnResult:
                 trace={"tool": "draft.propose_cardinality", "blocked": "no_binary"},
             )
 
-        result = propose(ctx.message, relations)
+        from ..tool_args import given_args
+        from assistant_edit import resolve_cardinality_args
+        args = given_args(ctx)
+        if args.get("source") and args.get("target") and args.get("card"):
+            result = resolve_cardinality_args(args, relations)
+        else:
+            result = propose(ctx.message, relations)
     except LLMConfigurationError:
         text = copy(
             locale,

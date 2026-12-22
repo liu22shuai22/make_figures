@@ -1,17 +1,10 @@
-"""Lightweight agent continue: rule-first, optional model, hard cap."""
+"""Lightweight agent continue: rule-first, hard cap."""
 from __future__ import annotations
 
-from request_limits import BusyError
-from assistant.runtime import TurnStopped
-
-import logging
 import re
 
 from .policy import is_edit_intent
-from .router import can_model_route, parse_route_payload
 from .types import RoutePlan, TurnContext, TurnResult
-
-logger = logging.getLogger(__name__)
 
 MAX_AGENT_STEPS = 12
 
@@ -62,9 +55,7 @@ def decide_continue(
     ruled = _rule_continue(ctx, used, last_tool, last_result, status)
     if ruled is not None:
         return ruled
-    if last_tool in {"faq.answer", "usage.explain", "usage.explain_channel"}:
-        return None
-    return _model_continue(ctx, tools_run, last_tool, status)
+    return None
 
 
 def _rule_continue(
@@ -101,89 +92,3 @@ def _rule_continue(
             return RoutePlan("product_tool", "draft.propose_cardinality", "loop:also_cardinality")
 
     return None
-
-
-def _model_continue(
-    ctx: TurnContext,
-    tools_run: list[str],
-    last_tool: str,
-    status: str,
-) -> RoutePlan | None:
-    if not can_model_route(ctx):
-        return None
-    remaining = sorted(LOOPABLE_TOOLS - set(tools_run))
-    if not remaining:
-        return None
-    try:
-        raw = _call_continue_model(ctx, tools_run, last_tool, status, remaining)
-    except TurnStopped:
-        raise
-    except BusyError:
-        logger.info("Agent continue model busy; keeping completed results")
-        return None
-    except Exception as error:  # noqa: BLE001
-        logger.warning("Agent continue model failed (%s)", type(error).__name__)
-        return None
-    if not isinstance(raw, dict):
-        return None
-    action = str(raw.get("action") or "").strip().casefold()
-    if action != "continue":
-        return None
-    plan = parse_route_payload(raw)
-    if plan is None or not plan.tool or plan.tool not in remaining:
-        return None
-    plan.reason = f"loop:model:{plan.reason}" if plan.reason else "loop:model"
-    return plan
-
-
-_CONTINUE_SYSTEM = """你是 Semantic Sand「语义沙」的续跑判定模块。用户话已执行过若干工具，你只决定是否再跑一步。
-只输出一个 JSON 对象：
-{"action":"stop"}
-或
-{"action":"continue","band":"...","tool":"...","reason":"简短原因"}
-
-规则：
-1. 用户问题已被充分回答 → stop
-2. continue 的 tool 必须从 remaining_tools 里选，且符合 band/tool 白名单
-3. 不要重复已跑过的工具；不要为了凑步数而 continue
-4. 基数修改(draft.propose_cardinality)仅在用户明确要求改基数且尚未跑过时考虑
-5. 不要输出 Markdown 或解释
-"""
-
-
-def _call_continue_model(
-    ctx: TurnContext,
-    tools_run: list[str],
-    last_tool: str,
-    status: str,
-    remaining: list[str],
-) -> dict:
-    import json
-
-    from er_generator import extract_json, llm_chat, llm_settings
-    from llm_providers import apply_active_to_environ
-    from token_usage import record_usage
-
-    apply_active_to_environ()
-    provider, model, key, base_url = llm_settings()
-    payload = {
-        "message": ctx.message,
-        "surface": ctx.surface,
-        "diagram_kind": ctx.diagram_kind,
-        "tools_run": tools_run,
-        "last_tool": last_tool,
-        "last_status": status,
-        "remaining_tools": remaining,
-    }
-    reply = llm_chat(
-        [{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
-        provider,
-        model,
-        key,
-        base_url,
-        timeout=20,
-        stream=False,
-        system_prompt=_CONTINUE_SYSTEM,
-        on_usage=record_usage,
-    )
-    return extract_json(reply)

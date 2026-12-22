@@ -67,16 +67,25 @@ def propose_node(ctx):
             "Open a use-case draft first.",
             ja="先にユースケース図の下書きを開いてください。",
         ))
-    if re.search(r"同时|然后|并且|以及|(?:和|与)(?:用例|参与者)|(?:添加|新增).+(?:添加|新增)", ctx.message):
+    from ..tool_args import given_args
+    args = given_args(ctx)
+    structured = bool(args.get("name") and args.get("kind"))
+    if not structured and re.search(r"同时|然后|并且|以及|(?:和|与)(?:用例|参与者)|(?:添加|新增).+(?:添加|新增)", ctx.message):
         return result(locale_copy(
             locale,
             "请一次新增一个对象，并选择一个已有对象建立关联。",
             "Add one object at a time and link it to an existing peer.",
             ja="一度に 1 オブジェクトだけ追加し、既存オブジェクトと関連付けてください。",
         ))
-    match = re.fullmatch(r"(?:请)?(?:新增|添加)(辅助)?(参与者|用例)\s*[「“\"]?([^「」“”\"]+?)[」”\"]?(?:[，,]\s*(?:关联|连接)(.+?))?[。！!]?", ctx.message.strip())
-    intent = {"kind": "actor" if match[2] == "参与者" else "usecase", "name": match[3].strip(),
-              "peer": (match[4] or "").strip('「」“”" '), "actorKind": "secondary" if match[1] else "primary"} if match else {}
+    if structured:
+        intent = {"kind": str(args["kind"]), "name": str(args["name"]).strip(),
+                  "peer": str(args.get("peer") or "").strip(),
+                  "actorKind": "secondary" if args.get("actorKind") == "secondary" else "primary"}
+        match = True
+    else:
+        match = re.fullmatch(r"(?:请)?(?:新增|添加)(辅助)?(参与者|用例)\s*[「“\"]?([^「」“”\"]+?)[」”\"]?(?:[，,]\s*(?:关联|连接)(.+?))?[。！!]?", ctx.message.strip())
+        intent = {"kind": "actor" if match[2] == "参与者" else "usecase", "name": match[3].strip(),
+                  "peer": (match[4] or "").strip('「」“”" '), "actorKind": "secondary" if match[1] else "primary"} if match else {}
     if not match:
         try:
             p, m, k, url = llm_settings()

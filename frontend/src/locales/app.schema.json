@@ -192,12 +192,6 @@
         "string"
       ]
     ],
-    "assistant/traceTool": [
-      [
-        "tool",
-        "string"
-      ]
-    ],
     "assistant/traceTopic": [
       [
         "topic",

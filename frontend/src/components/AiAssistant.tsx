@@ -457,7 +457,6 @@ export default function AiAssistant({
   const traceBits = (trace?: Record<string, unknown>) => {
     if (!trace) return []
     const bits: string[] = []
-    if (typeof trace.tool === 'string' && trace.tool) bits.push(a.traceTool(trace.tool))
     if (typeof trace.follow_up_of === 'string' && trace.follow_up_of) {
       bits.push(a.traceFollowUp(trace.follow_up_of))
     } else if (typeof trace.topic === 'string' && trace.topic) {
@@ -854,7 +853,7 @@ export default function AiAssistant({
   }
 
   const bandLabel = (band?: AssistantBand) => {
-    if (!band) return null
+    if (!band || band === 'model') return null
     return a.bandLabel[band]
   }
 
@@ -1097,7 +1096,7 @@ export default function AiAssistant({
             <div className="ai-assist-messages" ref={listRef}>
               {messages.map((message) => (
                 <div key={message.id} className={'ai-assist-bubble is-' + message.role}>
-                  {message.role === 'bot' && message.band && (
+                  {message.role === 'bot' && message.band && message.band !== 'model' && (
                     <span className={'ai-assist-band is-' + message.band}>{bandLabel(message.band)}</span>
                   )}
                   {message.reasoning && (

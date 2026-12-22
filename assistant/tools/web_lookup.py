@@ -36,8 +36,10 @@ def lookup(ctx: TurnContext) -> TurnResult:
         return blocked
     from ..memory import resolve_lookup_query
 
+    from ..tool_args import given_args
     locale = normalize_locale(ctx.locale)
-    extracted = extract_lookup_query(ctx.message)
+    asked = str(given_args(ctx).get("query") or "").strip()
+    extracted = asked or extract_lookup_query(ctx.message)
     query, topic_used = resolve_lookup_query(ctx, extracted)
     if not query:
         text = copy(

@@ -4,7 +4,6 @@ from __future__ import annotations
 import copy
 import json
 import logging
-import re
 from time import monotonic
 from typing import Any
 
@@ -12,7 +11,7 @@ from request_scope import current_scope
 
 from . import artifacts, lit_fetch, paper_tools, skill_apply, skill_ref_tools, skill_store
 from .catalog import CATALOG
-from .runtime import TurnStopped, check_budget, current_budget
+from .runtime import current_budget
 from .skill_package import (
     AGENT_LIT_TOOLS,
     AGENT_PAPER_TOOLS,
@@ -25,11 +24,34 @@ from .types import TurnContext, TurnMessage, TurnResult
 logger = logging.getLogger(__name__)
 
 MAX_AGENT_STEPS = 8
-_JSON_RE = re.compile(r'\{[\s\S]*\}')
 
-AGENT_SYSTEM = """你是 Skill Agent。只能回复一个 JSON 对象，不要 Markdown。
-格式：{"tool":"<工具名>","args":{...}}
-结束时：{"tool":"finish","args":{"summary":"一句话总结"}}
+_TOOL_PARAMS = {
+    'finish': {'summary': {'type': 'string'}},
+    'sandbox.exec': {
+        'script': {'type': 'string'}, 'interpreter': {'type': 'string'},
+        'args': {'type': 'array', 'items': {'type': 'string'}},
+    },
+    'skill.list_references': {'prefix': {'type': 'string'}},
+    'skill.read_reference': {'path': {'type': 'string'}},
+    'lit.fetch': {'url': {'type': 'string'}, 'doi': {'type': 'string'}, 'query': {'type': 'string'}, 'source': {'type': 'string'}},
+    'paper.list': {},
+    'paper.open': {'id': {'type': 'string'}},
+    'paper.create': {'title': {'type': 'string'}, 'body': {'type': 'string'}},
+    'paper.write': {'id': {'type': 'string'}, 'title': {'type': 'string'}, 'body': {'type': 'string'}},
+    'paper.append': {'id': {'type': 'string'}, 'text': {'type': 'string'}},
+    'draft.propose_rename': {'oldName': {'type': 'string'}, 'newName': {'type': 'string'}, 'target': {'type': 'string'}},
+    'draft.propose_attribute': {'owner': {'type': 'string'}, 'name': {'type': 'string'}, 'pk': {'type': 'boolean'}},
+    'draft.propose_delete_attribute': {'owner': {'type': 'string'}, 'name': {'type': 'string'}},
+    'draft.propose_cardinality': {
+        'relation': {'type': 'string'}, 'relationIndex': {'type': 'integer'},
+        'endpointIndex': {'type': 'integer'}, 'card': {'type': 'string'},
+    },
+    'draft.propose_link': {'action': {'type': 'string'}, 'actor': {'type': 'string'}, 'useCase': {'type': 'string'}},
+    'draft.propose_node': {'kind': {'type': 'string'}, 'name': {'type': 'string'}},
+    'draft.open_review': {},
+}
+
+AGENT_SYSTEM = """你是 Skill Agent。需要做事时调用工具；做完后调用 finish，或直接用文字总结。
 规则：
 - 只能使用允许的工具列表中的名称。
 - 写论文/大纲用 paper.create / paper.write / paper.append / paper.open / paper.list；正文写入文稿工作台，不要只放在 summary。
@@ -44,10 +66,9 @@ AGENT_SYSTEM = """你是 Skill Agent。只能回复一个 JSON 对象，不要 M
 
 
 def execute_skill_agent(ctx: TurnContext, skill: dict[str, Any]) -> TurnResult:
-    from er_generator import llm_settings, llm_chat, LLMError, LLMTimeoutError, LLMConnectionClosedError
+    from er_generator import llm_settings, LLMError, LLMTimeoutError, LLMConnectionClosedError
     from llm_providers import apply_active_to_environ
     from request_limits import BusyError
-    from token_usage import record_usage
 
     def fail(text: str, status: str) -> TurnResult:
         return TurnResult(
@@ -114,7 +135,6 @@ def execute_skill_agent(ctx: TurnContext, skill: dict[str, Any]) -> TurnResult:
     if budget is not None:
         budget.max_model_calls = max(budget.max_model_calls, MAX_AGENT_STEPS + 1)
 
-    observations: list[dict[str, Any]] = []
     summary = ''
 
     try:
@@ -123,93 +143,21 @@ def execute_skill_agent(ctx: TurnContext, skill: dict[str, Any]) -> TurnResult:
     except Exception:
         return fail('未配置可用模型渠道，无法运行 Agent Skill。请先在 API 平台启用渠道。', 'llm')
 
-    for step in range(MAX_AGENT_STEPS):
-        try:
-            check_budget()
-        except TurnStopped as stopped:
-            summary = summary or f'Agent 因预算停止（{stopped.reason}）。'
-            stop_status = 'budget'
-            break
-        payload = {
-            'skill_id': package.id,
-            'skill_instructions': package.instructions,
-            'allowed_tools': sorted(allowed),
-            'request': ctx.message,
-            'draft': working,
-            'has_draft': has_draft,
-            'diagram_kind': ctx.diagram_kind if has_draft else None,
-            'surface': ctx.surface,
-            'description': ctx.source_text,
-            'step': step + 1,
-            'max_steps': MAX_AGENT_STEPS,
-            'observations': observations[-4:],
-            'entrypoints': [{'path': e.path, 'runtime': e.runtime} for e in package.entrypoints],
-        }
-        try:
-            try:
-                remaining = budget.remaining() if budget else 45
-            except TurnStopped as stopped:
-                summary = summary or f'Agent 因预算停止（{stopped.reason}）。'
-                stop_status = 'budget'
-                break
-            reply = llm_chat(
-                [{'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)}],
-                provider, model, key, url,
-                timeout=min(45, max(8, remaining)),
-                stream=False,
-                on_usage=record_usage,
-                system_prompt=AGENT_SYSTEM,
-            )
-        except BusyError as error:
-            detail = str(error).strip() or '模型任务繁忙'
-            logger.warning('Skill agent LLM busy: step=%s error=%s', step, detail)
-            summary = f'Agent 未能调用模型：{detail}。请稍后重试。'
-            stop_status = 'llm'
-            agent_trace.append({'step': step + 1, 'tool': '_llm', 'ok': False, 'error': 'busy'})
-            break
-        except LLMError as error:
-            reason = (
-                'timeout' if isinstance(error, LLMTimeoutError)
-                else 'connection_closed' if isinstance(error, LLMConnectionClosedError)
-                else 'model_error'
-            )
-            detail = str(error).strip()[:240]
-            logger.warning('Skill agent LLM failed: reason=%s step=%s error=%s', reason, step, detail)
-            if not summary:
-                base = {
-                    'timeout': 'Agent 等待模型超时，已停止。',
-                    'connection_closed': 'Agent 模型连接断开，已停止。',
-                    'model_error': 'Agent 模型调用失败，已停止。',
-                }[reason]
-                summary = f'{base}{(" " + detail) if detail else ""} 请检查当前模型渠道后重试。'
-            stop_status = 'llm'
-            agent_trace.append({'step': step + 1, 'tool': '_llm', 'ok': False, 'error': reason, 'detail': detail})
-            break
-
-        call = _parse_tool_call(reply)
-        if call is None:
-            agent_trace.append({'step': step + 1, 'tool': '_parse', 'ok': False, 'error': 'invalid_json'})
-            observations.append({'error': '上次回复不是合法 JSON tool call，请只输出一个 JSON 对象。'})
-            continue
-
-        tool = call['tool']
-        args = call['args']
+    def execute(tool: str, args: dict) -> dict:
+        nonlocal working, applied, paper_updated, summary
+        step = len(agent_trace) + 1
         if tool not in allowed and tool != 'finish':
-            agent_trace.append({'step': step + 1, 'tool': tool, 'ok': False, 'error': 'not_allowed'})
-            observations.append({'error': f'工具未授权：{tool}', 'allowed': sorted(allowed)})
-            continue
-
+            agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': 'not_allowed'})
+            return {'ok': False, 'error': f'工具未授权：{tool}', 'allowed': sorted(allowed)}
         if tool == 'finish':
             summary = str(args.get('summary') or '已完成。').strip()[:4000] or '已完成。'
-            agent_trace.append({'step': step + 1, 'tool': 'finish', 'ok': True, 'summary': summary[:500]})
-            break
-
+            agent_trace.append({'step': step, 'tool': 'finish', 'ok': True, 'summary': summary[:500]})
+            return {'ok': True, 'stop': True, 'summary': summary}
         if tool == 'sandbox.exec':
             try:
                 from . import sandbox
                 result = sandbox.run_exec(
-                    account_id=owner,
-                    skill_id=package.id,
+                    account_id=owner, skill_id=package.id,
                     script=str(args.get('script') or args.get('path') or ''),
                     interpreter=str(args.get('interpreter') or args.get('runtime') or 'sh'),
                     args=list(args.get('args') or []) if isinstance(args.get('args'), list) else [],
@@ -217,94 +165,112 @@ def execute_skill_agent(ctx: TurnContext, skill: dict[str, Any]) -> TurnResult:
                 stored = _persist_sandbox_artifacts(owner, package.id, result)
                 if stored:
                     saved_artifacts.extend(stored)
-                agent_trace.append({
-                    'step': step + 1,
-                    'tool': tool,
-                    'ok': result.get('ok'),
-                    'exit_code': result.get('exit_code'),
-                    'artifacts': len(stored),
-                })
-                observations.append({
-                    'tool': tool,
-                    'result': _sandbox_observation(result, stored),
-                })
+                agent_trace.append({'step': step, 'tool': tool, 'ok': result.get('ok'),
+                                    'exit_code': result.get('exit_code'), 'artifacts': len(stored)})
+                return {'ok': bool(result.get('ok')), 'tool': tool, 'result': _sandbox_observation(result, stored)}
             except Exception as error:
                 msg = str(error)[:400]
-                agent_trace.append({'step': step + 1, 'tool': tool, 'ok': False, 'error': msg})
-                observations.append({'tool': tool, 'error': msg})
-            continue
-
+                agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': msg})
+                return {'ok': False, 'tool': tool, 'error': msg}
         if tool in AGENT_REF_TOOLS:
             try:
                 result = skill_ref_tools.run_ref_tool(owner, package.id, tool, args)
-                agent_trace.append({'step': step + 1, 'tool': tool, 'ok': True})
-                observations.append({'tool': tool, 'result': result})
+                agent_trace.append({'step': step, 'tool': tool, 'ok': True})
+                return {'ok': True, 'tool': tool, 'result': result}
             except Exception as error:
                 msg = str(error)[:400]
-                agent_trace.append({'step': step + 1, 'tool': tool, 'ok': False, 'error': msg})
-                observations.append({'tool': tool, 'error': msg})
-            continue
-
+                agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': msg})
+                return {'ok': False, 'tool': tool, 'error': msg}
         if tool in AGENT_LIT_TOOLS:
             if not package.permissions.network:
-                agent_trace.append({'step': step + 1, 'tool': tool, 'ok': False, 'error': 'network_denied'})
-                observations.append({'tool': tool, 'error': '该技能未授权 lit.fetch / network'})
-                continue
+                agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': 'network_denied'})
+                return {'ok': False, 'tool': tool, 'error': '该技能未授权 lit.fetch / network'}
             try:
                 result = lit_fetch.run_lit_fetch(args)
-                agent_trace.append({'step': step + 1, 'tool': tool, 'ok': True})
-                observations.append({'tool': tool, 'result': {
-                    'ok': result.get('ok'),
-                    'url': result.get('url'),
-                    'host': result.get('host'),
-                    'truncated': result.get('truncated'),
-                    'text': str(result.get('text') or '')[:4000],
-                }})
+                agent_trace.append({'step': step, 'tool': tool, 'ok': True})
+                return {'ok': True, 'tool': tool, 'result': {
+                    'ok': result.get('ok'), 'url': result.get('url'), 'host': result.get('host'),
+                    'truncated': result.get('truncated'), 'text': str(result.get('text') or '')[:4000],
+                }}
             except Exception as error:
                 msg = str(error)[:400]
-                agent_trace.append({'step': step + 1, 'tool': tool, 'ok': False, 'error': msg})
-                observations.append({'tool': tool, 'error': msg})
-            continue
-
+                agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': msg})
+                return {'ok': False, 'tool': tool, 'error': msg}
         if tool in AGENT_PAPER_TOOLS:
             try:
                 result = paper_tools.run_paper_tool(owner, tool, args)
-                agent_trace.append({'step': step + 1, 'tool': tool, 'ok': True})
-                observations.append({'tool': tool, 'result': _paper_observation(result)})
+                agent_trace.append({'step': step, 'tool': tool, 'ok': True})
                 if result.get('updated') and isinstance(result.get('paper'), dict):
                     paper_updated = result['paper']
                     paper_summaries.append(f"{tool} → {result['paper'].get('title') or result['paper'].get('id')}")
+                return {'ok': True, 'tool': tool, 'result': _paper_observation(result)}
             except Exception as error:
                 msg = str(error)[:400]
-                agent_trace.append({'step': step + 1, 'tool': tool, 'ok': False, 'error': msg})
-                observations.append({'tool': tool, 'error': msg})
-            continue
-
+                agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': msg})
+                return {'ok': False, 'tool': tool, 'error': msg}
         if tool in AGENT_PRODUCT_TOOLS:
             if not has_draft or working is None:
-                agent_trace.append({'step': step + 1, 'tool': tool, 'ok': False, 'error': 'no_draft'})
-                observations.append({'tool': tool, 'error': '当前无工作台草稿，无法改图。请 finish 用文字回答。'})
-                continue
+                agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': 'no_draft'})
+                return {'ok': False, 'tool': tool, 'error': '当前无工作台草稿，无法改图。请用文字回答。'}
             if tool == 'draft.open_review':
-                agent_trace.append({'step': step + 1, 'tool': tool, 'ok': True})
-                observations.append({'tool': tool, 'note': 'review_opened'})
-                continue
+                agent_trace.append({'step': step, 'tool': tool, 'ok': True})
+                return {'ok': True, 'tool': tool, 'note': 'review_opened'}
             try:
                 working, note = skill_apply.apply_tool(ctx.diagram_kind, working, tool, args)
                 applied = True
                 apply_summaries.append(note)
-                agent_trace.append({'step': step + 1, 'tool': tool, 'ok': True, 'apply': note})
-                observations.append({'tool': tool, 'applied': note, 'draft': working})
+                agent_trace.append({'step': step, 'tool': tool, 'ok': True, 'apply': note})
+                return {'ok': True, 'tool': tool, 'applied': note, 'draft': working}
             except ValueError as error:
                 msg = str(error)[:400]
-                agent_trace.append({'step': step + 1, 'tool': tool, 'ok': False, 'error': msg})
-                observations.append({'tool': tool, 'error': msg})
-            continue
+                agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': msg})
+                return {'ok': False, 'tool': tool, 'error': msg}
+        agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': 'unsupported'})
+        return {'ok': False, 'error': f'不支持的工具：{tool}'}
 
-        agent_trace.append({'step': step + 1, 'tool': tool, 'ok': False, 'error': 'unsupported'})
-        observations.append({'error': f'不支持的工具：{tool}'})
-    else:
-        summary = summary or '已达最大步数，Agent 停止。'
+    tools = []
+    for name in sorted(allowed):
+        tools.append({
+            'name': name,
+            'description': '结束并给出总结。' if name == 'finish' else f'执行 {name}',
+            'parameters': {'type': 'object', 'properties': _TOOL_PARAMS.get(name, {}), 'additionalProperties': True},
+        })
+    system = AGENT_SYSTEM + f"\n技能说明：\n{package.instructions}\n当前草稿：{json.dumps(working, ensure_ascii=False) if working else '无'}"
+    messages = [{'role': 'user', 'content': ctx.message}]
+    from .tool_loop import run_tool_loop
+    try:
+        outcome = run_tool_loop(messages, tools, system=system, execute=execute, max_steps=MAX_AGENT_STEPS)
+    except BusyError as error:
+        detail = str(error).strip() or '模型任务繁忙'
+        summary = f'Agent 未能调用模型：{detail}。请稍后重试。'
+        stop_status = 'llm'
+        agent_trace.append({'step': 1, 'tool': '_llm', 'ok': False, 'error': 'busy'})
+        outcome = None
+    except LLMError as error:
+        reason = (
+            'timeout' if isinstance(error, LLMTimeoutError)
+            else 'connection_closed' if isinstance(error, LLMConnectionClosedError)
+            else 'model_error'
+        )
+        detail = str(error).strip()[:240]
+        logger.warning('Skill agent LLM failed: reason=%s error=%s', reason, detail)
+        base = {
+            'timeout': 'Agent 等待模型超时，已停止。',
+            'connection_closed': 'Agent 模型连接断开，已停止。',
+            'model_error': 'Agent 模型调用失败，已停止。',
+        }[reason]
+        summary = f'{base}{(" " + detail) if detail else ""} 请检查当前模型渠道后重试。'
+        stop_status = 'llm'
+        agent_trace.append({'step': 1, 'tool': '_llm', 'ok': False, 'error': reason, 'detail': detail})
+        outcome = None
+    if outcome is not None:
+        if outcome.text:
+            summary = outcome.text[:4000]
+        elif outcome.stop == 'max_steps':
+            summary = summary or '已达最大步数，Agent 停止。'
+        elif outcome.stop != 'done':
+            summary = summary or f'Agent 因预算停止（{outcome.stop}）。'
+            stop_status = 'budget'
 
     if not summary:
         if paper_summaries:
@@ -476,31 +442,3 @@ def _allowed_tools(package, ctx: TurnContext, *, has_draft: bool) -> set[str]:
             if package.diagram_kind is None or package.diagram_kind == ctx.diagram_kind:
                 allowed |= context_product
     return allowed
-
-
-def _parse_tool_call(reply: str) -> dict[str, Any] | None:
-    if not isinstance(reply, str):
-        return None
-    text = reply.strip()
-    if text.startswith('```'):
-        text = re.sub(r'^```(?:json)?\s*', '', text)
-        text = re.sub(r'\s*```$', '', text)
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError:
-        match = _JSON_RE.search(text)
-        if not match:
-            return None
-        try:
-            data = json.loads(match.group(0))
-        except json.JSONDecodeError:
-            return None
-    if not isinstance(data, dict):
-        return None
-    tool = data.get('tool') or data.get('name')
-    if not isinstance(tool, str) or not tool.strip():
-        return None
-    args = data.get('args') or data.get('arguments') or data.get('parameters') or {}
-    if not isinstance(args, dict):
-        args = {}
-    return {'tool': tool.strip(), 'args': args}

@@ -76,7 +76,7 @@ def chat_with_tools(messages, tools, *, tool_choice="auto", on_delta=None) -> Mo
 
 - **OpenAI 兼容渠道**（含 DeepSeek、硅基流动、Moonshot、智谱等）：发送 `tools` 与 `tool_choice`，解析 `message.tool_calls`；流式时按 `index` 拼接 `delta.tool_calls[*].function.arguments`。
 - **Anthropic**：发送 `tools`，解析 `tool_use` 内容块，工具结果以 `tool_result` 回填。
-- **不支持工具的渠道**：退回现有 JSON 协议（复用 `skill_agent._parse_tool_call`）。首次调用失败（HTTP 400 且错误提到 tools）后在渠道上缓存 `supports_tools=False`。
+- **不支持工具的渠道**：退回现有 JSON 协议。首次调用失败（HTTP 400 且错误提到 tools）后在渠道上缓存 `supports_tools=False`。
 - 复用 `_http_json` 的传输、超时、断连抢救、`model_admitted` 准入、`record_usage` 计费和 `TurnBudget` 截止时间，不另起一套网络代码。
 - 思考内容（`reasoning_content`）照旧通过 `streaming.emit('reasoning', ...)` 折叠展示。DeepSeek 思考模式下多轮工具调用需要回传上一轮的 `reasoning_content`，适配层按渠道能力表处理。
 
@@ -339,4 +339,10 @@ DSH 的 Creator 模式（在对话里生成插件）对应为：在对话里生�
 
 - 普通回合改为 60 秒、最多 12 步、12 次模型调用。审查 Skill 仍约 90 秒、最多 3 次；Agent Skill 仍约 120 秒。
 
-尚未做：旧 `loop.py` 与 Skill Agent 合并到统一循环、E-R 与用例图真实渠道验收。时序图已用真实渠道试过加消息。
+### 第一阶段 · 统一循环（已落地）
+
+- `assistant/tool_loop.py`：普通对话、草稿编辑、Skill Agent 共用的工具调用循环。
+- 规则能直接回答的回合仍走快速通道。规则处理不了、且账号有渠道时，普通对话进入 `assistant/chat_loop.py`。
+- 草稿编辑仍产出确认卡。Skill Agent 仍自动落库，结束工具和步数上限保持原样。
+
+尚未做：E-R 与用例图真实渠道验收。时序图已用真实渠道试过加消息。

@@ -27,11 +27,10 @@ source 是从哪个实体出发描述数量，target 是被计数的实体，也
 其余只返回形如 {"source":"学生","target":"课程","card":"1"} 的对象。"""
 
 
-def resolve_cardinality_reply(reply, relations):
-    raw = extract_json(reply)
-    if raw == {}:
+def resolve_cardinality_args(raw, relations):
+    if not isinstance(raw, dict) or raw == {}:
         return {"choices": []}
-    intent = CardinalityIntent.model_validate(raw)
+    intent = CardinalityIntent.model_validate({key: raw[key] for key in ("source", "target", "card")})
     pair = {intent.source, intent.target}
     if len(pair) != 2:
         return {"choices": []}
@@ -41,6 +40,10 @@ def resolve_cardinality_reply(reply, relations):
         if len(relation["entities"]) == 2 and set(relation["entities"]) == pair
     ]
     return {"choices": choices}
+
+
+def resolve_cardinality_reply(reply, relations):
+    return resolve_cardinality_args(extract_json(reply), relations)
 
 
 def propose_cardinality(text, relations):

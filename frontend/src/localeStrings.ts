@@ -83,10 +83,3 @@ export function isChineseLocale(locale: Locale): boolean {
 export function assistantApiLocale(locale: Locale): Locale {
   return locale
 }
-
-export type DiscoveryLocale = Locale
-
-export function normalizeDiscoveryLocale(locale: string): DiscoveryLocale {
-  if (locale === 'zh-Hant' || locale === 'ja' || locale === 'en') return locale
-  return 'zh'
-}

@@ -354,6 +354,45 @@ class EditAgentTests(unittest.TestCase):
                                spec=copy.deepcopy(SEQ), authenticated=True)
         self.assertEqual(deleted.trace["tools"], ["draft.agent_edit"])
 
+    def test_ordinary_chat_uses_shared_loop_when_rules_do_not_decide(self):
+        from assistant.model import ModelTurn, ToolCall
+        from assistant.chat_loop import SYSTEM
+        fake, _ = scripted(
+            ModelTurn(tool_calls=[ToolCall("1", "web.lookup", {})]),
+            ModelTurn(text="查过了。"),
+        )
+        with patch("assistant.model.chat_with_tools", side_effect=fake), \
+             patch("assistant.tools.web_lookup._wikipedia_summary", return_value=None), \
+             patch("assistant.tools.web_lookup._model_brief_answer", return_value="简述"):
+            result = run_turn("帮我看看这段话有没有问题 xyzzy", surface="welcome",
+                              authenticated=True)
+        self.assertTrue(result.trace.get("chat_loop"))
+        self.assertIn("web.lookup", result.trace["tools"])
+        self.assertIn("需要时调用工具", SYSTEM)
+        self.assertNotIn("不要声称草稿已经改好", SYSTEM)
+        self.assertNotIn("改写句子", SYSTEM)
+
+    def test_model_answer_uses_model_band(self):
+        fake, _ = scripted(ModelTurn(text="可以改成：麻烦您尽快处理。"))
+        with patch("assistant.model.chat_with_tools", side_effect=fake):
+            result = run_turn("帮我把这句话改得更客气一点：请尽快处理。", surface="welcome",
+                              authenticated=True)
+        self.assertEqual(result.band, "model")
+        self.assertIn("麻烦您尽快处理", result.messages[0].text)
+
+    def test_chat_loop_passes_tool_arguments(self):
+        fake, _ = scripted(
+            ModelTurn(tool_calls=[ToolCall("1", "draft.propose_rename", {"oldName": "学生", "newName": "学员"})]),
+            ModelTurn(text="已提出改名。"),
+        )
+        spec = {"entities": [{"name": "学生", "attrs": ["*编号"]}], "relations": []}
+        with patch("assistant.model.chat_with_tools", side_effect=fake):
+            result = run_turn("学生这个称呼我想换一下", surface="workbench", diagram_kind="er",
+                              spec=spec, authenticated=True)
+        self.assertTrue(result.trace.get("chat_loop"))
+        choices = next(edit["choices"] for edit in result.edits if edit["operation"] == "rename")
+        self.assertEqual(choices[0]["newName"], "学员")
+
     def test_step_limit_stops_with_valid_partial_work(self):
         rename = ModelTurn(tool_calls=[ToolCall("x", "rename_node", {"node": "k", "label": "存档"})])
         spin = ModelTurn(tool_calls=[ToolCall("y", "inspect_draft", {})])

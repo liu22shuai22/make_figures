@@ -43,13 +43,19 @@ def propose_delete_attribute(ctx):
     from ..locale_util import copy
     if not ctx.spec:
         return result(copy(ctx.locale, "请先打开 E-R 草稿。", "Open an E-R draft first.", ja="先に E-R の下書きを開いてください。"))
-    if re.search(r"[,，;；]|同时|然后|以及|并删除", ctx.message):
+    from ..tool_args import given_args
+    args = given_args(ctx)
+    structured = bool(args.get("name"))
+    if not structured and re.search(r"[,，;；]|同时|然后|以及|并删除", ctx.message):
         return result(copy(ctx.locale, "请一次只删除一个属性。", "Delete one attribute at a time.", ja="属性は一度に一つだけ削除してください。"))
-    pattern = r"(?:请)?(?:帮我)?(?:删除|移除|去掉)\s*(?:[「“\"]?([^「」“”\"]+?)[」”\"]?的)?(?:属性)?\s*[「“\"]?([^「」“”\"]+?)[」”\"]?(?:属性)?[。！!]?"
-    match = re.fullmatch(pattern, ctx.message.strip())
-    intent = {"owner": (match[1] or "").strip(), "name": match[2].strip()} if match else {}
+    if structured:
+        intent = {"owner": str(args.get("owner") or "").strip(), "name": str(args["name"]).strip()}
+    else:
+        pattern = r"(?:请)?(?:帮我)?(?:删除|移除|去掉)\s*(?:[「“\"]?([^「」“”\"]+?)[」”\"]?的)?(?:属性)?\s*[「“\"]?([^「」“”\"]+?)[」”\"]?(?:属性)?[。！!]?"
+        match = re.fullmatch(pattern, ctx.message.strip())
+        intent = {"owner": (match[1] or "").strip(), "name": match[2].strip()} if match else {}
     choices, reason = resolve_delete_attribute(intent, ctx.spec)
-    if not choices and reason != "primary":
+    if not structured and not choices and reason != "primary":
         try:
             provider, model, key, url = llm_settings()
             reply = llm_chat([{"role": "user", "content": json.dumps({"request": ctx.message, "spec": ctx.spec}, ensure_ascii=False)}],

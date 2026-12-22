@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-Band = Literal["local_faq", "product_tool", "refuse", "open_review", "web_search"]
+Band = Literal["local_faq", "product_tool", "refuse", "open_review", "web_search", "model"]
 Surface = Literal["welcome", "workbench"]
 Locale = Literal["zh", "zh-Hant", "ja", "en"]
 
@@ -19,6 +19,7 @@ class TurnContext:
     spec: dict | None = None
     authenticated: bool = False
     history: list[dict[str, str]] = field(default_factory=list)
+    args: dict[str, Any] = field(default_factory=dict, kw_only=True)
 
 
 @dataclass

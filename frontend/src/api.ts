@@ -56,7 +56,7 @@ export interface ModelReview {
   status: 'local'
 }
 
-export type AssistantBand = 'local_faq' | 'product_tool' | 'refuse' | 'open_review' | 'web_search'
+export type AssistantBand = 'local_faq' | 'product_tool' | 'refuse' | 'open_review' | 'web_search' | 'model'
 
 export interface EditSuggestion {
   version: 1
@@ -65,14 +65,6 @@ export interface EditSuggestion {
   draft_version: string
   diagram_kind: 'er' | 'usecase' | 'sequence'
   choices: Array<import('./assistantEdits').EditChoice | CardinalityChoice>
-}
-
-export interface AssistantApplySpecAction {
-  type: 'apply_spec'
-  diagram_kind: 'er' | 'usecase' | 'sequence'
-  spec: unknown
-  undo_spec: unknown
-  summary?: string
 }
 
 export interface AssistantTurnResult {
@@ -165,7 +157,7 @@ export async function assistantTurn(input: {
   }
   if (
     !body ||
-    !['local_faq', 'product_tool', 'refuse', 'open_review', 'web_search'].includes(body.band) ||
+    !['local_faq', 'product_tool', 'refuse', 'open_review', 'web_search', 'model'].includes(body.band) ||
     !Array.isArray(body.messages) ||
     body.messages.some((item) => !item || item.role !== 'bot' || typeof item.text !== 'string')
   ) {

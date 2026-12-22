@@ -744,7 +744,7 @@
     "loadSample": "Load sample",
     "workbench": "Workbench",
     "backHome": "Home",
-    "greeting": "Hi — I’m Semantic Sand. Product how-tos are local; external concepts use controlled lookup; cardinality uses your active model. Each reply shows its band.",
+    "greeting": "Hi — I’m Semantic Sand. Ask how the product works, or ask me to edit the current diagram. Edits wait for your confirmation before they are applied.",
     "turnFailed": "That turn did not finish. Please try again shortly.",
     "bandLabel": {
       "local_faq": "Local knowledge",
@@ -753,7 +753,6 @@
       "open_review": "Local check",
       "web_search": "Controlled web"
     },
-    "traceTool": "Tool {tool}",
     "traceTopic": "Topic {topic}",
     "traceFollowUp": "Follow-up of {topic}",
     "traceSource": "Source {source}",

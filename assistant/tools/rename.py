@@ -77,10 +77,16 @@ def propose_rename(ctx):
     if not ctx.spec:
         return result(copy(ctx.locale, "请先打开一份草稿。", "Open a draft first.", ja="先に下書きを開いてください。"))
     items = catalog(ctx.spec, ctx.diagram_kind)
-    # Exact, single rename commands are safe to resolve without a model.
-    match = re.fullmatch(r"(?:请)?(?:把|将)?\s*[「『\"“]?([^「」『』\"“”]+?)[」』\"”]?\s*(?:重命名为|改名为|改成|改为)\s*[「『\"“]?([^「」『』\"“”]+?)[」』\"”]?[。！!]?", ctx.message.strip())
-    intent = {"oldName": match[1].strip(), "newName": match[2].strip()} if match else {}
-    if not any(p["oldName"] == intent.get("oldName") for p in items):
+    from ..tool_args import given_args
+    args = given_args(ctx)
+    if args.get("oldName") and args.get("newName"):
+        intent = {key: args[key] for key in ("oldName", "newName", "kind", "owner") if args.get(key)}
+    else:
+        # Exact, single rename commands are safe to resolve without a model.
+        match = re.fullmatch(r"(?:请)?(?:把|将)?\s*[「『\"“]?([^「」『』\"“”]+?)[」』\"”]?\s*(?:重命名为|改名为|改成|改为)\s*[「『\"“]?([^「」『』\"“”]+?)[」』\"”]?[。！!]?", ctx.message.strip())
+        intent = {"oldName": match[1].strip(), "newName": match[2].strip()} if match else {}
+    structured = bool(args.get("oldName") and args.get("newName"))
+    if not structured and not any(p["oldName"] == intent.get("oldName") for p in items):
         try:
             provider, model, key, url = llm_settings()
             reply = llm_chat([{"role": "user", "content": json.dumps({"request": ctx.message, "targets": items}, ensure_ascii=False)}],

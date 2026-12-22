@@ -754,7 +754,6 @@ export type AppCopy = {
       open_review: string
       web_search: string
     }
-    traceTool: (tool: string) => string
     traceTopic: (topic: string) => string
     traceFollowUp: (topic: string) => string
     traceSource: (source: string) => string

@@ -5,11 +5,8 @@ import copy
 import json
 import logging
 
-from request_limits import BusyError
-
 from . import ops, streaming
 from .locale_util import copy as locale_copy, reply_language_instruction
-from .runtime import TurnStopped, check_budget
 from .types import TurnContext, TurnMessage, TurnResult
 
 logger = logging.getLogger(__name__)
@@ -50,7 +47,6 @@ def _history(ctx: TurnContext) -> list[dict]:
 
 def run_edit_agent(ctx: TurnContext) -> TurnResult:
     from er_generator import LLMConfigurationError, LLMError
-    from .model import chat_with_tools
 
     kind = ctx.diagram_kind
 
@@ -72,58 +68,46 @@ def run_edit_agent(ctx: TurnContext) -> TurnResult:
                            language=reply_language_instruction(ctx.locale),
                            draft=json.dumps(draft, ensure_ascii=False))
     tools = _tools(module)
-    messages = _history(ctx) + [{"role": "user", "content": ctx.message}]
+    request = str((ctx.args or {}).get("request") or "").strip() or ctx.message
+    messages = _history(ctx) + [{"role": "user", "content": request}]
     records: list[tuple[str, ops.Applied]] = []
-    steps: list[dict] = []
-    final_text, stop, repairs, invalid = "", "done", 0, ""
+    repairs, invalid = 0, ""
 
-    try:
-        for _ in range(MAX_STEPS):
-            check_budget()
-            turn = chat_with_tools(messages, tools, system=system)
-            messages.append(turn.as_message())
-            if not turn.tool_calls:
-                if records:
-                    try:
-                        module.validate(working)
-                        invalid = ""
-                    except ops.OpError as error:
-                        invalid = str(error)
-                        if repairs < MAX_REPAIRS:
-                            repairs += 1
-                            messages.append({"role": "user", "content":
-                                             f"修改后的草稿没有通过校验：{invalid}。请继续调用工具修正。"})
-                            continue
-                final_text = turn.text.strip()
-                break
-            for call in turn.tool_calls:
-                check_budget()
-                if call.name == INSPECT:
-                    result = {"ok": True, "draft": module.inspect(working)}
-                elif call.name in module.OPS:
-                    try:
-                        applied = ops.apply(kind, working, call.name, call.args)
-                    except ops.OpError as error:
-                        result = {"ok": False, "error": str(error)}
-                    else:
-                        records.append((call.name, applied))
-                        result = {"ok": True, "done": applied.zh}
-                        if call.name == "add_node":
-                            result["id"] = applied.args["id"]
-                        streaming.emit("status", locale_copy(ctx.locale, applied.zh, applied.en))
-                else:
-                    result = {"ok": False, "error": f"没有工具 {call.name}"}
-                steps.append({"tool": call.name, "ok": result["ok"]})
-                messages.append({"role": "tool", "id": call.id, "name": call.name,
-                                 "content": json.dumps(result, ensure_ascii=False)})
-        else:
-            stop = "max_steps"
-    except TurnStopped as stopped:
-        stop = stopped.reason
-    except BusyError:
+    def execute(name: str, args: dict) -> dict:
+        if name == INSPECT:
+            return {"ok": True, "draft": module.inspect(working)}
+        if name not in module.OPS:
+            return {"ok": False, "error": f"没有工具 {name}"}
+        try:
+            applied = ops.apply(kind, working, name, args)
+        except ops.OpError as error:
+            return {"ok": False, "error": str(error)}
+        records.append((name, applied))
+        result = {"ok": True, "done": applied.zh}
+        if name == "add_node":
+            result["id"] = applied.args["id"]
+        streaming.emit("status", locale_copy(ctx.locale, applied.zh, applied.en))
+        return result
+
+    def before_finish(_text: str) -> str | None:
+        nonlocal repairs, invalid
         if not records:
-            raise
-        stop = "busy"
+            return None
+        try:
+            module.validate(working)
+            invalid = ""
+            return None
+        except ops.OpError as error:
+            invalid = str(error)
+            if repairs < MAX_REPAIRS:
+                repairs += 1
+                return f"修改后的草稿没有通过校验：{invalid}。请继续调用工具修正。"
+            return None
+
+    from .tool_loop import run_tool_loop
+    try:
+        outcome = run_tool_loop(messages, tools, system=system, execute=execute,
+                                max_steps=MAX_STEPS, before_finish=before_finish)
     except LLMConfigurationError:
         return reply("请先在 API 平台导入并启用你自己的模型渠道。", "Enable your own model channel on the API platform first.",
                      "API プラットフォームで自分のモデルチャネルを有効にしてください。", error="config")
@@ -132,7 +116,14 @@ def run_edit_agent(ctx: TurnContext) -> TurnResult:
         if not records:
             return reply(f"模型调用失败：{error}", f"The model call failed: {error}",
                          f"モデル呼び出しに失敗しました：{error}", error="llm")
+        outcome = None
         stop = "llm"
+        final_text = ""
+        steps = []
+    else:
+        final_text, stop, steps = outcome.text, outcome.stop, outcome.steps
+    if outcome is None:
+        steps = []
 
     if records and (stop != "done" or invalid):
         try:

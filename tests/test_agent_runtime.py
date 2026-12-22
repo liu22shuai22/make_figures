@@ -84,7 +84,7 @@ class AgentRuntimeTests(unittest.TestCase):
             result = run_turn('检查模型', surface='workbench', authenticated=True)
             self.assertIn({'type': 'open_review'}, result.actions)
             self.assertTrue(result.messages)
-            self.assertEqual(result.trace['runtime']['stop_reason'], 'model_limit')
+            self.assertEqual(result.trace['runtime']['stop_reason'], 'done')
         finally:
             current_budget.reset(marker)
             current_scope.reset(scope)

@@ -75,7 +75,30 @@ def _run_sequence(ctx, clauses, steps, start, eligible, record, *, agent_loop: b
     try:
         for request, plan in clauses:
             check_budget()
-            plan = plan or route(request)
+            if plan is None:
+                plan = route(request)
+                if plan is None:
+                    from .chat_loop import run_chat_loop
+                    from .router import can_model_route
+                    result = None
+                    if can_model_route(request):
+                        try:
+                            result = run_chat_loop(request)
+                        except BusyError:
+                            result = None  # fall back to rules when the model slot is busy
+                    if result is not None:
+                        tools_run.extend(result.trace.get("tools") or ["chat.loop"])
+                        for message in result.messages:
+                            message.band, message.trace = result.band, dict(result.trace)
+                        merged.band = result.band
+                        merged.messages.extend(result.messages)
+                        merged.actions.extend(result.actions)
+                        merged.edits.extend(result.edits)
+                        merged.cardinality = result.cardinality or merged.cardinality
+                        merged.trace = {**result.trace, "route_reason": "chat_loop", "routed_by_model": True}
+                        stop_reason = str(result.trace.get("agent_stop") or "done")
+                        break
+                    plan = rule_route(request)
             while True:
                 tool = plan.tool or "scope.refuse"
                 model_route = str(plan.reason).startswith("model:") or plan.reason in {"model", "loop:model"}

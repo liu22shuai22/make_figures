@@ -76,14 +76,21 @@ def propose_link(ctx):
             "Open a use-case draft first.",
             ja="先にユースケース図の下書きを開いてください。",
         ))
+    from ..tool_args import given_args
+    args = given_args(ctx)
+    structured = bool(args.get("actor") and args.get("useCase"))
     add = re.fullmatch(r"(?:请)?让(.+?)参与(.+?)[。！!]?", ctx.message.strip())
     delete = re.fullmatch(r"(?:请)?(?:取消|删除)(.+?)(?:与|和)(.+?)的关联[。！!]?", ctx.message.strip())
     match = add or delete
-    intent = {"operation": "add" if add else "delete", "actor": match[1].strip('「」“”" '), "useCase": match[2].strip('「」“”" ')} if match else {}
+    if structured:
+        intent = {"operation": str(args.get("operation") or "add"), "actor": str(args["actor"]).strip(),
+                  "useCase": str(args["useCase"]).strip()}
+    else:
+        intent = {"operation": "add" if add else "delete", "actor": match[1].strip('「」“”" '), "useCase": match[2].strip('「」“”" ')} if match else {}
     known_actors = [a.get("name") for a in ctx.spec.get("actors", [])]
     known_cases = [c.get("name") for c in ctx.spec.get("useCases", [])]
     # A recognized sentence is not enough: unresolved names need semantic interpretation.
-    if not match or intent.get("actor") not in known_actors or intent.get("useCase") not in known_cases:
+    if not structured and (not match or intent.get("actor") not in known_actors or intent.get("useCase") not in known_cases):
         try:
             p, m, k, url = llm_settings()
             reply = llm_chat([{"role": "user", "content": json.dumps({"request": ctx.message, "spec": ctx.spec}, ensure_ascii=False)}],

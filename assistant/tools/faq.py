@@ -6,8 +6,10 @@ from ..types import TurnContext, TurnMessage, TurnResult
 
 
 def answer_faq(ctx: TurnContext) -> TurnResult:
+    from ..tool_args import given_args
     locale = normalize_locale(ctx.locale)
-    hit = lookup_faq(ctx.message, locale)
+    question = str(given_args(ctx).get("question") or ctx.message)
+    hit = lookup_faq(question, locale)
     if hit:
         return TurnResult(
             band="local_faq",

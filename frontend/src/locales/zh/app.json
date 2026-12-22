@@ -744,7 +744,7 @@
     "loadSample": "载入样例",
     "workbench": "工作台",
     "backHome": "返回首页",
-    "greeting": "你好，我是语义沙。产品用法走本地说明；外部概念可受控外联；改基数等会调用你启用的模型。每条回复会标明执行带。",
+    "greeting": "你好，我是语义沙。可以问产品怎么用，也可以让我改当前这张图。改图会先给你确认，确认后才会写入。",
     "turnFailed": "助手这一轮没有完成，请稍后重试。",
     "bandLabel": {
       "local_faq": "本地知识",
@@ -753,7 +753,6 @@
       "open_review": "本地检查",
       "web_search": "受控外联"
     },
-    "traceTool": "工具 {tool}",
     "traceTopic": "主题 {topic}",
     "traceFollowUp": "承接 {topic}",
     "traceSource": "来源 {source}",

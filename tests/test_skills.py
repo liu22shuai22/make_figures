@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -470,13 +471,17 @@ Use sandbox.exec on scripts/hello.py when asked.
             '{"tool":"finish","args":{"summary":"已改名"}}',
         ]
 
-        def fake_chat(*_args, **_kwargs):
-            return replies.pop(0)
+        from assistant.model import ModelTurn, ToolCall
+
+        def fake_chat(messages, tools, *, system, timeout=40):
+            raw = replies.pop(0)
+            data = json.loads(raw)
+            return ModelTurn(tool_calls=[ToolCall('c', data['tool'], data.get('args') or {})])
 
         marker = current_scope.set(RequestScope('skill-owner'))
         try:
             with patch('er_generator.llm_settings', return_value=('openai', 'test', 'k', 'http://x')), \
-                 patch('er_generator.llm_chat', side_effect=fake_chat), \
+                 patch('assistant.model.chat_with_tools', side_effect=fake_chat), \
                  patch('token_usage.record_usage'):
                 result = run_turn('/skill er-rename-agent', surface='workbench', authenticated=True, spec=spec)
             self.assertEqual(result.trace['tool'], 'skill.agent')
@@ -509,7 +514,7 @@ Use sandbox.exec on scripts/hello.py when asked.
         marker = current_scope.set(RequestScope('skill-owner'))
         try:
             with patch('er_generator.llm_settings', return_value=('openai', 'test', 'k', 'http://x')), \
-                 patch('er_generator.llm_chat', side_effect=LLMError('大模型接口返回错误（HTTP 401）')), \
+                 patch('assistant.model.chat_with_tools', side_effect=LLMError('大模型接口返回错误（HTTP 401）')), \
                  patch('token_usage.record_usage'):
                 result = run_turn('/skill general-writer', surface='welcome', authenticated=True, spec=None)
             self.assertEqual(result.trace['tool'], 'skill.agent')
@@ -577,8 +582,10 @@ You are a concise study coach. Give a short plan.
         })
         marker = current_scope.set(RequestScope('skill-owner'))
         try:
+            from assistant.model import ModelTurn, ToolCall
             with patch('er_generator.llm_settings', return_value=('openai', 'test', 'k', 'http://x')), \
-                 patch('er_generator.llm_chat', return_value='{"tool":"finish","args":{"summary":"先复习核心概念"}}'), \
+                 patch('assistant.model.chat_with_tools', return_value=ModelTurn(
+                     tool_calls=[ToolCall('c', 'finish', {'summary': '先复习核心概念'})])), \
                  patch('token_usage.record_usage'):
                 result = run_turn('/skill study-coach', surface='welcome', authenticated=True, spec=None)
             self.assertEqual(result.trace['tool'], 'skill.agent')
@@ -610,13 +617,16 @@ You are a concise study coach. Give a short plan.
             '{"tool":"finish","args":{"summary":"done"}}',
         ]
 
-        def fake_chat(*_a, **_k):
-            return replies.pop(0)
+        from assistant.model import ModelTurn, ToolCall
+
+        def fake_chat(messages, tools, *, system, timeout=40):
+            data = json.loads(replies.pop(0))
+            return ModelTurn(tool_calls=[ToolCall('c', data['tool'], data.get('args') or {})])
 
         marker = current_scope.set(RequestScope('skill-owner'))
         try:
             with patch('er_generator.llm_settings', return_value=('openai', 'test', 'k', 'http://x')), \
-                 patch('er_generator.llm_chat', side_effect=fake_chat), \
+                 patch('assistant.model.chat_with_tools', side_effect=fake_chat), \
                  patch('token_usage.record_usage'):
                 result = run_turn(
                     '/skill general-rename',

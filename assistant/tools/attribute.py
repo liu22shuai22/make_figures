@@ -51,17 +51,23 @@ def propose_attribute(ctx):
     from ..locale_util import copy
     if not ctx.spec:
         return result(copy(ctx.locale, "请先打开 E-R 草稿。", "Open an E-R draft first.", ja="先に E-R の下書きを開いてください。"))
-    if re.search(r"[,，;；]|并设置|并添加|同时|然后|以及", ctx.message):
+    from ..tool_args import given_args
+    args = given_args(ctx)
+    structured = bool(args.get("owner") and args.get("name"))
+    if not structured and re.search(r"[,，;；]|并设置|并添加|同时|然后|以及", ctx.message):
         return result(copy(
             ctx.locale,
             "请一次只添加一个属性，并明确是否主键。",
             "Add one attribute at a time and specify whether it is a primary key.",
             ja="属性は一度に一つだけ追加し、主キーかどうかも明示してください。",
         ))
-    match = re.fullmatch(r"(?:请)?(?:给|为)\s*[「“\"]?([^「」“”\"]+?)[」”\"]?\s*(?:添加|增加|新增)\s*(?:一个)?(主键)?(?:属性)?\s*[「“\"]?([^「」“”\"]+?)[」”\"]?[。！!]?", ctx.message.strip())
-    intent = {"owner": match[1].strip(), "name": match[3].strip(), "pk": bool(match[2])} if match else {}
+    if structured:
+        intent = {"owner": str(args["owner"]).strip(), "name": str(args["name"]).strip(), "pk": bool(args.get("pk"))}
+    else:
+        match = re.fullmatch(r"(?:请)?(?:给|为)\s*[「“\"]?([^「」“”\"]+?)[」”\"]?\s*(?:添加|增加|新增)\s*(?:一个)?(主键)?(?:属性)?\s*[「“\"]?([^「」“”\"]+?)[」”\"]?[。！!]?", ctx.message.strip())
+        intent = {"owner": match[1].strip(), "name": match[3].strip(), "pk": bool(match[2])} if match else {}
     owners = [item.get("name") for key in ("entities", "relations") for item in ctx.spec.get(key, [])]
-    if intent.get("owner") not in owners:
+    if not structured and intent.get("owner") not in owners:
         try:
             provider, model, key, url = llm_settings()
             reply = llm_chat([{"role": "user", "content": json.dumps({"request": ctx.message, "spec": ctx.spec}, ensure_ascii=False)}],
