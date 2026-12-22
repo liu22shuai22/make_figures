@@ -39,7 +39,7 @@ CATALOG = {
     "draft.propose_delete_attribute": edit("delete_attribute", {"er"}),
     "draft.propose_link": edit("usecase_link", {"usecase"}),
     "draft.propose_node": edit("usecase_node", {"usecase"}),
-    "draft.agent_edit": ToolDefinition("product_tool", login=True, kinds=frozenset({"flow", "er"}), workbench=True, terminal=True),
+    "draft.agent_edit": ToolDefinition("product_tool", login=True, kinds=frozenset({"flow", "er", "usecase"}), workbench=True, terminal=True),
 }
 
 AGENT_EDIT_KINDS = CATALOG["draft.agent_edit"].kinds

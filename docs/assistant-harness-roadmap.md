@@ -320,9 +320,14 @@ DSH 的 Creator 模式（在对话里生成插件）对应为：在对话里生�
 - 前端：流程图页绑定助手（`workbench` 变体），确认卡逐条勾选并联动依赖，全选直接用服务端结果，部分勾选走重放接口；一步撤销；节点集合变化时清手动坐标。
 - 测试：`tests/test_agent_edit.py`（脚本化假模型）、`frontend/src/assistantChangeset.test.ts`。
 
-### 第一阶段 · E-R（已落地，未提交）
+### 第一阶段 · E-R（已落地）
 
 - `assistant/ops/er.py`：实体、属性、主键、联系、基数、标题的纯函数操作；校验复用 `normalize_spec` 与 `validate_web_spec`。
 - E-R 工作台上，单步改名 / 加属性 / 删属性 / 改基数仍走原来的确认卡；多步，或改动实体、联系本身的请求，交给 `draft.agent_edit`，确认卡与撤销和流程图相同。
 
-尚未做：用例 / 时序 ops 与迁移、旧 `loop.py` 与 Skill Agent 合并到统一循环、普通对话（非流程图）预算上调、E-R 真实渠道验收。
+### 第一阶段 · 用例图（已落地，未提交）
+
+- `assistant/ops/usecase.py`：参与者、用例、关联、包含 / 扩展 / 泛化、系统边界与标题；校验复用 `normalize_usecase_spec` 与 `validate_usecase_workflow`。
+- 单步新增节点、改关联、改名仍走原来的确认卡；多步，或涉及依赖的请求，交给 `draft.agent_edit`。
+
+尚未做：时序 ops 与迁移、旧 `loop.py` 与 Skill Agent 合并到统一循环、普通对话预算上调、E-R 与用例图真实渠道验收。

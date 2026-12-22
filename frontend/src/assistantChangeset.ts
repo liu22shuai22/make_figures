@@ -1,6 +1,7 @@
 import { asFlowSpec, type FlowSpec } from './flowSpec'
 import { parseSpec } from './spec'
-import type { SpecDraft } from './types'
+import { parseUseCaseSpec } from './usecaseSpec'
+import type { SpecDraft, UseCaseSpecDraft } from './types'
 
 export interface ChangesetOp {
   id: string
@@ -12,7 +13,7 @@ export interface ChangesetOp {
 }
 
 export interface Changeset {
-  kind: 'flow' | 'er'
+  kind: 'flow' | 'er' | 'usecase'
   ops: ChangesetOp[]
   spec: FlowSpec | Record<string, unknown>
 }
@@ -26,7 +27,7 @@ function isOp(value: unknown): value is ChangesetOp {
 }
 
 export function readChangeset(action: { type: string; diagram_kind?: string; spec?: unknown; ops?: unknown }): Changeset | null {
-  if (action.type !== 'changeset' || (action.diagram_kind !== 'flow' && action.diagram_kind !== 'er')) return null
+  if (action.type !== 'changeset' || !['flow', 'er', 'usecase'].includes(action.diagram_kind ?? '')) return null
   if (!Array.isArray(action.ops) || !action.ops.length || !action.ops.every(isOp)) return null
   const ids = new Set(action.ops.map(op => op.id))
   if (ids.size !== action.ops.length || action.ops.some(op => op.dependsOn.some(dep => !ids.has(dep)))) return null
@@ -34,10 +35,9 @@ export function readChangeset(action: { type: string; diagram_kind?: string; spe
     const spec = asFlowSpec(action.spec)
     return spec ? { kind: 'flow', ops: action.ops, spec } : null
   }
-  const parsed = parseSpec(action.spec)
-  return parsed.ok && action.spec && typeof action.spec === 'object'
-    ? { kind: 'er', ops: action.ops, spec: action.spec as Record<string, unknown> }
-    : null
+  if (!action.spec || typeof action.spec !== 'object') return null
+  const parsed = action.diagram_kind === 'er' ? parseSpec(action.spec) : parseUseCaseSpec(action.spec)
+  return parsed.ok ? { kind: action.diagram_kind as 'er' | 'usecase', ops: action.ops, spec: action.spec as Record<string, unknown> } : null
 }
 
 /** Ticking an op also ticks what it depends on; unticking also unticks what depends on it. */
@@ -97,4 +97,32 @@ export function erDraftFromSpec(source: SpecDraft, raw: unknown): SpecDraft | nu
     return { ...relation, id: prev.id, attrs: relation.attrs.map(attr => ({ ...attr, id: attrs.get(attr.name.trim()) ?? attr.id })) }
   })
   return { title: parsed.spec.title || source.title, entities, relations }
+}
+
+/** Keep actor and use-case ids for unchanged names so manual layout survives. */
+export function useCaseDraftFromSpec(source: UseCaseSpecDraft, raw: unknown): UseCaseSpecDraft | null {
+  const parsed = parseUseCaseSpec(raw)
+  if (!parsed.ok) return null
+  const actorsByName = new Map(source.actors.map(actor => [actor.name.trim(), actor.id]))
+  const casesByName = new Map(source.useCases.map(item => [item.name.trim(), item.id]))
+  const actors = parsed.spec.actors.map(actor => ({ ...actor, id: actorsByName.get(actor.name.trim()) ?? actor.id }))
+  const useCases = parsed.spec.useCases.map(item => ({ ...item, id: casesByName.get(item.name.trim()) ?? item.id }))
+  const actorId = new Map(parsed.spec.actors.map((actor, index) => [actor.id, actors[index].id]))
+  const caseId = new Map(parsed.spec.useCases.map((item, index) => [item.id, useCases[index].id]))
+  const links = parsed.spec.links.map(link => {
+    const next = { ...link, actorId: actorId.get(link.actorId) ?? link.actorId, useCaseId: caseId.get(link.useCaseId) ?? link.useCaseId }
+    const prev = source.links.find(old => old.actorId === next.actorId && old.useCaseId === next.useCaseId)
+    return prev ? { ...next, id: prev.id } : next
+  })
+  const dependencies = parsed.spec.dependencies.map(dep => {
+    const next = { ...dep, fromId: caseId.get(dep.fromId) ?? dep.fromId, toId: caseId.get(dep.toId) ?? dep.toId }
+    const prev = source.dependencies.find(old => old.kind === next.kind && old.fromId === next.fromId && old.toId === next.toId)
+    return prev ? { ...next, id: prev.id } : next
+  })
+  return {
+    ...parsed.spec,
+    title: parsed.spec.title || source.title,
+    system: parsed.spec.system || source.system,
+    actors, useCases, links, dependencies,
+  }
 }

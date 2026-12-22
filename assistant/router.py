@@ -48,7 +48,7 @@ def route(ctx: TurnContext) -> RoutePlan:
 
 # FAQ keys such as 开始 / 流程 / 登录 are also common node names, so edit wording must win over them.
 _AGENT_EDIT_RE = re.compile(
-    r"加|删|连|插入|去掉|移除|改成|改为|修改|改名|换成|重命名|回到|指向|接到|拆|合并|"
+    r"加|增|删|连|插入|去掉|移除|取消|改成|改为|修改|改名|换成|重命名|回到|指向|接到|拆|合并|"
     r"\b(?:add|remove|delete|rename|connect|insert|link|change|replace|move)\b",
     re.I,
 )
@@ -68,10 +68,15 @@ def agent_plan(ctx: TurnContext) -> RoutePlan | None:
     # Flowcharts have no older edit tools, so every remaining message goes to the editor.
     if ctx.diagram_kind == "flow":
         return RoutePlan("product_tool", "draft.agent_edit", "agent_kind")
-    # E-R: a single clear command keeps the old one-step card; anything broader goes to the editor.
-    broad = _MULTI_EDIT_RE.search(ctx.message) or re.search(r"实体|联系", ctx.message)
+    # E-R and use case: a single clear command keeps the old one-step card; anything broader goes to the editor.
+    words = r"实体|联系" if ctx.diagram_kind == "er" else r"包含|扩展|泛化|include|extend|generalize|依赖"
+    broad = _MULTI_EDIT_RE.search(ctx.message) or re.search(words, ctx.message, re.I)
     if forced is not None and forced.tool.startswith("draft.propose_") and not broad:
-        return None
+        # Use-case drafts have no attributes; a delete aimed at an actor or use case belongs to the editor.
+        stray_delete = (ctx.diagram_kind == "usecase" and forced.tool == "draft.propose_delete_attribute"
+                        and re.search(r"参与者|用例", ctx.message))
+        if not stray_delete:
+            return None
     if editish:
         return RoutePlan("product_tool", "draft.agent_edit", "agent_kind")
     return None

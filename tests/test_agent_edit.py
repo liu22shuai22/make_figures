@@ -144,6 +144,51 @@ class ErOpsTests(unittest.TestCase):
         self.assertEqual(caught.exception.status_code, 422)
 
 
+UC = {
+    "kind": "usecase", "title": "图书借阅", "system": "图书借阅",
+    "actors": [{"name": "读者", "kind": "primary"}],
+    "useCases": [{"name": "借书"}, {"name": "还书"}],
+    "links": [{"actor": "读者", "useCase": "借书"}, {"actor": "读者", "useCase": "还书"}],
+    "dependencies": [],
+}
+
+ADD_REVIEW = [
+    ToolCall("1", "add_usecase", {"name": "续借审查"}),
+    ToolCall("2", "add_dependency", {"kind": "extend", "from": "续借审查", "to": "借书"}),
+]
+
+
+class UseCaseOpsTests(unittest.TestCase):
+    def test_extend_depends_on_new_use_case(self):
+        spec = copy.deepcopy(UC)
+        records = [(call.name, ops.apply("usecase", spec, call.name, call.args)) for call in ADD_REVIEW]
+        ops.usecase.validate(spec)
+        changes = ops.changeset(records)
+        self.assertEqual([c["dependsOn"] for c in changes], [[], ["op1"]])
+        self.assertEqual(ops.replay("usecase", UC, changes), spec)
+
+    def test_rename_updates_links_and_bad_ops_leave_spec(self):
+        spec = copy.deepcopy(UC)
+        ops.apply("usecase", spec, "rename", {"node": "借书", "name": "借阅"})
+        self.assertEqual(spec["links"][0]["useCase"], "借阅")
+        before = copy.deepcopy(spec)
+        for name, args in [("add_actor", {"name": "还书"}), ("unlink", {"actor": "读者", "useCase": "没有"}),
+                           ("add_dependency", {"kind": "include", "from": "借阅", "to": "借阅"})]:
+            with self.assertRaises(ops.OpError):
+                ops.apply("usecase", spec, name, args)
+        self.assertEqual(spec, before)
+        with self.assertRaises(ops.OpError):
+            ops.replay("usecase", UC, [{"op": "add_usecase", "args": {"name": "查询"}}])  # orphan use case
+
+    def test_usecase_changeset_endpoint(self):
+        from api import ChangesetRequest, assistant_changeset
+        ok = assistant_changeset(ChangesetRequest(diagram_kind="usecase", spec=UC, ops=[
+            {"op": "add_actor", "args": {"name": "管理员", "kind": "secondary"}},
+            {"op": "link", "args": {"actor": "管理员", "useCase": "还书"}},
+        ]))
+        self.assertEqual(ok["spec"]["actors"][1], {"name": "管理员", "kind": "secondary"})
+
+
 class EditAgentTests(unittest.TestCase):
     def setUp(self):
         self.marker = current_scope.set(RequestScope("agent-user", CONFIG))
@@ -207,7 +252,7 @@ class EditAgentTests(unittest.TestCase):
         with patch("assistant.model.chat_with_tools", side_effect=AssertionError):
             guest = self.turn("加一个节点", authenticated=False)
             self.assertEqual(guest.trace["blocked"], "auth")
-            other = run_turn("加一个节点", surface="workbench", diagram_kind="usecase", spec={"actors": []})
+            other = run_turn("加一个节点", surface="workbench", diagram_kind="sequence", spec={"participants": []})
             self.assertNotIn("draft.agent_edit", other.trace["tools"])
 
     def test_er_multi_step_edit_and_single_command_stays_on_old_card(self):
@@ -224,6 +269,20 @@ class EditAgentTests(unittest.TestCase):
             single = run_turn("把学生改名为学员", surface="workbench", diagram_kind="er",
                               spec=copy.deepcopy(ER), authenticated=True)
         self.assertEqual(single.trace["tools"], ["draft.propose_rename"])
+
+    def test_usecase_multi_step_and_single_command_stays_on_old_card(self):
+        fake, _ = scripted(ModelTurn(tool_calls=ADD_REVIEW), ModelTurn(text="已加入续借审查。"))
+        with patch("assistant.model.chat_with_tools", side_effect=fake):
+            result = run_turn("新增用例续借审查，并让它扩展借书", surface="workbench",
+                              diagram_kind="usecase", spec=copy.deepcopy(UC), authenticated=True)
+        self.assertEqual(result.trace["tools"], ["draft.agent_edit"])
+        change = next(a for a in result.actions if a["type"] == "changeset")
+        self.assertEqual(change["diagram_kind"], "usecase")
+        ops.usecase.validate(change["spec"])
+        with patch("assistant.model.chat_with_tools", side_effect=AssertionError):
+            single = run_turn("让读者参与还书", surface="workbench", diagram_kind="usecase",
+                              spec=copy.deepcopy(UC), authenticated=True)
+        self.assertEqual(single.trace["tools"], ["draft.propose_link"])
 
     def test_step_limit_stops_with_valid_partial_work(self):
         rename = ModelTurn(tool_calls=[ToolCall("x", "rename_node", {"node": "k", "label": "存档"})])
