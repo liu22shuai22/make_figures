@@ -5,6 +5,7 @@ from request_limits import BusyError
 from assistant.runtime import TurnStopped
 
 import logging
+import re
 
 from .knowledge import lookup_faq
 from .policy import force_plan, has_binary_relation
@@ -14,7 +15,7 @@ from .types import RoutePlan, TurnContext
 
 logger = logging.getLogger(__name__)
 
-from .catalog import CATALOG
+from .catalog import AGENT_EDIT_KINDS, CATALOG
 _BAND_TOOLS = {band: {name for name, tool in CATALOG.items() if tool.band == band}
                for band in {tool.band for tool in CATALOG.values()}}
 
@@ -28,6 +29,9 @@ def route(ctx: TurnContext) -> RoutePlan:
         if skill and skill.get('mode') == 'agent':
             return RoutePlan('product_tool', 'skill.agent', 'installed_skill_agent')
         return RoutePlan('product_tool', 'skill.run', 'installed_skill')
+    agent = agent_plan(ctx)
+    if agent is not None:
+        return agent
     forced = force_plan(ctx)
     # Keep cheap deterministic intents off the model (check / identity / clear edit).
     if forced is not None:
@@ -42,7 +46,30 @@ def route(ctx: TurnContext) -> RoutePlan:
     return rule_route(ctx)
 
 
+# FAQ keys such as 开始 / 流程 / 登录 are also common node names, so edit wording must win over them.
+_AGENT_EDIT_RE = re.compile(
+    r"加|删|连|插入|去掉|移除|改成|改为|修改|改名|换成|重命名|回到|指向|接到|拆|合并|"
+    r"\b(?:add|remove|delete|rename|connect|insert|link|change|replace|move)\b",
+    re.I,
+)
+
+
+def agent_plan(ctx: TurnContext) -> RoutePlan | None:
+    """Kinds with a tool-calling editor send everything except usage and FAQ hits to it."""
+    if ctx.surface != "workbench" or ctx.diagram_kind not in AGENT_EDIT_KINDS:
+        return None
+    forced = force_plan(ctx)
+    if forced is not None and forced.tool in {"usage.explain", "usage.explain_channel"}:
+        return forced
+    if not _AGENT_EDIT_RE.search(ctx.message) and lookup_faq(ctx.message, ctx.locale):
+        return RoutePlan(band="local_faq", tool="faq.answer", reason="knowledge_hit")
+    return RoutePlan("product_tool", "draft.agent_edit", "agent_kind")
+
+
 def rule_route(ctx: TurnContext) -> RoutePlan:
+    agent = agent_plan(ctx)
+    if agent is not None:
+        return agent
     forced = force_plan(ctx)
     if forced is not None:
         return forced

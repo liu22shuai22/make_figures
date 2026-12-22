@@ -123,6 +123,7 @@ function Root() {
   const [paperFocusNonce, setPaperFocusNonce] = useState(0)
   const [reviewRequest, setReviewRequest] = useState<{ nonce: number; token?: string }>()
   const [assistantDraft, setAssistantDraft] = useState<AssistantDraft>()
+  const [flowAssistantDraft, setFlowAssistantDraft] = useState<AssistantDraft>()
   const [assistantTarget, setAssistantTarget] = useState<string>()
   const [selectedKind, setSelectedKind] = useState<{ kind: DiagramKind; nonce: number }>()
   const [workbenchKind, setWorkbenchKind] = useState<DiagramKind>('er')
@@ -232,6 +233,7 @@ function Root() {
       setFlowCommand(null)
       setSelectedKind(undefined)
       setAssistantDraft(undefined)
+      setFlowAssistantDraft(undefined)
     }
   }
 
@@ -326,16 +328,23 @@ function Root() {
           onUsage={() => { setAssistantOpen(false); go(USAGE) }}
           open={assistantOpen}
           onOpenChange={setAssistantOpen}
-          // 仅图工作台绑定草稿；流程图/文稿页若仍传 workbench，会静默改背后的 E-R/用例/时序图
-          workbench={route === WORKBENCH ? assistantDraft : undefined}
+          // 每页只绑定自己的草稿：文稿页不传，避免静默改背后的图
+          workbench={route === WORKBENCH ? assistantDraft : route === FLOW ? flowAssistantDraft : undefined}
           token={auth?.token}
-          variant={route === WORKBENCH ? 'workbench' : 'welcome'}
+          variant={route === WORKBENCH || route === FLOW ? 'workbench' : 'welcome'}
           onPaperUpdated={(paperId) => openPapers(paperId)}
           onStart={() => {
             setAssistantOpen(false)
-            go(WORKBENCH, 'focus')
+            if (route !== FLOW) go(WORKBENCH, 'focus')
           }}
-          onSample={() => go(WORKBENCH, 'sample')}
+          onSample={() => {
+            if (route !== FLOW) {
+              go(WORKBENCH, 'sample')
+              return
+            }
+            nonce.current += 1
+            setFlowCommand({ type: 'sample', nonce: nonce.current })
+          }}
           onOpen={() => go(route === WORKBENCH || route === FLOW || route === PAPERS ? HOME : WORKBENCH)}
           onLocate={(id) => {
             setAssistantOpen(false)
@@ -362,6 +371,7 @@ function Root() {
             onChannel={() => go(API_PLATFORM)}
             onUsage={() => go(USAGE)}
             onPapers={() => openPapers()}
+            onAssistantDraft={setFlowAssistantDraft}
           />
         </div>
         <div hidden={route !== PAPERS}>

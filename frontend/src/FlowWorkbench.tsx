@@ -9,6 +9,8 @@ import { CANVAS_RATIOS, DEFAULT_RENDER_STYLE, type CanvasRatio, type DiagramKind
 
 import { layoutFlowFixed, textWidth, type FlowLayout, type FlowPositions } from './flowLayout'
 import { asFlowSpec, type FlowSpec, type FlowNode, type FlowEdge, type NodeKind } from './flowSpec'
+import { sameNodeIds } from './assistantChangeset'
+import type { AssistantDraft } from './components/ModelAssistant'
 
 const FLOW_LIMITS = { nodes: 32, edges: 64, label: 24, title: 80, describe: 4000 } as const
 
@@ -332,6 +334,7 @@ interface FlowWorkbenchProps {
   onChannel: () => void
   onUsage: () => void
   onPapers?: () => void
+  onAssistantDraft?: (draft: AssistantDraft) => void
 }
 
 export default function FlowWorkbench({
@@ -346,6 +349,7 @@ export default function FlowWorkbench({
   onChannel,
   onUsage,
   onPapers,
+  onAssistantDraft,
 }: FlowWorkbenchProps) {
   const { locale, app: t } = useLocale()
   const kindLabels: Record<NodeKind, string> = t.flow.nodeKinds
@@ -430,6 +434,23 @@ export default function FlowWorkbench({
   flowRef.current = flow
   const countLabelRef = useRef(countLabel)
   countLabelRef.current = countLabel
+
+  const applyAssistantFlow = useCallback((source: FlowSpec, next: FlowSpec) => {
+    if (flowRef.current !== source) return false
+    flowRef.current = next
+    setFlow(next)
+    if (!sameNodeIds(source, next)) {
+      setPositionsById(undefined)
+      setAdjusting(false)
+    }
+    setManualOpen(true)
+    setError(null)
+    return true
+  }, [])
+
+  useEffect(() => {
+    onAssistantDraft?.({ diagramKind: 'flow', flowSpec: flow, issues: [], onLocate: () => {}, applyFlow: applyAssistantFlow })
+  }, [flow, applyAssistantFlow, onAssistantDraft])
 
   const confirmReplaceFlow = (message: string) => {
     if (isEmptyFlow(flowRef.current)) return true

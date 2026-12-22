@@ -24,7 +24,7 @@ from starlette.concurrency import run_in_threadpool
 from fastapi.concurrency import contextmanager_in_threadpool
 from request_scope import RequestScope, current_scope
 from request_limits import admit, acquire_slot, BusyError, RENDER_CAPACITY
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 from token_usage import read_usage, record_usage
 from auth import (
     USERNAME_MAX,
@@ -170,7 +170,7 @@ async def isolate_user_requests(request: Request, call_next):
         kind = ("render" if path in {"/api/render", "/api/render-usecase", "/api/render-sequence"} else
                 "auth" if path in {"/api/auth/login", "/api/auth/register", "/api/auth/email-code"} else
                 "probe" if path in {"/api/providers/probe-gateway", "/api/providers/list-models"} else
-                "assistant" if path == "/api/assistant/turn" or path.startswith('/api/assistant/skills') or path.startswith('/api/assistant/papers') or path.startswith('/api/assistant/artifacts') else None)
+                "assistant" if path in {"/api/assistant/turn", "/api/assistant/changeset"} or path.startswith('/api/assistant/skills') or path.startswith('/api/assistant/papers') or path.startswith('/api/assistant/artifacts') else None)
         if kind:
             # Authentication is always IP-limited: switching bearer tokens must not reset it.
             owner = ("account:" + username) if username and kind != "auth" else ("ip:" + (request.client.host if request.client else "unknown"))
@@ -628,6 +628,31 @@ def _assistant_turn_sync(body: AssistantTurnRequest, authorization: str | None =
 def assistant_traces(username: Annotated[str, Depends(require_render_account)]):
     from assistant.trace_store import recent
     return {"turns": recent(username)}
+
+
+class ChangesetOp(BaseModel):
+    op: Annotated[str, StringConstraints(max_length=40)]
+    args: dict
+
+
+class ChangesetRequest(BaseModel):
+    diagram_kind: str
+    spec: dict
+    ops: Annotated[list[ChangesetOp], Field(min_length=1, max_length=40)]
+
+
+@app.post("/api/assistant/changeset", dependencies=[Depends(require_render_account)])
+def assistant_changeset(body: ChangesetRequest):
+    """Replay the ticked subset of an assistant changeset on the live draft."""
+    from assistant import ops
+
+    if len(render_request_body(body.spec, "png")) > RENDER_REQUEST_LIMIT:
+        raise HTTPException(413, "规格太大")
+    try:
+        spec = ops.replay(body.diagram_kind, body.spec, [item.model_dump() for item in body.ops])
+    except ops.OpError as error:
+        raise HTTPException(422, f"所选改动无法单独应用：{error}") from None
+    return {"spec": spec}
 
 
 @app.get('/api/assistant/skills')

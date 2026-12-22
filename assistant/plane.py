@@ -30,11 +30,16 @@ def run_turn(
         source_text=source_text,
         history=normalize_history(history),
     )
+    from .agent_loop import MAX_STEPS
+    from .catalog import AGENT_EDIT_KINDS
     from .runtime import turn_budget
     from .skill_store import select_skill
     skill = select_skill(ctx) if ctx.spec else None
     if skill and skill.get('mode') == 'agent':
         with turn_budget(seconds=120, max_model_calls=10):
+            return execute_turn(ctx)
+    if ctx.surface == 'workbench' and ctx.diagram_kind in AGENT_EDIT_KINDS:
+        with turn_budget(seconds=60, max_model_calls=MAX_STEPS):
             return execute_turn(ctx)
     with turn_budget(seconds=90 if skill else 26):
         return execute_turn(ctx)

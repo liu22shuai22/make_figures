@@ -826,6 +826,12 @@ export type AppCopy = {
     editDelete: string
     editPk: string
     editNormalAttr: string
+    flowChangesetTitle: string
+    flowChangesetApply: (n: number) => string
+    flowChangesetApplied: (n: number) => string
+    flowChangesetDepends: string
+    flowUndo: string
+    flowReviewHint: string
     reviewAria: string
     localRules: string
     checking: string

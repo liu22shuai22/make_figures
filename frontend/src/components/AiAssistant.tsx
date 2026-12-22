@@ -17,7 +17,9 @@ import { useLocale } from '../LocaleContext'
 import type { Locale } from '../locale'
 import { assistantApiLocale, dateLocaleTag } from '../localeStrings'
 import { buildCardinalityProposal } from '../assistantCardinality'
-import { ApiError, assistantRecords, assistantTurn, type AssistantBand, type AssistantRecord, type AssistantStep } from '../api'
+import { ApiError, applyAssistantChangeset, assistantRecords, assistantTurn, type AssistantBand, type AssistantRecord, type AssistantStep } from '../api'
+import { opLabel, readChangeset, toggleOp, type Changeset } from '../assistantChangeset'
+import { asFlowSpec, type FlowSpec } from '../flowSpec'
 import { apiUrl } from '../apiBase'
 import { downloadBytes, safeFileName } from '../download'
 import { toJsonSpec } from '../spec'
@@ -290,12 +292,16 @@ export default function AiAssistant({
   const [renameChoices, setEditChoices] = useState<EditPlan[]>([])
   const [renamePlan, setEditPlan] = useState<EditPlan>()
   const [renameUndo, setRenameUndo] = useState<EditPlan>()
+  const [changeset, setChangeset] = useState<{ source: FlowSpec; data: Changeset; selected: Set<string> }>()
+  const [flowUndo, setFlowUndo] = useState<{ before: FlowSpec; after: FlowSpec }>()
   useEffect(() => {
     setProposal(undefined)
     setChoices([])
     setEditChoices([])
     setEditPlan(undefined)
     setRenameUndo(undefined)
+    setChangeset(undefined)
+    setFlowUndo(undefined)
   }, [variant, workbench?.diagramKind])
   const [messages, setMessages] = useState<Message[]>(() => [
     { id: nextId(), role: 'bot', text: a.greeting },
@@ -484,10 +490,12 @@ export default function AiAssistant({
     setBusy(true)
     setEditChoices([])
     setEditPlan(undefined)
+    setChangeset(undefined)
     try {
       const erDraft = variant === 'workbench' && workbench?.applyCardinality ? workbench.spec : undefined
       const kind = variant === 'workbench' ? workbench?.diagramKind ?? 'er' : 'er'
       const editKind = kind === 'usecase' || kind === 'er' || kind === 'sequence' ? kind : null
+      const flowSource = kind === 'flow' ? workbench?.flowSpec : undefined
       const renameSource = variant === 'workbench' && editKind
         ? (editKind === 'usecase'
           ? workbench?.useCaseSpec
@@ -524,8 +532,8 @@ export default function AiAssistant({
         source_text: variant === 'workbench' ? workbench?.sourceText ?? '' : '',
         surface: variant,
         locale: assistantApiLocale(locale),
-        diagram_kind: editKind ?? 'er',
-        spec: turnSpec,
+        diagram_kind: flowSource ? 'flow' : editKind ?? 'er',
+        spec: flowSource ?? turnSpec,
         token,
         history: historyPayload(),
       })
@@ -576,6 +584,11 @@ export default function AiAssistant({
             return next
           })
         }
+      }
+
+      const proposed = flowSource ? turn.actions.map(readChangeset).find(item => item !== null) : undefined
+      if (flowSource && proposed) {
+        setChangeset({ source: flowSource, data: proposed, selected: new Set(proposed.ops.map(op => op.id)) })
       }
 
       const applyAction = turn.actions.find(item => item.type === 'apply_spec')
@@ -701,6 +714,42 @@ export default function AiAssistant({
         )
       } else push('bot', a.editNotApplied)
     } finally { setBusy(false) }
+  }
+
+  const applyChangeset = async () => {
+    if (!changeset || busy || !token || !workbench?.applyFlow) return
+    const { source, data, selected } = changeset
+    const chosen = data.ops.filter(op => selected.has(op.id))
+    if (!chosen.length) return
+    if (variant !== 'workbench' || workbench.flowSpec !== source) {
+      setChangeset(undefined)
+      push('bot', a.editStale)
+      return
+    }
+    setBusy(true)
+    try {
+      const next = chosen.length === data.ops.length ? data.spec
+        : asFlowSpec(await applyAssistantChangeset(token, 'flow', source, chosen.map(({ op, args }) => ({ op, args }))))
+      if (!next) throw new ApiError(a.editNotApplied, 'shape')
+      setChangeset(undefined)
+      if (!workbench.applyFlow(source, next)) {
+        push('bot', a.editStale)
+        return
+      }
+      setFlowUndo({ before: source, after: next })
+      push('bot', a.flowChangesetApplied(chosen.length), 'product_tool')
+    } catch (error) {
+      push('bot', error instanceof ApiError ? error.message : a.editNotApplied, 'refuse')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const undoFlow = () => {
+    if (!flowUndo || busy || !workbench?.applyFlow) return
+    setFlowUndo(undefined)
+    if (workbench.applyFlow(flowUndo.after, flowUndo.before)) push('bot', a.editUndone, 'product_tool')
+    else push('bot', a.editStale)
   }
 
   const renameTargetLabel = (target: string) => {
@@ -976,6 +1025,11 @@ export default function AiAssistant({
                   onOpenSkills={token && workbench.sequenceCount ? () => setView('skills') : undefined}
                 />
               ) : null}
+              {variant === 'workbench' && workbench?.diagramKind === 'flow' ? (
+                <section className="ai-review-panel" aria-label={a.reviewAria}>
+                  <p className="ai-review-hint">{a.flowReviewHint}</p>
+                </section>
+              ) : null}
               {variant === 'workbench' && workbench?.spec && workbench.diagramKind !== 'usecase' && workbench.diagramKind !== 'sequence' ? (
                 <ModelAssistant
                   key={token ?? ''}
@@ -1164,6 +1218,64 @@ export default function AiAssistant({
                       onClick={() => void applyRenamePlan(renameUndo, true)}
                     >
                       {editUndoLabel(renameUndo)}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+              {changeset ? (
+                <div className="ai-assist-proposal">
+                  <div className="ai-assist-proposal-head">
+                    <strong>{a.flowChangesetTitle}</strong>
+                  </div>
+                  <ul className="ai-assist-changeset">
+                    {changeset.data.ops.map((op) => (
+                      <li key={op.id}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={changeset.selected.has(op.id)}
+                            disabled={busy}
+                            onChange={(event) => {
+                              const on = event.target.checked
+                              setChangeset((current) => current && {
+                                ...current,
+                                selected: toggleOp(current.data.ops, current.selected, op.id, on),
+                              })
+                            }}
+                          />
+                          <span>{opLabel(op, locale)}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                  {changeset.data.ops.some((op) => op.dependsOn.length) ? (
+                    <p className="ai-assist-proposal-note">{a.flowChangesetDepends}</p>
+                  ) : null}
+                  <div className="ai-skills-actions">
+                    <button
+                      type="button"
+                      className="ai-skills-btn is-primary"
+                      disabled={busy || !token || !changeset.selected.size}
+                      onClick={() => void applyChangeset()}
+                    >
+                      {a.flowChangesetApply(changeset.selected.size)}
+                    </button>
+                    <button
+                      type="button"
+                      className="ai-skills-btn"
+                      disabled={busy}
+                      onClick={() => setChangeset(undefined)}
+                    >
+                      {a.cardinalityCancel}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+              {flowUndo ? (
+                <div className="ai-assist-proposal is-undo">
+                  <div className="ai-skills-actions">
+                    <button type="button" className="ai-skills-btn" disabled={busy} onClick={undoFlow}>
+                      {a.flowUndo}
                     </button>
                   </div>
                 </div>

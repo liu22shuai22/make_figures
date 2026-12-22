@@ -9,6 +9,7 @@ from .types import TurnContext, TurnResult
 from .catalog import CATALOG
 from .proposals import normalize_suggestions
 from .skill_store import execute_skill
+from .agent_loop import run_edit_agent
 
 ToolFn = Callable[[TurnContext], TurnResult]
 
@@ -31,6 +32,7 @@ TOOLS: dict[str, ToolFn] = {
     "draft.propose_node": usecase_node.propose_node,
     "draft.open_review": review.open_review,
     "web.lookup": web_lookup.lookup,
+    "draft.agent_edit": run_edit_agent,
 }
 
 

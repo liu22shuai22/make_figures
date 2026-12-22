@@ -84,6 +84,18 @@
         "string"
       ]
     ],
+    "assistant/flowChangesetApply": [
+      [
+        "n",
+        "number"
+      ]
+    ],
+    "assistant/flowChangesetApplied": [
+      [
+        "n",
+        "number"
+      ]
+    ],
     "assistant/cardinalityChoice": [
       [
         "number",

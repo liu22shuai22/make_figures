@@ -86,6 +86,7 @@ export interface AssistantTurnResult {
     spec?: unknown
     undo_spec?: unknown
     summary?: string
+    ops?: unknown
     paper?: { id: string; title?: string; body?: string; updated_at?: string }
     artifacts?: Array<{ id: string; filename?: string; download_url: string; media_type?: string; bytes?: number }>
   }>
@@ -120,7 +121,7 @@ export async function assistantTurn(input: {
   surface: 'welcome' | 'workbench'
   locale: Locale
   diagram_kind?: string
-  spec?: JsonSpec | UseCaseJsonSpec | SequenceJsonSpec | null
+  spec?: JsonSpec | UseCaseJsonSpec | SequenceJsonSpec | import('./flowSpec').FlowSpec | null
   token?: string
   signal?: AbortSignal
   source_text?: string
@@ -189,6 +190,24 @@ export async function assistantTurn(input: {
     } : body.cardinality ?? null,
     trace: body.trace,
   }
+}
+
+/** Replay the ticked subset of an assistant changeset on the live draft; the server validates the result. */
+export async function applyAssistantChangeset(
+  token: string,
+  diagramKind: string,
+  spec: unknown,
+  ops: Array<{ op: string; args: Record<string, unknown> }>,
+): Promise<unknown> {
+  const result = await postJson('/api/assistant/changeset', { diagram_kind: diagramKind, spec, ops }, {
+    token, timeoutMs: 20_000, timeoutMessage: '应用修改超时，请稍后重试。',
+  })
+  if (!isOk(result.status)) {
+    throw new ApiError(detailToText(detailOf(result.data)) || '暂时无法应用所选修改。', 'http', result.status)
+  }
+  const body = result.data as { spec?: unknown } | null
+  if (!body || !body.spec) throw new ApiError('助手未返回有效的草稿。', 'shape')
+  return body.spec
 }
 
 export interface UseCaseReviewFinding {

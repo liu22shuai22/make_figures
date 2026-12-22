@@ -3,11 +3,12 @@ import { reviewSpec, type ModelReview } from '../api'
 import { toJsonSpec, type Issue } from '../spec'
 import type { SequenceSpecDraft, SpecDraft, UseCaseSpecDraft } from '../types'
 import type { EditDraft } from '../assistantEdits'
+import type { FlowSpec } from '../flowSpec'
 import { useLocale } from '../LocaleContext'
 
 export interface AssistantDraft {
   sourceText?: string
-  diagramKind?: 'er' | 'usecase' | 'sequence'
+  diagramKind?: 'er' | 'usecase' | 'sequence' | 'flow'
   useCaseCount?: number
   /** 时序图参与者数量；用于本地结构检查空态文案 */
   sequenceCount?: number
@@ -18,6 +19,9 @@ export interface AssistantDraft {
   useCaseSpec?: UseCaseSpecDraft
   sequenceSpec?: SequenceSpecDraft
   applyRename?: (source: EditDraft, draft: EditDraft, kind: 'er' | 'usecase' | 'sequence') => Promise<boolean>
+  flowSpec?: FlowSpec
+  /** Replace the flow draft only if it is still `source`; returns false when it changed meanwhile. */
+  applyFlow?: (source: FlowSpec, next: FlowSpec) => boolean
 }
 
 interface Props extends AssistantDraft {

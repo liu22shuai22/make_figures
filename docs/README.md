@@ -13,6 +13,7 @@ Many pages below are still Chinese; translate as needed.
 | [Assistant user guide](assistant-user-guide.md) | Rename / attributes / use-case edits, locale replies, acceptance checklist |
 | [Assistant Skills](assistant-skills.md) | Review / general Agent Skills, Claude-minimal SKILL.md, sandbox |
 | [Execution plane](assistant-execution-plane.md) | Routing, tools, permissions, locales, run budgets |
+| [Harness roadmap](assistant-harness-roadmap.md) | Design (not yet built): agent loop, session log, plugins, jobs, MCP, sandboxes |
 | [Fonts](../fonts/README.md) | Server Chinese fonts vs local drag consistency |
 | [Desktop](../desktop/README.md) | Windows app: dev shell, installer, app-data directory, logs |
 | [Security](../SECURITY.md) | Private security reporting |
