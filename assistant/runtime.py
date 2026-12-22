@@ -14,8 +14,8 @@ class TurnStopped(Exception):
 
 @dataclass
 class TurnBudget:
-    deadline: float = field(default_factory=lambda: monotonic() + 26)
-    max_model_calls: int = 3
+    deadline: float = field(default_factory=lambda: monotonic() + 60)
+    max_model_calls: int = 12
     model_calls: int = 0
     cancelled: Event = field(default_factory=Event)
 
@@ -39,7 +39,7 @@ current_budget = ContextVar("assistant_budget", default=None)
 
 
 @contextmanager
-def turn_budget(seconds=26, max_model_calls=3):
+def turn_budget(seconds=60, max_model_calls=12):
     from request_scope import current_scope
     existing = current_budget.get()
     scope = current_scope.get()

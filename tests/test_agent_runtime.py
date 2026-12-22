@@ -24,7 +24,9 @@ class AgentRuntimeTests(unittest.TestCase):
                 self.assertIs(nested, review)
                 self.assertLessEqual(nested.remaining(), 90)
         with turn_budget() as ordinary:
-            self.assertLessEqual(ordinary.remaining(), 26)
+            self.assertLessEqual(ordinary.remaining(), 60)
+            self.assertGreater(ordinary.remaining(), 50)
+            self.assertEqual(ordinary.max_model_calls, 12)
 
     def test_catalog_is_shared_by_access_router_and_loop(self):
         self.assertEqual(set(CATALOG), set(TOOLS))

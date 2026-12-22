@@ -13,7 +13,7 @@ from .types import RoutePlan, TurnContext, TurnResult
 
 logger = logging.getLogger(__name__)
 
-MAX_AGENT_STEPS = 3
+MAX_AGENT_STEPS = 12
 
 # Tools that may run inside the loop (and may be chosen as a continue target).
 from .catalog import CATALOG

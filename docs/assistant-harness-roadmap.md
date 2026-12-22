@@ -335,4 +335,8 @@ DSH 的 Creator 模式（在对话里生成插件）对应为：在对话里生�
 - `assistant/ops/sequence.py`：参与者增删改名和类型、消息增删改和调序、标题；消息按从 1 开始的序号定位，并用当前内容核对。校验复用 `normalize_sequence_spec` 与 `validate_sequence_workflow`。
 - 单步改名仍走原来的确认卡；加消息、删消息、调顺序，以及多步修改，交给 `draft.agent_edit`。确认卡按参与者名称保留原来的位置。
 
-尚未做：旧 `loop.py` 与 Skill Agent 合并到统一循环、普通对话预算上调、E-R 与用例图真实渠道验收。时序图已用真实渠道试过加消息。
+### 第一阶段 · 普通对话预算（已落地）
+
+- 普通回合改为 60 秒、最多 12 步、12 次模型调用。审查 Skill 仍约 90 秒、最多 3 次；Agent Skill 仍约 120 秒。
+
+尚未做：旧 `loop.py` 与 Skill Agent 合并到统一循环、E-R 与用例图真实渠道验收。时序图已用真实渠道试过加消息。

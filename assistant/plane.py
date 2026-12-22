@@ -41,5 +41,6 @@ def run_turn(
     if ctx.surface == 'workbench' and ctx.diagram_kind in AGENT_EDIT_KINDS:
         with turn_budget(seconds=60, max_model_calls=MAX_STEPS):
             return execute_turn(ctx)
-    with turn_budget(seconds=90 if skill else 26):
+    # Review skills keep the older three-call cap; ordinary chat gets the raised budget.
+    with turn_budget(seconds=90 if skill else 60, max_model_calls=3 if skill else 12):
         return execute_turn(ctx)
