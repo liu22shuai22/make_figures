@@ -94,6 +94,56 @@ class FlowOpsTests(unittest.TestCase):
         self.assertEqual(caught.exception.status_code, 422)
 
 
+ER = {
+    "title": "选课",
+    "entities": [
+        {"name": "学生", "attrs": ["*学号", "姓名"]},
+        {"name": "课程", "attrs": ["*课程号", "课程名"]},
+    ],
+    "relations": [{"name": "选修", "entities": ["学生", "课程"], "card": ["m", "n"], "attrs": ["成绩"]}],
+}
+
+ADD_TEACHER = [
+    ToolCall("1", "add_entity", {"name": "教师", "primary_key": "工号", "attributes": ["姓名"]}),
+    ToolCall("2", "add_relation", {"name": "授课", "entities": ["教师", "课程"], "card": ["1", "n"]}),
+]
+
+
+class ErOpsTests(unittest.TestCase):
+    def test_add_entity_and_relation_depend_and_validate(self):
+        spec = copy.deepcopy(ER)
+        records = [(call.name, ops.apply("er", spec, call.name, call.args)) for call in ADD_TEACHER]
+        ops.er.validate(spec)
+        changes = ops.changeset(records)
+        self.assertEqual([c["dependsOn"] for c in changes], [[], ["op1"]])
+        self.assertEqual(spec["entities"][2]["attrs"][0], "*工号")
+        self.assertEqual(ops.replay("er", ER, changes), spec)
+
+    def test_legacy_shape_and_errors_do_not_mutate(self):
+        spec = {"entities": [{"name": "学生", "attrs": [{"name": "学号", "pk": True}]}],
+                "relations": [{"name": "选修", "a": "学生", "b": "学生", "card": "1:n"}]}
+        ops.apply("er", spec, "set_cardinality", {"relation": "选修", "card": ["m", "n"]})
+        self.assertEqual(spec["relations"][0]["card"], ["m", "n"])
+        before = copy.deepcopy(spec)
+        for name, args in [("add_entity", {"name": "学生", "primary_key": "id"}),
+                           ("delete_attribute", {"entity": "学生", "name": "学号"}),
+                           ("add_relation", {"name": "教", "entities": ["学生", "没有"], "card": ["1", "n"]})]:
+            with self.assertRaises(ops.OpError):
+                ops.apply("er", spec, name, args)
+        self.assertEqual(spec, before)
+
+    def test_er_changeset_endpoint(self):
+        from api import ChangesetRequest, assistant_changeset
+        ok = assistant_changeset(ChangesetRequest(diagram_kind="er", spec=ER,
+                                                  ops=[{"op": "rename_entity", "args": {"entity": "学生", "name": "学员"}}]))
+        self.assertEqual(ok["spec"]["entities"][0]["name"], "学员")
+        self.assertEqual(ok["spec"]["relations"][0]["entities"], ["学员", "课程"])
+        with self.assertRaises(HTTPException) as caught:
+            assistant_changeset(ChangesetRequest(diagram_kind="er", spec=ER,
+                                                 ops=[{"op": "delete_attribute", "args": {"entity": "课程", "name": "课程号"}}]))
+        self.assertEqual(caught.exception.status_code, 422)
+
+
 class EditAgentTests(unittest.TestCase):
     def setUp(self):
         self.marker = current_scope.set(RequestScope("agent-user", CONFIG))
@@ -157,8 +207,23 @@ class EditAgentTests(unittest.TestCase):
         with patch("assistant.model.chat_with_tools", side_effect=AssertionError):
             guest = self.turn("加一个节点", authenticated=False)
             self.assertEqual(guest.trace["blocked"], "auth")
-            other = run_turn("加一个节点", surface="workbench", diagram_kind="er", spec={"entities": []})
+            other = run_turn("加一个节点", surface="workbench", diagram_kind="usecase", spec={"actors": []})
             self.assertNotIn("draft.agent_edit", other.trace["tools"])
+
+    def test_er_multi_step_edit_and_single_command_stays_on_old_card(self):
+        fake, _ = scripted(ModelTurn(tool_calls=ADD_TEACHER), ModelTurn(text="已加入教师和授课。"))
+        with patch("assistant.model.chat_with_tools", side_effect=fake):
+            result = run_turn("加一个教师实体，并和课程建立一对多的授课联系", surface="workbench",
+                              diagram_kind="er", spec=copy.deepcopy(ER), authenticated=True)
+        self.assertEqual(result.trace["tools"], ["draft.agent_edit"])
+        change = next(a for a in result.actions if a["type"] == "changeset")
+        self.assertEqual(change["diagram_kind"], "er")
+        self.assertEqual(len(change["ops"]), 2)
+        ops.er.validate(change["spec"])
+        with patch("assistant.model.chat_with_tools", side_effect=AssertionError):
+            single = run_turn("把学生改名为学员", surface="workbench", diagram_kind="er",
+                              spec=copy.deepcopy(ER), authenticated=True)
+        self.assertEqual(single.trace["tools"], ["draft.propose_rename"])
 
     def test_step_limit_stops_with_valid_partial_work(self):
         rename = ModelTurn(tool_calls=[ToolCall("x", "rename_node", {"node": "k", "label": "存档"})])

@@ -2,24 +2,12 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+
+from .base import Applied, OpError, text as _text
 
 NODE_TYPES = ("start", "process", "decision", "end")
 MAX_NODES, MAX_EDGES = 32, 64
 LABEL_MAX, EDGE_LABEL_MAX, TITLE_MAX = 24, 16, 80
-
-
-class OpError(ValueError):
-    pass
-
-
-@dataclass
-class Applied:
-    args: dict
-    zh: str
-    en: str
-    creates: set[str] = field(default_factory=set)
-    refs: set[str] = field(default_factory=set)
 
 
 def _nodes(spec: dict) -> list[dict]:
@@ -34,17 +22,6 @@ def _edges(spec: dict) -> list[dict]:
     if not isinstance(edges, list):
         raise OpError("草稿缺少连线列表")
     return edges
-
-
-def _text(value, limit: int, what: str, *, allow_empty: bool = False) -> str:
-    if not isinstance(value, str):
-        raise OpError(f"{what}必须是文字")
-    text = value.strip()
-    if not text and not allow_empty:
-        raise OpError(f"{what}不能为空")
-    if len(text) > limit or any(ord(ch) < 32 for ch in text):
-        raise OpError(f"{what}最多 {limit} 字且不能含控制字符")
-    return text
 
 
 def _node(spec: dict, ref) -> dict:

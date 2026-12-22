@@ -20,6 +20,8 @@ describe('assistant changeset', () => {
     expect(readChangeset({ type: 'changeset', diagram_kind: 'flow', spec, ops })?.ops).toHaveLength(4)
     expect(readChangeset({ type: 'changeset', diagram_kind: 'flow', spec, ops: [op('op1', ['op9'])] })).toBeNull()
     expect(readChangeset({ type: 'changeset', diagram_kind: 'er', spec, ops })).toBeNull()
+    const er = { title: 't', entities: [{ name: '学生', attrs: ['*学号'] }], relations: [] }
+    expect(readChangeset({ type: 'changeset', diagram_kind: 'er', spec: er, ops })?.kind).toBe('er')
     expect(readChangeset({ type: 'changeset', diagram_kind: 'flow', spec: { nodes: 1 }, ops })).toBeNull()
   })
 

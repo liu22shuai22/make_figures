@@ -18,7 +18,8 @@ import type { Locale } from '../locale'
 import { assistantApiLocale, dateLocaleTag } from '../localeStrings'
 import { buildCardinalityProposal } from '../assistantCardinality'
 import { ApiError, applyAssistantChangeset, assistantRecords, assistantTurn, type AssistantBand, type AssistantRecord, type AssistantStep } from '../api'
-import { opLabel, readChangeset, toggleOp, type Changeset } from '../assistantChangeset'
+import { erDraftFromSpec, opLabel, readChangeset, toggleOp, type Changeset } from '../assistantChangeset'
+import type { SpecDraft } from '../types'
 import { asFlowSpec, type FlowSpec } from '../flowSpec'
 import { apiUrl } from '../apiBase'
 import { downloadBytes, safeFileName } from '../download'
@@ -292,8 +293,11 @@ export default function AiAssistant({
   const [renameChoices, setEditChoices] = useState<EditPlan[]>([])
   const [renamePlan, setEditPlan] = useState<EditPlan>()
   const [renameUndo, setRenameUndo] = useState<EditPlan>()
-  const [changeset, setChangeset] = useState<{ source: FlowSpec; data: Changeset; selected: Set<string> }>()
-  const [flowUndo, setFlowUndo] = useState<{ before: FlowSpec; after: FlowSpec }>()
+  const [changeset, setChangeset] = useState<{ kind: 'flow' | 'er'; source: FlowSpec | SpecDraft; data: Changeset; selected: Set<string> }>()
+  const [flowUndo, setFlowUndo] = useState<
+    | { kind: 'flow'; before: FlowSpec; after: FlowSpec }
+    | { kind: 'er'; before: SpecDraft; after: SpecDraft }
+  >()
   useEffect(() => {
     setProposal(undefined)
     setChoices([])
@@ -586,9 +590,10 @@ export default function AiAssistant({
         }
       }
 
-      const proposed = flowSource ? turn.actions.map(readChangeset).find(item => item !== null) : undefined
-      if (flowSource && proposed) {
-        setChangeset({ source: flowSource, data: proposed, selected: new Set(proposed.ops.map(op => op.id)) })
+      const changeSource = flowSource ?? (kind === 'er' && erDraft && workbench?.applyRename ? erDraft : undefined)
+      const proposed = changeSource ? turn.actions.map(readChangeset).find(item => item !== null) : undefined
+      if (changeSource && proposed && proposed.kind === (flowSource ? 'flow' : 'er')) {
+        setChangeset({ kind: proposed.kind, source: changeSource, data: proposed, selected: new Set(proposed.ops.map(op => op.id)) })
       }
 
       const applyAction = turn.actions.find(item => item.type === 'apply_spec')
@@ -717,26 +722,39 @@ export default function AiAssistant({
   }
 
   const applyChangeset = async () => {
-    if (!changeset || busy || !token || !workbench?.applyFlow) return
-    const { source, data, selected } = changeset
+    if (!changeset || busy || !token) return
+    const { kind, source, data, selected } = changeset
     const chosen = data.ops.filter(op => selected.has(op.id))
     if (!chosen.length) return
-    if (variant !== 'workbench' || workbench.flowSpec !== source) {
+    const live = kind === 'flow' ? workbench?.flowSpec : workbench?.spec
+    if (variant !== 'workbench' || live !== source) {
       setChangeset(undefined)
       push('bot', a.editStale)
       return
     }
     setBusy(true)
     try {
-      const next = chosen.length === data.ops.length ? data.spec
-        : asFlowSpec(await applyAssistantChangeset(token, 'flow', source, chosen.map(({ op, args }) => ({ op, args }))))
-      if (!next) throw new ApiError(a.editNotApplied, 'shape')
+      const payload = kind === 'flow' ? source : toJsonSpec(source as SpecDraft)
+      const raw = chosen.length === data.ops.length ? data.spec
+        : await applyAssistantChangeset(token, kind, payload, chosen.map(({ op, args }) => ({ op, args })))
       setChangeset(undefined)
-      if (!workbench.applyFlow(source, next)) {
-        push('bot', a.editStale)
-        return
+      if (kind === 'flow') {
+        const next = asFlowSpec(raw)
+        if (!next || !workbench?.applyFlow) throw new ApiError(a.editNotApplied, 'shape')
+        if (!workbench.applyFlow(source as FlowSpec, next)) {
+          push('bot', a.editStale)
+          return
+        }
+        setFlowUndo({ kind: 'flow', before: source as FlowSpec, after: next })
+      } else {
+        const next = erDraftFromSpec(source as SpecDraft, raw)
+        if (!next || !workbench?.applyRename) throw new ApiError(a.editNotApplied, 'shape')
+        if (!await workbench.applyRename(source as SpecDraft, next, 'er')) {
+          push('bot', a.editStale)
+          return
+        }
+        setFlowUndo({ kind: 'er', before: source as SpecDraft, after: next })
       }
-      setFlowUndo({ before: source, after: next })
       push('bot', a.flowChangesetApplied(chosen.length), 'product_tool')
     } catch (error) {
       push('bot', error instanceof ApiError ? error.message : a.editNotApplied, 'refuse')
@@ -746,10 +764,18 @@ export default function AiAssistant({
   }
 
   const undoFlow = () => {
-    if (!flowUndo || busy || !workbench?.applyFlow) return
+    if (!flowUndo || busy) return
     setFlowUndo(undefined)
-    if (workbench.applyFlow(flowUndo.after, flowUndo.before)) push('bot', a.editUndone, 'product_tool')
-    else push('bot', a.editStale)
+    if (flowUndo.kind === 'flow') {
+      if (!workbench?.applyFlow) return
+      if (workbench.applyFlow(flowUndo.after, flowUndo.before)) push('bot', a.editUndone, 'product_tool')
+      else push('bot', a.editStale)
+      return
+    }
+    if (!workbench?.applyRename) return
+    void workbench.applyRename(flowUndo.after, flowUndo.before, 'er').then((ok) => {
+      push('bot', ok ? a.editUndone : a.editStale, 'product_tool')
+    })
   }
 
   const renameTargetLabel = (target: string) => {

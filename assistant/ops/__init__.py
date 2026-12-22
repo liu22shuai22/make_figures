@@ -6,10 +6,10 @@ import hashlib
 import json
 from types import ModuleType
 
-from . import flow
-from .flow import OpError
+from . import er, flow
+from .base import Applied, OpError
 
-MODULES: dict[str, ModuleType] = {"flow": flow}
+MODULES: dict[str, ModuleType] = {"flow": flow, "er": er}
 MAX_CHANGESET_OPS = 40
 
 
@@ -25,7 +25,7 @@ def draft_version(spec) -> str:
                                      separators=(",", ":")).encode()).hexdigest()
 
 
-def apply(kind: str, spec: dict, name: str, args) -> flow.Applied:
+def apply(kind: str, spec: dict, name: str, args) -> Applied:
     entry = module(kind).OPS.get(name)
     if entry is None:
         raise OpError(f"未知操作 {name}")
@@ -34,7 +34,7 @@ def apply(kind: str, spec: dict, name: str, args) -> flow.Applied:
     return entry[0](spec, args)
 
 
-def changeset(records: list[tuple[str, flow.Applied]]) -> list[dict]:
+def changeset(records: list[tuple[str, Applied]]) -> list[dict]:
     """Number ops and link each one to the earlier ops that created what it touches."""
     out: list[dict] = []
     creator: dict[str, str] = {}

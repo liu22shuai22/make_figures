@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 MAX_STEPS = 12
 MAX_REPAIRS = 2
 INSPECT = "inspect_draft"
-_KIND_ZH = {"flow": "流程图"}
+_KIND_ZH = {"flow": "流程图", "er": "E-R 图"}
 
 SYSTEM = """你是 Semantic Sand「语义沙」的{kind}编辑助手，用户正在工作台编辑一张{kind}。
 你通过调用工具修改草稿的工作副本。全部修改会汇总成一张确认卡，用户逐条勾选确认后才会写入草稿。
@@ -73,7 +73,7 @@ def run_edit_agent(ctx: TurnContext) -> TurnResult:
                            draft=json.dumps(draft, ensure_ascii=False))
     tools = _tools(module)
     messages = _history(ctx) + [{"role": "user", "content": ctx.message}]
-    records: list[tuple[str, ops.flow.Applied]] = []
+    records: list[tuple[str, ops.Applied]] = []
     steps: list[dict] = []
     final_text, stop, repairs, invalid = "", "done", 0, ""
 

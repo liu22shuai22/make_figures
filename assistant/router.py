@@ -8,7 +8,7 @@ import logging
 import re
 
 from .knowledge import lookup_faq
-from .policy import force_plan, has_binary_relation
+from .policy import force_plan, has_binary_relation, is_edit_intent
 from .registry import TOOLS
 from .skills.router_prompt import ROUTER_SYSTEM, router_user_payload
 from .types import RoutePlan, TurnContext
@@ -52,18 +52,29 @@ _AGENT_EDIT_RE = re.compile(
     r"\b(?:add|remove|delete|rename|connect|insert|link|change|replace|move)\b",
     re.I,
 )
+_MULTI_EDIT_RE = re.compile(r"并且|并|同时|然后|以及|之后|接着|再|\band\b|\bthen\b", re.I)
 
 
 def agent_plan(ctx: TurnContext) -> RoutePlan | None:
-    """Kinds with a tool-calling editor send everything except usage and FAQ hits to it."""
+    """Kinds with a tool-calling editor send edits to it; questions keep their old routes."""
     if ctx.surface != "workbench" or ctx.diagram_kind not in AGENT_EDIT_KINDS:
         return None
     forced = force_plan(ctx)
-    if forced is not None and forced.tool in {"usage.explain", "usage.explain_channel"}:
+    if forced is not None and forced.tool in {"usage.explain", "usage.explain_channel", "draft.open_review"}:
         return forced
-    if not _AGENT_EDIT_RE.search(ctx.message) and lookup_faq(ctx.message, ctx.locale):
+    editish = bool(_AGENT_EDIT_RE.search(ctx.message) or is_edit_intent(ctx.message))
+    if not editish and lookup_faq(ctx.message, ctx.locale):
         return RoutePlan(band="local_faq", tool="faq.answer", reason="knowledge_hit")
-    return RoutePlan("product_tool", "draft.agent_edit", "agent_kind")
+    # Flowcharts have no older edit tools, so every remaining message goes to the editor.
+    if ctx.diagram_kind == "flow":
+        return RoutePlan("product_tool", "draft.agent_edit", "agent_kind")
+    # E-R: a single clear command keeps the old one-step card; anything broader goes to the editor.
+    broad = _MULTI_EDIT_RE.search(ctx.message) or re.search(r"实体|联系", ctx.message)
+    if forced is not None and forced.tool.startswith("draft.propose_") and not broad:
+        return None
+    if editish:
+        return RoutePlan("product_tool", "draft.agent_edit", "agent_kind")
+    return None
 
 
 def rule_route(ctx: TurnContext) -> RoutePlan:
