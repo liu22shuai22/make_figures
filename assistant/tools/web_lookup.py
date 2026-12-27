@@ -378,14 +378,14 @@ def _model_brief_answer(query: str, locale: Locale) -> str | None:
     # Soft path only: BusyError must not 429 the whole assistant turn.
     try:
         from er_generator import llm_chat, llm_settings
-        from llm_providers import apply_active_to_environ, active_provider
+        from llm_providers import apply_active_to_environ, provider_for_role
         from token_usage import record_usage
     except Exception:  # noqa: BLE001
         return None
 
     entry = None
     try:
-        entry = active_provider()
+        entry = provider_for_role("main")
     except Exception:  # noqa: BLE001
         entry = None
     if not entry or not str(entry.get("api_key") or "").strip() or not str(entry.get("model") or "").strip():
@@ -393,7 +393,7 @@ def _model_brief_answer(query: str, locale: Locale) -> str | None:
 
     apply_active_to_environ()
     try:
-        provider, model, key, base_url = llm_settings()
+        provider, model, key, base_url = llm_settings(role="main")
     except Exception:  # noqa: BLE001
         return None
 

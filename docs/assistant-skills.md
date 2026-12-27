@@ -14,7 +14,7 @@
 2. 助手 →「技能」：安装内置审查包，或导入 `.md` / `.zip`。
 3. 点「使用」或输入 `/skill <id>` / 触发词。
 4. 通用 Agent 在欢迎页也可运行；改图仅在工作台有草稿时生效，并可一步撤销。
-5. 脚本执行需要 Docker；默认 `--network=none`。可选科研镜像见下文。
+5. 脚本在沙箱中执行：有 Docker 时用 Docker，否则用本机沙箱。默认禁网。可选科研镜像见下文。
 
 ## 最小可安装示例（Claude 风格）
 
@@ -67,7 +67,7 @@ zip 允许：`SKILL.md`、`scripts/`、`assets/`、`references/`、`agents/`（`
 |------|------|
 | `paper.*` | 文稿读写 |
 | `skill.list_references` / `skill.read_reference` | 列/读 `references/`、`agents/` |
-| `sandbox.exec` | Docker 沙箱；产物写 `out/` |
+| `sandbox.exec` | 沙箱执行；产物写 `out/` |
 | `lit.fetch` | 需 `permissions.network` |
 | `finish` | 结束 |
 

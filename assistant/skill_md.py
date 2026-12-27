@@ -6,6 +6,7 @@ import re
 import zipfile
 from typing import Any
 
+from .limits import SKILL_MD_BYTES_MAX, SKILL_ZIP_BYTES_MAX
 from .skill_package import SkillPackage
 
 _KNOWN = frozenset({
@@ -17,12 +18,12 @@ _KNOWN = frozenset({
 _DIAGRAM = {'er', 'usecase', 'sequence'}
 _GENERAL_KIND = {'any', '*', 'general', 'all', 'none'}
 _ID_RE = re.compile(r'^[a-z][a-z0-9-]{2,63}$')
-_MAX_ZIP_BYTES = 12_000_000  # GitHub monorepo zip of academic skills
+_MAX_ZIP_BYTES = SKILL_ZIP_BYTES_MAX
 _MAX_ZIP_FILES = 320  # per skill tree
 _MAX_SKILL_FILES = 320
 _MAX_ZIP_FILES_ARCHIVE = 900  # whole monorepo archive
 _MAX_FILE_BYTES = 1_000_000  # academic packs include ~800KB example media
-_MAX_SKILL_MD_BYTES = 64_000
+_MAX_SKILL_MD_BYTES = SKILL_MD_BYTES_MAX
 _MAX_INSTRUCTIONS = 48_000
 _MAX_DESCRIPTION = 1024
 _MAX_ENTRYPOINTS = 64

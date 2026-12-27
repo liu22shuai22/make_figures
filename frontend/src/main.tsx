@@ -8,6 +8,8 @@ import './styles.css'
 import { applyTheme, readTheme } from './theme'
 import type { Theme } from './theme'
 import { LocaleProvider, useLocale } from './LocaleContext'
+import { readLocale } from './locale'
+import { resolveApp } from './localeBundles'
 import { clearSession, loadSession, logoutSession, verifySession } from './auth'
 import type { AuthSession } from './auth'
 import { AUTH_CHANGE_EVENT, AUTH_STORAGE_KEY } from './brandStorage'
@@ -73,7 +75,7 @@ async function hydrateDesktopApiBase() {
 }
 
 const container = document.getElementById('root')
-if (!container) throw new Error('找不到 #root 挂载点')
+if (!container) throw new Error(resolveApp(readLocale()).shell.rootMountMissing)
 
 const WORKBENCH = '/workbench'
 const FLOW = '/workbench/flow'
@@ -460,6 +462,6 @@ void hydrateDesktopApiBase().then(
     )
   },
   () => {
-    container.textContent = '连不上服务器。请检查网络后关闭窗口重试，并查看应用数据目录中的 startup-error.log。'
+    container.textContent = resolveApp(readLocale()).shell.startupConnectFail
   },
 )

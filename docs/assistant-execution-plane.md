@@ -107,7 +107,7 @@
 
 ## 代码入口
 
-执行面位于 `assistant/plane.py`、`harness.py`、`loop.py`、`policy.py`、`router.py`、`registry.py`、`tools/`、`memory.py` 和 `trace_store.py`。HTTP 接口位于 `api.py`，界面位于 `frontend/src/components/AiAssistant.tsx`。最初四阶段的历史提交为 `5c3920a`。
+执行面位于 `assistant/plane.py`、`harness.py`、`loop.py`、`policy.py`、`router.py`、`registry.py`、`tools/`、`memory.py`、`session_store.py` 与 `session_log.py`（`GET /api/assistant/traces` 读 `recent_turns` 步骤摘要）。HTTP 接口位于 `api.py`，界面位于 `frontend/src/components/AiAssistant.tsx`。最初四阶段的历史提交为 `5c3920a`。
 
 Skill 预算补充：审查 Skill 约 90 秒、最多 3 次模型调用；Agent Skill 约 120 秒且抬高模型调用上限；嵌套调用沿用已有截止时间。普通回合为 60 秒、最多 12 步和 12 次模型调用。模型准入、调用次数与取消检查保持生效。
 

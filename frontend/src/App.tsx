@@ -11,7 +11,7 @@ import WorkbenchTopbar from './components/WorkbenchTopbar'
 import { useLocale } from './LocaleContext'
 import {
   fetchRenderFonts,
-  SAFE_FONT_FALLBACK,
+  safeFontFallback,
   type RenderFontOption,
 } from './api'
 import { type UseCaseReviewOutcome } from './components/UseCaseReviewPanel'
@@ -119,7 +119,7 @@ export default function App({ command, selectedKind, onOpenCompare, onDiagramKin
   const [format, setFormat] = useState<ImageFormat>('png')
   const [renderStyle, setRenderStyle] = useState<RenderStyle>(DEFAULT_RENDER_STYLE)
   // Until /api/fonts returns, only show the safe default — full catalog would advertise missing host fonts (F-02).
-  const [fontOptions, setFontOptions] = useState<RenderFontOption[]>(SAFE_FONT_FALLBACK)
+  const [fontOptions, setFontOptions] = useState<RenderFontOption[]>(() => safeFontFallback())
   const [ratio, setRatio] = useState<CanvasRatio>('auto')
   const [loading, setLoading] = useState(false)
   const [resultByKind, setResultByKind] = useState(() => emptyKindRecord<RenderResult | null>(null))
@@ -381,20 +381,6 @@ export default function App({ command, selectedKind, onOpenCompare, onDiagramKin
     setTab,
   })
 
-  const assistantDraft = useMemo<AssistantDraft>(() => {
-    if (isSequence) return {
-      diagramKind: 'sequence', sequenceSpec: seqSpec, issues: seqIssues, sourceText: sourceByKind.sequence,
-      sequenceCount: seqSpec.participants.length, onLocate: locateSpec, applyRename,
-    }
-    if (isUseCase) return {
-      diagramKind: 'usecase', useCaseSpec: ucSpec, issues: ucIssues, sourceText: sourceByKind.usecase,
-      useCaseCount: ucSpec.useCases.length, onLocate: locateSpec, applyRename,
-    }
-    return { diagramKind: 'er', spec, issues: erIssues, sourceText: sourceByKind.er, onLocate: locateSpec, applyCardinality, applyRename }
-  }, [isSequence, isUseCase, spec, ucSpec, seqSpec, sourceByKind, erIssues, ucIssues, seqIssues, locateSpec, applyCardinality, applyRename])
-
-  useLayoutEffect(() => { onAssistantDraft(assistantDraft) }, [assistantDraft, onAssistantDraft])
-
   const buildDraftSnapshot = useCallback((): WorkbenchDraftSnapshot => ({
     version: WORKBENCH_DRAFT_VERSION,
     updatedAt: Date.now(),
@@ -533,7 +519,7 @@ export default function App({ command, selectedKind, onOpenCompare, onDiagramKin
     writeWorkbenchDraftFields(emptyWorkbenchSnapshot(diagramKind), 'blank')
   }, [diagramKind, writeWorkbenchDraftFields])
 
-  const { draftHint, handleClearLocalDraft } = useWorkbenchDraft({
+  const { draftHint, draftHydrated, handleClearLocalDraft } = useWorkbenchDraft({
     username,
     token,
     active,
@@ -547,6 +533,20 @@ export default function App({ command, selectedKind, onOpenCompare, onDiagramKin
     ucRenderedAt: resultByKind.usecase?.renderedAt,
     seqRenderedAt: resultByKind.sequence?.renderedAt,
   })
+
+  const assistantDraft = useMemo<AssistantDraft>(() => {
+    if (isSequence) return {
+      diagramKind: 'sequence', sequenceSpec: seqSpec, issues: seqIssues, sourceText: sourceByKind.sequence,
+      sequenceCount: seqSpec.participants.length, onLocate: locateSpec, applyRename, draftHydrated,
+    }
+    if (isUseCase) return {
+      diagramKind: 'usecase', useCaseSpec: ucSpec, issues: ucIssues, sourceText: sourceByKind.usecase,
+      useCaseCount: ucSpec.useCases.length, onLocate: locateSpec, applyRename, draftHydrated,
+    }
+    return { diagramKind: 'er', spec, issues: erIssues, sourceText: sourceByKind.er, onLocate: locateSpec, applyCardinality, applyRename, draftHydrated }
+  }, [isSequence, isUseCase, spec, ucSpec, seqSpec, sourceByKind, erIssues, ucIssues, seqIssues, locateSpec, applyCardinality, applyRename, draftHydrated])
+
+  useLayoutEffect(() => { onAssistantDraft(assistantDraft) }, [assistantDraft, onAssistantDraft])
 
   const changeDiagramKind = (kind: DiagramKind) => {
     if (kind === diagramKind) return

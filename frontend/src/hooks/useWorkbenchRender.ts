@@ -12,7 +12,7 @@ import {
   toSequenceJson,
   validateSequenceSpec,
 } from '../sequenceSpec'
-import { signatureOfUseCase, toUseCaseJson, validateUseCaseSpec } from '../usecaseSpec'
+import { keepUseCaseLayout, positionsFromUseCaseLayout, signatureOfUseCase, toUseCaseJson, validateUseCaseSpec } from '../usecaseSpec'
 import type {
   CanvasRatio,
   DiagramKind,
@@ -281,10 +281,14 @@ export function useWorkbenchRender(args: Args) {
     withRenderLock,
   ])
 
+  const sameErDraft = (left: SpecDraft, right: SpecDraft) => left === right || signatureOf(left) === signatureOf(right)
+  const sameUcDraft = (left: UseCaseSpecDraft, right: UseCaseSpecDraft) => left === right || signatureOfUseCase(left) === signatureOfUseCase(right)
+  const sameSeqDraft = (left: SequenceSpecDraft, right: SequenceSpecDraft) => left === right || signatureOfSequence(left) === signatureOfSequence(right)
+
   const applyCardinality = useCallback(async (source: SpecDraft, draft: SpecDraft) => {
-    if (currentSpec.current !== source || busy.generatingRef.current || busy.submitting.current) return false
+    if (!sameErDraft(currentSpec.current, source) || busy.generatingRef.current || busy.submitting.current) return false
     return renderDraft(draft, savedPositions, () => {
-      if (currentSpec.current !== source) return false
+      if (!sameErDraft(currentSpec.current, source)) return false
       setSpec(draft)
       return true
     }, savedRelationPositions)
@@ -454,7 +458,7 @@ export function useWorkbenchRender(args: Args) {
   const applyRename = useCallback(async (source: EditDraft, draft: EditDraft, kind: 'er' | 'usecase' | 'sequence') => {
     if (busy.generatingRef.current || busy.submitting.current || activeDiagram.current !== kind) return false
     if (kind === 'sequence' && 'participants' in source && 'participants' in draft) {
-      if (currentSeqSpec.current !== source) return false
+      if (!sameSeqDraft(currentSeqSpec.current, source)) return false
       const sameNodes = source.participants.length === draft.participants.length
         && draft.participants.every((node) => source.participants.some((old) => old.id === node.id))
       const points = sameNodes && savedSeqPositions
@@ -464,30 +468,38 @@ export function useWorkbenchRender(args: Args) {
           }))
         : undefined
       return renderSequenceDraft(draft, points, () => {
-        if (activeDiagram.current !== 'sequence' || currentSeqSpec.current !== source) return false
+        if (activeDiagram.current !== 'sequence' || !sameSeqDraft(currentSeqSpec.current, source)) return false
         setSeqSpec(draft)
         return true
       })
     }
     if (kind === 'usecase' && 'actors' in source && 'actors' in draft) {
-      if (currentUcSpec.current !== source) return false
+      if (!sameUcDraft(currentUcSpec.current, source)) return false
       const oldNodes = [...source.actors, ...source.useCases]
       const sameNodes = oldNodes.length === draft.actors.length + draft.useCases.length
         && [...draft.actors, ...draft.useCases].every((node) => oldNodes.some((old) => old.id === node.id))
-      const points = sameNodes && savedUcPositions
+      const commit = () => {
+        if (activeDiagram.current !== 'usecase' || !sameUcDraft(currentUcSpec.current, source)) return false
+        setUcSpec(draft)
+        return true
+      }
+      const kept = sameNodes && savedUcPositions
         ? Object.fromEntries([...draft.actors, ...draft.useCases].map((node) => {
             const old = oldNodes.find((item) => item.id === node.id)!
             return [node.name, savedUcPositions[old.name]]
           }))
         : undefined
-      return renderUseCaseDraft(draft, points, () => {
-        if (activeDiagram.current !== 'usecase' || currentUcSpec.current !== source) return false
-        setUcSpec(draft)
-        return true
-      }, sameNodes ? savedUcLabelPositions : undefined)
+      if (kept) return renderUseCaseDraft(draft, kept, commit, savedUcLabelPositions)
+      if (!sameNodes) {
+        const previous = savedUcPositions ?? positionsFromUseCaseLayout(source, ucResult?.layout?.entities)
+        const placed = previous ? keepUseCaseLayout(source, draft, previous) : undefined
+        if (placed && await renderUseCaseDraft(draft, placed, commit)) return true
+        if (!sameUcDraft(currentUcSpec.current, source)) return false
+      }
+      return renderUseCaseDraft(draft, undefined, commit)
     }
     if (kind === 'er' && 'entities' in source && 'entities' in draft) {
-      if (currentSpec.current !== source) return false
+      if (!sameErDraft(currentSpec.current, source)) return false
       const sameNodes = source.entities.length === draft.entities.length
         && draft.entities.every((node) => source.entities.some((old) => old.id === node.id))
       const points = sameNodes && savedPositions
@@ -497,7 +509,7 @@ export function useWorkbenchRender(args: Args) {
           }))
         : undefined
       return renderDraft(draft, points, () => {
-        if (activeDiagram.current !== 'er' || currentSpec.current !== source) return false
+        if (activeDiagram.current !== 'er' || !sameErDraft(currentSpec.current, source)) return false
         setSpec(draft)
         return true
       }, sameNodes ? savedRelationPositions : undefined)
@@ -519,6 +531,7 @@ export function useWorkbenchRender(args: Args) {
     setSpec,
     setUcSpec,
     setSeqSpec,
+    ucResult,
   ])
 
   const applyRatio = async () => {

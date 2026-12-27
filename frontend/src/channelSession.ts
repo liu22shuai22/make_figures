@@ -22,6 +22,7 @@ export interface BrowserProvider {
 export interface BrowserStore {
   active_id: string | null
   providers: BrowserProvider[]
+  roles?: Record<string, string>
 }
 
 /** 7 天本机记住 · 仅本次标签页 · 刷新即丢 */
@@ -38,7 +39,7 @@ type Envelope = {
 const memoryByUser = new Map<string, BrowserStore>()
 
 function emptyStore(): BrowserStore {
-  return { active_id: null, providers: [] }
+  return { active_id: null, providers: [], roles: {} }
 }
 
 function usernameFor(token: string): string {
@@ -215,6 +216,7 @@ export function channelHeaders(token?: string, all = false): Record<string, stri
     : {
         active_id: stored.active_id,
         providers: stored.providers.filter((item) => item.id === stored.active_id),
+        roles: stored.roles || {},
       }
   const bytes = new TextEncoder().encode(JSON.stringify(store))
   const encoded = btoa(Array.from(bytes, (value) => String.fromCharCode(value)).join(''))

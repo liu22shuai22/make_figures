@@ -315,7 +315,21 @@ def _new_id() -> str:
 
 
 def _empty_store() -> dict:
-    return {"active_id": None, "providers": []}
+    return {"active_id": None, "providers": [], "roles": {}}
+
+
+def _clean_roles(raw, providers: list[dict]) -> dict:
+    from llm_capabilities import ROLES
+
+    ids = {item["id"] for item in providers}
+    roles = {}
+    if not isinstance(raw, dict):
+        return roles
+    for role in ROLES:
+        chosen = _text(raw.get(role))
+        if chosen and chosen in ids:
+            roles[role] = chosen
+    return roles
 
 
 def load_store() -> dict:
@@ -344,7 +358,7 @@ def load_store() -> dict:
     active = _text(data.get("active_id")) or None
     if active and not any(item["id"] == active for item in cleaned):
         active = cleaned[0]["id"] if cleaned else None
-    return {"active_id": active, "providers": cleaned}
+    return {"active_id": active, "providers": cleaned, "roles": _clean_roles(data.get("roles"), cleaned)}
 
 
 def save_store(store: dict) -> None:
@@ -405,6 +419,9 @@ def mask_key(key: str) -> str:
 
 
 def public_provider(entry: dict) -> dict:
+    from llm_capabilities import capabilities
+
+    caps = capabilities(entry)
     return {
         "id": entry["id"],
         "name": entry["name"],
@@ -417,6 +434,12 @@ def public_provider(entry: dict) -> dict:
         "ready": bool(_text(entry.get("api_key")) and _text(entry.get("model")) and (
             entry["kind"] == "anthropic" or _text(entry.get("base_url"))
         )),
+        "capabilities": {
+            "supports_tools": caps["supports_tools"],
+            "supports_thinking": caps["supports_thinking"],
+            "thinking_params": caps["thinking_params"],
+            "context_window": caps["context_window"],
+        },
     }
 
 
@@ -425,6 +448,7 @@ def public_store(store: dict | None = None) -> dict:
     return {
         **({"browser_store": data} if current_scope.get() is not None else {}),
         "active_id": data.get("active_id"),
+        "roles": dict(data.get("roles") or {}),
         "providers": [public_provider(item) for item in data.get("providers") or []],
         "presets": [
             {
@@ -452,6 +476,24 @@ def active_provider(store: dict | None = None) -> dict | None:
     return None
 
 
+def provider_for_role(role: str, store: dict | None = None) -> dict | None:
+    """Role channel if set and still present; otherwise the active channel."""
+    data = store or load_store()
+    chosen = _text((data.get("roles") or {}).get(role))
+    if chosen:
+        for item in data.get("providers") or []:
+            if item["id"] == chosen:
+                return item
+    return active_provider(data)
+
+
+def set_roles(raw: dict | None) -> dict:
+    store = load_store()
+    store["roles"] = _clean_roles(raw or {}, store.get("providers") or [])
+    save_store(store)
+    return public_store(store)
+
+
 def export_bundle(*, include_secrets: bool = False, store: dict | None = None) -> dict:
     """导出可移植渠道包；默认不含明文 Key，适合课堂模板。"""
     data = store or load_store()
@@ -476,6 +518,7 @@ def export_bundle(*, include_secrets: bool = False, store: dict | None = None) -
         "exported_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "include_secrets": bool(include_secrets),
         "active_id": data.get("active_id"),
+        "roles": dict(data.get("roles") or {}),
         "providers": channels,
     }
 
@@ -520,6 +563,11 @@ def import_bundle(payload: Any, *, mode: str = "merge") -> dict:
         store["active_id"] = store["providers"][0]["id"] if store["providers"] else None
     elif not store.get("active_id") and store["providers"]:
         store["active_id"] = store["providers"][0]["id"]
+
+    if "roles" in payload:
+        store["roles"] = _clean_roles(payload.get("roles"), store["providers"])
+    else:
+        store["roles"] = _clean_roles(store.get("roles"), store["providers"])
 
     save_store(store)
     return public_store(store)

@@ -20,6 +20,7 @@ import auth
 import llm_providers as providers
 import token_usage
 import request_limits
+from assistant import session_store
 from request_limits import BusyError, admit
 from request_scope import RequestScope, current_scope
 from model_transport import NoRedirect, validate_endpoint
@@ -56,16 +57,14 @@ class MultiuserTests(unittest.TestCase):
                                     ("添加辅助参与者审核员，关联借书", "actor", "审核员")):
             response = self.client.post("/api/assistant/turn", headers=header(self.a), json={"message": message, "surface": "workbench", "diagram_kind": "usecase", "spec": spec})
             self.assertEqual(response.status_code, 200, response.text)
-            c = response.json()["actions"][0]["choices"][0]
-            self.assertTrue(c["target"].startswith("node:" + kind))
-            draft = json.loads(original)
+            change = response.json()["actions"][0]
+            self.assertEqual(change["type"], "changeset")
+            self.assertEqual(change["diagram_kind"], "usecase")
+            draft = change["spec"]
             if kind == "usecase":
-                draft["useCases"].append({"name": name})
-                draft["links"].append({"actor": c["oldName"], "useCase": name})
+                self.assertIn({"name": name}, draft["useCases"])
             else:
-                self.assertEqual(c["actorKind"], "secondary")
-                draft["actors"].append({"name": name, "kind": c["actorKind"]})
-                draft["links"].append({"actor": name, "useCase": c["oldName"]})
+                self.assertTrue(any(actor["name"] == name and actor.get("kind") == "secondary" for actor in draft["actors"]))
             rendered = self.client.post("/api/render-usecase?format=svg", headers=header(self.a), json=draft)
             self.assertEqual(rendered.status_code, 200, rendered.text[:400])
             self.assertEqual(json.dumps(spec), original)
@@ -97,13 +96,13 @@ class MultiuserTests(unittest.TestCase):
             r = self.client.post("/api/assistant/turn", headers=header(self.a), json={"message": message, "surface": "workbench", "diagram_kind": "usecase", "spec": draft})
             self.assertEqual(r.status_code, 200, r.text)
             return r.json()
-        added = ask("让管理员参与查询库存", spec)["actions"][0]["choices"][0]
-        self.assertEqual(added["target"], "link:add:1:0")
-        updated = json.loads(before)
-        updated["links"].append({"actor": added["oldName"], "useCase": added["newName"]})
+        added = ask("让管理员参与查询库存", spec)["actions"][0]
+        self.assertEqual(added["type"], "changeset")
+        self.assertEqual(added["ops"][0]["op"], "link")
+        updated = added["spec"]
         self.assertEqual(ask("让管理员参与查询库存", updated)["actions"], [])
-        deleted = ask("取消管理员与查询库存的关联", updated)["actions"][0]["choices"][0]
-        self.assertEqual(deleted["target"], "link:delete:1:0")
+        deleted = ask("取消管理员与查询库存的关联", updated)["actions"][0]
+        self.assertEqual(deleted["ops"][0]["op"], "unlink")
         for draft in (updated, spec):
             rendered = self.client.post("/api/render-usecase?format=svg", headers=header(self.a), json=draft)
             self.assertEqual(rendered.status_code, 200, rendered.text[:400])
@@ -138,9 +137,9 @@ class MultiuserTests(unittest.TestCase):
         cancelled = ask("给学生添加取消测试字段", original)
         self.assertTrue(cancelled["actions"])
         self.assertEqual(json.dumps(original, ensure_ascii=False), snapshot)
-        added = ask("给学生添加入学日期", original)["actions"][0]["choices"][0]
-        after_add = json.loads(json.dumps(original))
-        after_add["entities"][0]["attrs"].append(added["newName"])
+        added = ask("给学生添加入学日期", original)["actions"][0]
+        self.assertEqual(added["type"], "changeset")
+        after_add = added["spec"]
         # Real renderer rejects an invalid style. Neither spec nor later requests are poisoned.
         failed = self.client.post("/api/render?format=svg", headers=header(self.a),
                                   json={**after_add, "renderStyle": {"font": "nonexistent", "fontSize": 10.5, "lineWidth": 0.5}})
@@ -148,13 +147,12 @@ class MultiuserTests(unittest.TestCase):
         self.assertEqual(json.dumps(original, ensure_ascii=False), snapshot)
         retried = self.client.post("/api/render?format=svg", headers=header(self.a), json=after_add)
         self.assertEqual(retried.status_code, 200, retried.text[:300])
-        renamed = ask("把学生改名为学员", after_add)["actions"][0]["choices"][0]
-        after_rename = json.loads(json.dumps(after_add))
-        after_rename["entities"][0]["name"] = renamed["newName"]
-        removed = ask("删除学员的入学日期属性", after_rename)["actions"][0]["choices"][0]
-        self.assertEqual(removed["owner"], "学员")
-        after_delete = json.loads(json.dumps(after_rename))
-        after_delete["entities"][0]["attrs"].pop(int(removed["target"].split(":")[-1]))
+        renamed = ask("把学生改名为学员", after_add)["actions"][0]
+        self.assertEqual(renamed["ops"][0]["op"], "rename_entity")
+        after_rename = renamed["spec"]
+        removed = ask("删除学员的入学日期属性", after_rename)["actions"][0]
+        self.assertEqual(removed["ops"][0]["args"]["entity"], "学员")
+        after_delete = removed["spec"]
         for spec in (after_delete, after_rename, original):
             rendered = self.client.post("/api/render?format=svg", headers=header(self.a), json=spec)
             self.assertEqual(rendered.status_code, 200, rendered.text[:300])
@@ -168,9 +166,10 @@ class MultiuserTests(unittest.TestCase):
         response = self.client.post("/api/assistant/turn", headers=header(self.a),
                                     json={"message": "删除姓名属性", "surface": "workbench", "spec": spec})
         self.assertEqual(response.status_code, 200, response.text)
-        choices = response.json()["actions"][0]["choices"]
-        self.assertEqual(len(choices), 2)
-        self.assertEqual({c["owner"] for c in choices}, {"学生", "教师"})
+        action = response.json()["actions"][0]
+        self.assertEqual(action["type"], "edit_choices")
+        self.assertEqual(len(action["choices"]), 2)
+        self.assertEqual({c["ops"][0]["args"]["entity"] for c in action["choices"]}, {"学生", "教师"})
         self.assertEqual(json.dumps(spec), before)
 
     def test_delete_primary_key_is_blocked_and_permissions_checked(self):
@@ -190,10 +189,10 @@ class MultiuserTests(unittest.TestCase):
         response = self.client.post("/api/assistant/turn", headers=header(self.a),
                                     json={"message": "删除学生的入学日期属性", "surface": "workbench", "spec": spec})
         self.assertEqual(response.status_code, 200, response.text)
-        choice = response.json()["actions"][0]["choices"][0]
-        self.assertEqual(choice["target"], "entity:0:attr:2")
-        confirmed = json.loads(json.dumps(spec))
-        confirmed["entities"][0]["attrs"].pop(2)
+        change = response.json()["actions"][0]
+        self.assertEqual(change["type"], "changeset")
+        self.assertEqual(change["ops"][0]["op"], "delete_attribute")
+        confirmed = change["spec"]
         rendered = self.client.post("/api/render?format=svg", headers=header(self.a), json=confirmed)
         self.assertEqual(rendered.status_code, 200, rendered.text[:300])
         restored = self.client.post("/api/render?format=svg", headers=header(self.a), json=spec)
@@ -211,14 +210,16 @@ class MultiuserTests(unittest.TestCase):
         self.assertEqual(resolve_delete_attribute({"owner": "学生", "name": "编号"}, primary), ([], "primary"))
 
     def test_add_attribute_proposal_requires_confirmation_and_preserves_ambiguity(self):
-        spec = {"entities": [{"name": "学生", "attrs": ["*编号"]}],
-                "relations": [{"name": "学生", "attrs": []}]}
+        spec = {"entities": [{"name": "学生", "attrs": ["*编号"]}, {"name": "课程", "attrs": ["*课程号"]}],
+                "relations": [{"name": "学生", "entities": ["学生", "课程"], "card": ["m", "n"], "attrs": []}]}
         response = self.client.post("/api/assistant/turn", headers=header(self.a),
                                     json={"message": "给学生添加入学日期", "surface": "workbench", "spec": spec})
         self.assertEqual(response.status_code, 200, response.text)
-        choices = response.json()["actions"][0]["choices"]
-        self.assertEqual({c["target"] for c in choices}, {"entity:0", "relation:0"})
-        self.assertTrue(all(c["pk"] is False and c["newName"] == "入学日期" for c in choices))
+        action = response.json()["actions"][0]
+        self.assertEqual(action["type"], "edit_choices")
+        owners = {("entity" if "entity" in c["ops"][0]["args"] else "relation") for c in action["choices"]}
+        self.assertEqual(owners, {"entity", "relation"})
+        self.assertTrue(all(c["ops"][0]["args"]["name"] == "入学日期" for c in action["choices"]))
         self.assertEqual(spec["entities"][0]["attrs"], ["*编号"])
 
     def test_add_attribute_rejects_duplicates_limits_and_primary_conflicts(self):
@@ -238,7 +239,9 @@ class MultiuserTests(unittest.TestCase):
         spec = {"entities": [{"name": "学生", "attrs": []}], "relations": []}
         payload = {"message": "给学生添加主键编号", "surface": "workbench", "spec": spec}
         response = self.client.post("/api/assistant/turn", headers=header(self.a), json=payload)
-        self.assertTrue(response.json()["actions"][0]["choices"][0]["pk"])
+        change = response.json()["actions"][0]
+        self.assertEqual([op["op"] for op in change["ops"]], ["add_attribute", "set_primary_key"])
+        self.assertEqual(change["spec"]["entities"][0]["attrs"][0], "*编号")
         guest = self.client.post("/api/assistant/turn", json=payload)
         self.assertEqual(guest.json()["trace"]["blocked"], "auth")
         uc = self.client.post("/api/assistant/turn", headers=header(self.a), json={**payload, "diagram_kind": "usecase"})
@@ -248,9 +251,9 @@ class MultiuserTests(unittest.TestCase):
         spec = {"entities": [{"name": "学生", "attrs": ["*编号", "姓名"]}], "relations": []}
         proposal = self.client.post("/api/assistant/turn", headers=header(self.a),
                                     json={"message": "给学生添加入学日期", "surface": "workbench", "spec": spec})
-        choice = proposal.json()["actions"][0]["choices"][0]
-        confirmed = json.loads(json.dumps(spec))
-        confirmed["entities"][0]["attrs"].append(choice["newName"])
+        change = proposal.json()["actions"][0]
+        self.assertEqual(change["type"], "changeset")
+        confirmed = change["spec"]
         rendered = self.client.post("/api/render?format=svg", headers=header(self.a), json=confirmed)
         self.assertEqual(rendered.status_code, 200, rendered.text[:400])
         self.assertTrue(rendered.json()["overview"]["url"])
@@ -264,18 +267,23 @@ class MultiuserTests(unittest.TestCase):
         response = self.client.post("/api/assistant/turn", headers=header(self.a),
                                     json={"message": "把姓名改名为称呼", "surface": "workbench", "spec": spec})
         self.assertEqual(response.status_code, 200, response.text)
-        choices = response.json()["actions"][0]["choices"]
-        self.assertEqual(len(choices), 2)
-        self.assertEqual({c["owner"] for c in choices}, {"学生", "教师"})
+        action = response.json()["actions"][0]
+        self.assertEqual(action["type"], "edit_choices")
+        self.assertEqual(len(action["choices"]), 2)
+        self.assertEqual({c["ops"][0]["args"]["entity"] for c in action["choices"]}, {"学生", "教师"})
         self.assertEqual(spec, original)
 
     def test_usecase_rename_and_duplicate_protection(self):
         from assistant.tools.rename import catalog, resolve
-        spec = {"actors": [{"name": "读者"}], "useCases": [{"name": "借书"}, {"name": "还书"}]}
+        spec = {"actors": [{"name": "读者"}], "useCases": [{"name": "借书"}, {"name": "还书"}],
+                "links": [{"actor": "读者", "useCase": "借书"}, {"actor": "读者", "useCase": "还书"}]}
         response = self.client.post("/api/assistant/turn", headers=header(self.a),
                                     json={"message": "把借书改名为借阅", "surface": "workbench", "diagram_kind": "usecase", "spec": spec})
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["actions"][0]["choices"][0]["target"], "usecase:0")
+        change = response.json()["actions"][0]
+        self.assertEqual(change["type"], "changeset")
+        self.assertEqual(change["ops"][0]["op"], "rename")
+        self.assertEqual(change["spec"]["useCases"][0]["name"], "借阅")
         self.assertEqual(resolve({"oldName": "借书", "newName": "读者"}, catalog(spec, "usecase")), [])
         guest = self.client.post("/api/assistant/turn", json={"message": "把借书改名为借阅", "surface": "workbench", "diagram_kind": "usecase", "spec": spec})
         self.assertEqual(guest.json()["trace"]["blocked"], "auth")
@@ -286,6 +294,7 @@ class MultiuserTests(unittest.TestCase):
         self.patches = [patch.object(auth, "DB_PATH", root / "auth.sqlite3"),
                         patch.object(token_usage, "DB_PATH", root / "usage.sqlite3"),
                         patch.object(request_limits, "DB_PATH", root / "limits.sqlite3"),
+                        patch.object(session_store, "DB_PATH", root / "sessions.sqlite3"),
                         patch.object(request_limits, "BUSY_WAIT_SECONDS", 0)]
         for change in self.patches:
             change.start()

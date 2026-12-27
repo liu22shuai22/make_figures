@@ -96,6 +96,19 @@ def _run_sequence(ctx, clauses, steps, start, eligible, record, *, agent_loop: b
                         merged.edits.extend(result.edits)
                         merged.cardinality = result.cardinality or merged.cardinality
                         merged.trace = {**result.trace, "route_reason": "chat_loop", "routed_by_model": True}
+                        for item in result.trace.get("agent_steps") or []:
+                            if not isinstance(item, dict):
+                                continue
+                            step = {
+                                "stage": "skill",
+                                "name": str(item.get("tool") or "step"),
+                                "status": "ok" if item.get("ok") else "error",
+                                "startMs": round((perf_counter() - start) * 1000),
+                                "durationMs": int(item.get("durationMs") or 0),
+                            }
+                            if item.get("args"):
+                                step["args"] = str(item["args"])[:160]
+                            steps.append(step)
                         stop_reason = str(result.trace.get("agent_stop") or "done")
                         break
                     plan = rule_route(request)
@@ -126,13 +139,16 @@ def _run_sequence(ctx, clauses, steps, start, eligible, record, *, agent_loop: b
                 for item in result.trace.get("agent_steps") or []:
                     if not isinstance(item, dict):
                         continue
-                    steps.append({
+                    step = {
                         "stage": "skill",
                         "name": str(item.get("tool") or "step"),
                         "status": "ok" if item.get("ok") else "error",
                         "startMs": round((perf_counter() - start) * 1000),
-                        "durationMs": 0,
-                    })
+                        "durationMs": int(item.get("durationMs") or 0),
+                    }
+                    if item.get("args"):
+                        step["args"] = str(item["args"])[:160]
+                    steps.append(step)
                 for message in result.messages:
                     message.band, message.trace = result.band, dict(result.trace)
                 merged.band = result.band

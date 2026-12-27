@@ -654,9 +654,6 @@ export default function Welcome({
         brandSub={t.brandSub}
         githubLabel={t.github}
         loginLabel={t.login}
-        logoutLabel={t.logout}
-        signedInLabel={t.signedIn}
-        apiPlatformLabel={t.apiPlatform}
         workbenchLabel={t.enterWorkbench}
         navLabel={t.topNavLabel}
         nav={[...t.topNav]}

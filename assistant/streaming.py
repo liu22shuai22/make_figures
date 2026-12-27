@@ -76,6 +76,14 @@ def emit(kind, text):
     callback = sink.get()
     if callback and isinstance(text, str) and text:
         callback({'type': kind, 'text': text})
+    if isinstance(text, str) and text:
+        try:
+            from .jobs import current_job, publish
+            job_id = current_job.get()
+            if job_id:
+                publish(job_id, {'type': kind, 'text': text})
+        except Exception:
+            return
 
 
 def review_delta():
@@ -85,7 +93,9 @@ def review_delta():
         if kind == 'reasoning':
             emit('reasoning', text)
             return
-        buffer = (buffer + text)[:64000]
+        from .limits import STREAM_SSE_BUFFER_MAX
+
+        buffer = (buffer + text)[:STREAM_SSE_BUFFER_MAX]
         start = buffer.find('[')
         if start < 0:
             return

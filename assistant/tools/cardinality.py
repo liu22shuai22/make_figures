@@ -113,22 +113,7 @@ def propose_cardinality(ctx: TurnContext) -> TurnResult:
             trace={"tool": "draft.propose_cardinality", "error": "shape"},
         )
 
-    model_name = str(result.get("model") or "")
     choices = result.get("choices") or []
-    if model_name:
-        header = copy(
-            locale,
-            f"收到模型「{model_name}」的返回结果。",
-            f"Received a response from {model_name}.",
-            ja=f"モデル「{model_name}」からの応答を受け取りました。",
-        )
-    else:
-        header = copy(
-            locale,
-            "已收到模型返回。",
-            "Received a model response.",
-            ja="モデルからの応答を受け取りました。",
-        )
     if not choices:
         follow = copy(
             locale,
@@ -138,16 +123,18 @@ def propose_cardinality(ctx: TurnContext) -> TurnResult:
         )
         return TurnResult(
             band="product_tool",
-            messages=[
-                TurnMessage(role="bot", text=header),
-                TurnMessage(role="bot", text=follow),
-            ],
-            cardinality={"choices": [], "model": model_name},
-            trace={"tool": "draft.propose_cardinality", "choices": 0, "model": model_name},
+            messages=[TurnMessage(role="bot", text=follow)],
+            trace={"tool": "draft.propose_cardinality", "choices": 0},
         )
-    return TurnResult(
-        band="product_tool",
-        messages=[TurnMessage(role="bot", text=header)],
-        cardinality={"choices": choices, "model": model_name},
-        trace={"tool": "draft.propose_cardinality", "choices": len(choices), "model": model_name},
+    from .single_ops import cardinality_steps, propose_ops
+    proposed = propose_ops(
+        ctx, "draft.propose_cardinality",
+        [cardinality_steps(ctx.spec, choice) for choice in choices],
+        empty=(
+            "请说明要限制哪两个实体之间的数量，以及哪一端要改。例如「限制每个学生最多选一门课」。",
+            "Name both entities and which end to change, e.g. limit each student to one course.",
+            "どの二つの実体の間か、どちら側を変えるかを明示してください。例：「各学生は最大1科目まで」。",
+        ),
     )
+    proposed.trace["choices"] = len(choices)
+    return proposed

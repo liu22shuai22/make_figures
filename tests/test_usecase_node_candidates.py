@@ -77,6 +77,15 @@ class NodeCandidateTests(unittest.TestCase):
         self.assertTrue(all(result['useCaseQuality'][k] <= v for k, v in original['useCaseQuality'].items()))
         self.assertEqual([box[2:] for box in result['use_cases']], [box[2:] for box in original['use_cases']])
 
+    def test_added_library_use_case_layouts_without_conflicts(self):
+        raw = json.loads(Path('examples/library-usecase.json').read_text(encoding='utf-8'))
+        raw['useCases'].append({'name': '预约图书'})
+        raw['links'].append({'actor': '读者', 'useCase': '预约图书'})
+        raw['dependencies'].append({'kind': 'include', 'from': '预约图书', 'to': '验证身份'})
+        er.init_font(None)
+        scene = uc.layout_usecase(uc.normalize_usecase_spec(raw))
+        self.assertFalse(any(scene['useCaseQuality'].values()), scene['useCaseQuality'])
+
 
 if __name__ == '__main__':
     unittest.main()

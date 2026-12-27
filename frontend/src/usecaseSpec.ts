@@ -303,6 +303,107 @@ export function signatureOfUseCase(spec: UseCaseSpecDraft, positions?: DiagramPo
   return JSON.stringify(toUseCaseJson(spec, positions, labelPositions))
 }
 
+export function positionsFromUseCaseLayout(
+  spec: UseCaseSpecDraft,
+  entities?: { entity: string; x: number; y: number }[],
+): DiagramPositions | undefined {
+  if (!entities?.length) return undefined
+  const byName = new Map(entities.map((item) => [item.entity, [item.x, item.y] as [number, number]]))
+  const positions: DiagramPositions = {}
+  for (const node of [...spec.actors, ...spec.useCases]) {
+    const point = byName.get(node.name.trim())
+    if (!point) return undefined
+    positions[node.name.trim()] = point
+  }
+  return positions
+}
+
+function farEnough(point: [number, number], occupied: [number, number][]) {
+  return occupied.every((other) => Math.hypot(point[0] - other[0], point[1] - other[1]) >= 0.85)
+}
+
+/** Keep existing node coordinates and place newly added actors or use cases nearby. */
+export function keepUseCaseLayout(
+  source: UseCaseSpecDraft,
+  draft: UseCaseSpecDraft,
+  previous: DiagramPositions,
+): DiagramPositions | undefined {
+  const positions: DiagramPositions = {}
+  const sourceById = new Map([...source.actors, ...source.useCases].map((node) => [node.id, node]))
+  for (const node of [...draft.actors, ...draft.useCases]) {
+    const old = sourceById.get(node.id)
+    if (!old) continue
+    const point = previous[old.name.trim()]
+    if (!point) return undefined
+    positions[node.name.trim()] = point
+  }
+  const occupied = Object.values(positions)
+  const nameOf = (id: string) =>
+    draft.actors.find((actor) => actor.id === id)?.name.trim()
+    || draft.useCases.find((item) => item.id === id)?.name.trim()
+    || ''
+  const casePoints = draft.useCases
+    .map((item) => positions[item.name.trim()])
+    .filter((point): point is [number, number] => !!point)
+  const centroid: [number, number] | undefined = casePoints.length
+    ? [
+        casePoints.reduce((sum, point) => sum + point[0], 0) / casePoints.length,
+        casePoints.reduce((sum, point) => sum + point[1], 0) / casePoints.length,
+      ]
+    : undefined
+  for (const node of [...draft.actors, ...draft.useCases]) {
+    const name = node.name.trim()
+    if (!name || positions[name]) continue
+    const anchors: [number, number][] = []
+    if ('kind' in node) {
+      for (const link of draft.links) {
+        if (link.actorId !== node.id) continue
+        const point = positions[nameOf(link.useCaseId)]
+        if (point) anchors.push(point)
+      }
+      const side = node.kind === 'secondary' ? 1 : -1
+      const anchor = anchors[0] ?? centroid
+      if (!anchor) return undefined
+      const candidates: [number, number][] = [
+        [anchor[0] + side * 2.4, anchor[1]],
+        [anchor[0] + side * 2.4, anchor[1] - 1.2],
+        [anchor[0] + side * 2.4, anchor[1] + 1.2],
+      ]
+      const point = candidates.find((candidate) => farEnough(candidate, occupied))
+      if (!point) return undefined
+      positions[name] = point
+      occupied.push(point)
+      continue
+    }
+    for (const link of draft.links) {
+      if (link.useCaseId !== node.id) continue
+      const point = positions[nameOf(link.actorId)]
+      if (point) anchors.push(point)
+    }
+    for (const dep of draft.dependencies) {
+      const otherId = dep.fromId === node.id ? dep.toId : dep.toId === node.id ? dep.fromId : ''
+      const point = otherId ? positions[nameOf(otherId)] : undefined
+      if (point) anchors.push(point)
+    }
+    const anchor = anchors[0] ?? centroid
+    if (!anchor) return undefined
+    const toward = centroid ? Math.sign(centroid[0] - anchor[0]) || 1 : 1
+    const candidates: [number, number][] = [
+      [anchor[0] + toward * 0.9, anchor[1] - 1.3],
+      [anchor[0] + toward * 0.9, anchor[1]],
+      [anchor[0] + toward * 0.9, anchor[1] + 1.3],
+      [anchor[0], anchor[1] - 1.4],
+      [anchor[0] + toward * 1.6, anchor[1] - 0.8],
+      [anchor[0] + toward * 1.6, anchor[1] + 0.8],
+    ]
+    const point = candidates.find((candidate) => farEnough(candidate, occupied))
+    if (!point) return undefined
+    positions[name] = point
+    occupied.push(point)
+  }
+  return positions
+}
+
 export interface UseCaseIssue {
   level: 'error' | 'warn'
   message: string

@@ -22,6 +22,13 @@ from er_web_spec import WEB_MAX_ENTITIES, WEB_MAX_RELATIONS, public_spec, valida
 from layout_quality import layout_quality
 from starlette.concurrency import run_in_threadpool
 from fastapi.concurrency import contextmanager_in_threadpool
+from assistant.limits import (
+    ASSISTANT_CLIENT_HISTORY_TEXT_MAX,
+    ASSISTANT_HISTORY_TURNS_LIMIT,
+    ASSISTANT_MESSAGE_MAX,
+    ASSISTANT_SESSION_HISTORY_TURNS_LIMIT,
+    DESCRIBE_TEXT_MAX,
+)
 from request_scope import RequestScope, current_scope
 from request_limits import admit, acquire_slot, BusyError, RENDER_CAPACITY
 from pydantic import BaseModel, Field, StringConstraints
@@ -57,6 +64,10 @@ async def lifespan(app):
         import docx  # noqa: F401
     except ImportError:
         print('Warning: python-docx is not installed; Word export will return 503.', flush=True)
+    from assistant.job_store import mark_interrupted
+    await run_in_threadpool(mark_interrupted)
+    from assistant.scheduler import start as start_schedules
+    start_schedules()
     yield
 
 
@@ -124,7 +135,11 @@ async def isolate_user_requests(request: Request, call_next):
         try:
             username = await run_in_threadpool(session_username, token)
         except AuthError:
-            pass
+            try:
+                from assistant.api_tokens import username as token_username
+                username = await run_in_threadpool(token_username, token)
+            except sqlite3.Error:
+                return JSONResponse({"detail": "服务暂忙，请稍后重试"}, status_code=503)
         except sqlite3.Error:
             return JSONResponse({"detail": "服务暂忙，请稍后重试"}, status_code=503)
     if request.method in {"POST", "PUT", "PATCH"}:
@@ -170,7 +185,7 @@ async def isolate_user_requests(request: Request, call_next):
         kind = ("render" if path in {"/api/render", "/api/render-usecase", "/api/render-sequence"} else
                 "auth" if path in {"/api/auth/login", "/api/auth/register", "/api/auth/email-code"} else
                 "probe" if path in {"/api/providers/probe-gateway", "/api/providers/list-models"} else
-                "assistant" if path in {"/api/assistant/turn", "/api/assistant/changeset"} or path.startswith('/api/assistant/skills') or path.startswith('/api/assistant/papers') or path.startswith('/api/assistant/artifacts') else None)
+                "assistant" if path in {"/api/assistant/turn", "/api/assistant/changeset", "/mcp"} or path.startswith('/api/assistant/skills') or path.startswith('/api/assistant/papers') or path.startswith('/api/assistant/artifacts') or path.startswith('/api/assistant/sessions') or path.startswith('/api/assistant/jobs') or path.startswith('/api/assistant/schedules') or path.startswith('/api/assistant/draft') or path.startswith('/api/assistant/tokens') or path.startswith('/api/assistant/mcp') or path == '/api/assistant/traces' else None)
         if kind:
             # Authentication is always IP-limited: switching bearer tokens must not reset it.
             owner = ("account:" + username) if username and kind != "auth" else ("ip:" + (request.client.host if request.client else "unknown"))
@@ -221,12 +236,12 @@ async def protect_response_headers(request: Request, call_next):
 
 
 class GenerateRequest(BaseModel):
-    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=DESCRIBE_TEXT_MAX)]
 
 
 class ReviewRequest(BaseModel):
     spec: dict
-    text: Annotated[str, StringConstraints(max_length=4000)] = ""
+    text: Annotated[str, StringConstraints(max_length=DESCRIBE_TEXT_MAX)] = ""
     semantic: bool = False
 
 
@@ -236,19 +251,22 @@ class UseCaseReviewRequest(GenerateRequest):
 
 class AssistantHistoryItem(BaseModel):
     role: Literal["user", "bot"]
-    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=ASSISTANT_CLIENT_HISTORY_TEXT_MAX)]
     band: str | None = None
     topic: str | None = None
 
 
 class AssistantTurnRequest(BaseModel):
-    source_text: Annotated[str, StringConstraints(max_length=4000)] = ''
-    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=0, max_length=200)]
+    source_text: Annotated[str, StringConstraints(max_length=DESCRIBE_TEXT_MAX)] = ''
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=0, max_length=ASSISTANT_MESSAGE_MAX)]
     surface: Literal["welcome", "workbench"] = "welcome"
     locale: Literal["zh", "zh-Hant", "ja", "en"] = "zh"
     diagram_kind: str = "er"
     spec: dict | None = None
     history: list[AssistantHistoryItem] | None = None
+    session_id: Annotated[str, StringConstraints(strip_whitespace=True, max_length=64)] | None = None
+    thinking: bool = False
+    thinking_budget: Literal["low", "medium", "high"] = "medium"
 
 
 class AuthCredentials(BaseModel):
@@ -510,8 +528,21 @@ def delete_provider(provider_id: str):
         raise HTTPException(status_code=404, detail="找不到该供应商")
     if store.get("active_id") == provider_id:
         store["active_id"] = store["providers"][0]["id"] if store["providers"] else None
+    from llm_providers import _clean_roles
+    store["roles"] = _clean_roles(store.get("roles"), store["providers"])
     save_store(store)
     return public_store(store)
+
+
+class ProviderRoles(BaseModel):
+    roles: dict[str, str] = {}
+
+
+@app.put("/api/providers/roles", dependencies=[Depends(require_render_account)])
+def set_provider_roles(body: ProviderRoles):
+    from llm_providers import set_roles
+
+    return set_roles(body.roles)
 
 
 def _resolve_provider_api_key(raw_key: str | None, provider_id: str | None) -> str:
@@ -550,6 +581,87 @@ def providers_list_models(body: ModelsProbeRequest):
     return {"models": models}
 
 
+def _job_runner(request: dict):
+    body = AssistantTurnRequest(**request["body"])
+    return _assistant_turn_sync(body, None, from_job=True, owner=request["owner"])
+
+
+def _maybe_start_job(body: AssistantTurnRequest, authorization: str | None):
+    from assistant.jobs import start, wants_job
+    username = None
+    token = bearer_token(authorization)
+    if token:
+        try:
+            username = session_username(token)
+        except AuthError:
+            raise HTTPException(401, "登录已失效，请重新登录") from None
+    kind = wants_job(body.message, surface=body.surface, diagram_kind=body.diagram_kind,
+                     spec=body.spec, authenticated=username is not None)
+    if not kind or not username:
+        return None
+    from assistant import session_store
+    session_id = body.session_id
+    if session_store.save_enabled(username):
+        session = session_store.get(username, session_id) if session_id else None
+        if session_id and session is None:
+            raise HTTPException(404, "会话不存在")
+        if session is None:
+            session = session_store.create(username, title=body.message, kind=body.diagram_kind, surface=body.surface)
+        session_id = session["id"]
+        body = body.model_copy(update={"session_id": session_id})
+    try:
+        job = start(username, session_id=session_id, kind=kind,
+                    request={"owner": username, "body": body.model_dump()}, runner=_job_runner)
+    except BusyError as error:
+        raise HTTPException(429, str(error)) from error
+    return {"job_id": job["id"], "session_id": session_id, "username": username}
+
+
+def _stream_job(job_id: str, username: str, seq: int = 0):
+    from assistant.jobs import stream_payload
+    from fastapi.responses import StreamingResponse
+
+    async def generate():
+        last = seq
+        seen_live = 0
+        last_progress = ""
+        yield "data: " + json.dumps({"type": "job", "id": job_id}, ensure_ascii=False) + "\n\n"
+        while True:
+            snap = await run_in_threadpool(stream_payload, username, job_id, last)
+            if snap is None:
+                yield "data: " + json.dumps({"type": "error", "status": 404, "text": "任务不存在"}, ensure_ascii=False) + "\n\n"
+                return
+            progress = str((snap["job"].get("progress") or {}).get("text") or "")
+            if progress and progress != last_progress:
+                last_progress = progress
+                yield "data: " + json.dumps({"type": "status", "text": progress}, ensure_ascii=False) + "\n\n"
+            for item in snap["events"]:
+                last = max(last, int(item.get("seq") or 0))
+                payload = item.get("payload") or {}
+                text = str(payload.get("text") or payload.get("name") or item.get("type") or "")
+                if text:
+                    kind = "reasoning" if item.get("type") == "reasoning" else "status"
+                    yield "data: " + json.dumps({"type": kind, "text": text[:500], "seq": item.get("seq")}, ensure_ascii=False) + "\n\n"
+            live = snap.get("live") or []
+            for event in live[seen_live:]:
+                yield "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
+            seen_live = len(live)
+            status = snap["job"]["status"]
+            if status in {"done", "error", "stopped", "interrupted"}:
+                if status == "done" and isinstance(snap["job"].get("result"), dict):
+                    yield "data: " + json.dumps({"type": "result", "data": snap["job"]["result"]}, ensure_ascii=False) + "\n\n"
+                elif status == "stopped":
+                    yield "data: " + json.dumps({"type": "error", "status": 499, "text": "已停止本轮请求。"}, ensure_ascii=False) + "\n\n"
+                else:
+                    text = (snap["job"].get("progress") or {}).get("text") or "后台任务失败"
+                    yield "data: " + json.dumps({"type": "error", "status": 500, "text": text}, ensure_ascii=False) + "\n\n"
+                return
+            await anyio.sleep(0.2)
+
+    return StreamingResponse(generate(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
 @app.post("/api/assistant/turn")
 async def assistant_turn(http_request: Request, body: AssistantTurnRequest, authorization: str | None = Header(default=None)):
     scope = current_scope.get()
@@ -562,6 +674,9 @@ async def assistant_turn(http_request: Request, body: AssistantTurnRequest, auth
                 raise HTTPException(401, '登录已失效，请重新登录') from None
         if body.spec is not None and len(render_request_body(body.spec, 'png')) > RENDER_REQUEST_LIMIT:
             raise HTTPException(413, '规格太大')
+        started = await run_in_threadpool(_maybe_start_job, body, authorization)
+        if started:
+            return _stream_job(started["job_id"], started["username"])
         from assistant.streaming import stream_response
         return stream_response(body, authorization, _assistant_turn_sync, scope)
     async def watch_disconnect():
@@ -576,7 +691,22 @@ async def assistant_turn(http_request: Request, body: AssistantTurnRequest, auth
     async with anyio.create_task_group() as group:
         group.start_soon(watch_disconnect)
         try:
-            result = await run_in_threadpool(_assistant_turn_sync, body, authorization)
+            started = await run_in_threadpool(_maybe_start_job, body, authorization)
+            if started:
+                from assistant.job_store import get as get_job
+                while True:
+                    job = await run_in_threadpool(get_job, started["username"], started["job_id"])
+                    if job and job["status"] in {"done", "error", "stopped", "interrupted"}:
+                        if job["status"] == "done" and isinstance(job.get("result"), dict):
+                            result = job["result"]
+                        elif job["status"] == "stopped":
+                            raise HTTPException(499, "已停止本轮请求。")
+                        else:
+                            raise HTTPException(500, (job.get("progress") or {}).get("text") or "后台任务失败")
+                        break
+                    await anyio.sleep(0.2)
+            else:
+                result = await run_in_threadpool(_assistant_turn_sync, body, authorization)
         except Exception as error:
             failure = error
         finally:
@@ -586,48 +716,368 @@ async def assistant_turn(http_request: Request, body: AssistantTurnRequest, auth
     return result
 
 
-def _assistant_turn_sync(body: AssistantTurnRequest, authorization: str | None = Header(default=None)):
+def _assistant_turn_sync(body: AssistantTurnRequest, authorization: str | None = Header(default=None),
+                        from_job: bool = False, owner: str | None = None):
     """One turn on the assistant execution plane (FAQ / refuse / tools)."""
     from assistant import run_turn
 
-    username = None
+    username = owner
     token = bearer_token(authorization)
-    if token:
+    if username is None and token:
         try:
             username = session_username(token)
         except AuthError:
             raise HTTPException(401, "登录已失效，请重新登录") from None
+    scope = current_scope.get()
+    if scope is not None:
+        from llm_capabilities import capabilities, normalize_level
+        from llm_providers import provider_for_role
+        wanted = bool(body.thinking)
+        entry = provider_for_role("main")
+        scope.thinking = wanted and bool(capabilities(entry).get("supports_thinking"))
+        scope.thinking_budget = normalize_level(body.thinking_budget)
+    if not from_job:
+        started = _maybe_start_job(body, authorization)
+        if started:
+            return {
+                "job_id": started["job_id"],
+                "session_id": started["session_id"],
+                "band": "product_tool",
+                "messages": [{"role": "bot", "text": "已放到后台运行。", "band": "product_tool", "trace": {}}],
+                "actions": [{"type": "job", "id": started["job_id"]}],
+                "cardinality": None,
+                "trace": {"job_id": started["job_id"]},
+                "edits": [],
+            }
 
     if body.spec is not None and len(render_request_body(body.spec, "png")) > RENDER_REQUEST_LIMIT:
         raise HTTPException(413, "规格太大")
 
     # Model admission happens only when the assistant actually calls llm_chat.
     history = None
-    if body.history:
-        history = [item.model_dump() for item in body.history[-8:]]
-    result = run_turn(
-        body.message,
-        surface=body.surface,
-        locale=body.locale,
-        diagram_kind=body.diagram_kind,
-        spec=body.spec,
-        authenticated=username is not None,
-        source_text=body.source_text,
-        history=history,
-    )
+    history_limit = ASSISTANT_HISTORY_TURNS_LIMIT
+    session_id = None
+    log_token = None
     if username:
-        from assistant.trace_store import save
+        from assistant import session_log, session_store
         try:
-            save(username, result.trace["steps"])
+            if session_store.save_enabled(username):
+                session = session_store.get(username, body.session_id) if body.session_id else None
+                if body.session_id and session is None:
+                    raise HTTPException(404, "会话不存在")
+                if session is None:
+                    session = session_store.create(
+                        username, title=body.message, kind=body.diagram_kind, surface=body.surface)
+                session_id = session["id"]
+                prior = session_store.events(username, session_id) or []
+                history = session_log.history_from_events(prior)
+                history_limit = ASSISTANT_SESSION_HISTORY_TURNS_LIMIT
+                resume_open = False
+                if from_job and prior:
+                    last_user = next((item for item in reversed(prior) if item["type"] == "user_message"), None)
+                    later_visible = bool(last_user) and any(
+                        item["seq"] > last_user["seq"] and item["type"] == "model_output" and item["payload"].get("visible")
+                        for item in prior
+                    )
+                    resume_open = bool(
+                        last_user
+                        and str(last_user["payload"].get("text") or "") == body.message
+                        and not later_visible
+                    )
+                if resume_open:
+                    if history and history[-1].get("role") == "user":
+                        history = history[:-1]
+                else:
+                    session_store.append(username, session_id, [
+                        ("user_message", {"text": body.message}),
+                        ("context_snapshot", session_log.draft_ref(body.spec, body.diagram_kind)),
+                    ])
+                log_token = session_log.current.set(session_log.SessionLog(username, session_id))
+        except HTTPException:
+            raise
         except sqlite3.Error:
-            logger.warning("Assistant timeline could not be saved", exc_info=True)
-    return result.to_dict()
+            logger.warning("Assistant session could not be opened", exc_info=True)
+            history = None
+            session_id = None
+    if history is None and body.history:
+        history = [item.model_dump() for item in body.history[-ASSISTANT_HISTORY_TURNS_LIMIT:]]
+    try:
+        result = run_turn(
+            body.message,
+            surface=body.surface,
+            locale=body.locale,
+            diagram_kind=body.diagram_kind,
+            spec=body.spec,
+            authenticated=username is not None,
+            source_text=body.source_text,
+            history=history,
+            history_limit=history_limit,
+        )
+    finally:
+        if log_token is not None:
+            from assistant.session_log import current
+            current.reset(log_token)
+    payload = result.to_dict()
+    if username and session_id:
+        from assistant import session_log, session_store
+        try:
+            events = []
+            steps = result.trace.get("steps") if isinstance(result.trace, dict) else None
+            for item in result.messages:
+                events.append(("model_output", {
+                    "text": item.text,
+                    "band": item.band or result.band,
+                    "visible": True,
+                    "steps": steps if isinstance(steps, list) else [],
+                }))
+            for action in result.actions:
+                if action.get("type") == "plan":
+                    events.append(("plan", {"items": action.get("items")}))
+                elif action.get("type") == "changeset":
+                    events.append(("changeset_proposed", action))
+            if result.trace.get("stopped") or result.trace.get("agent_stop") in {"stopped", "budget"}:
+                events.append(("stopped", {"reason": result.trace.get("agent_stop") or "stopped"}))
+            if events:
+                session_store.append(username, session_id, events)
+            session_log.maybe_summarize(username, session_id)
+        except sqlite3.Error:
+            logger.warning("Assistant session could not be saved", exc_info=True)
+        payload["session_id"] = session_id
+        payload["trace"] = {**payload.get("trace", {}), "session_id": session_id}
+    return payload
+
+
+@app.get("/api/assistant/jobs")
+def assistant_jobs(username: Annotated[str, Depends(require_render_account)]):
+    from assistant.job_store import list_jobs
+    from assistant.jobs import public_job
+    return {"jobs": [public_job(item) for item in list_jobs(username)]}
+
+
+@app.get("/api/assistant/jobs/{job_id}")
+def assistant_job(job_id: str, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.job_store import get as get_job
+    from assistant.jobs import public_job
+    job = get_job(username, job_id)
+    if job is None:
+        raise HTTPException(404, "任务不存在")
+    return public_job(job)
+
+
+@app.get("/api/assistant/jobs/{job_id}/stream")
+def assistant_job_stream(job_id: str, username: Annotated[str, Depends(require_render_account)], seq: int = 0):
+    from assistant.job_store import get as get_job
+    if get_job(username, job_id) is None:
+        raise HTTPException(404, "任务不存在")
+    return _stream_job(job_id, username, seq)
+
+
+@app.post("/api/assistant/jobs/{job_id}/stop")
+def assistant_job_stop(job_id: str, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.jobs import public_job, stop
+    job = stop(username, job_id)
+    if job is None:
+        raise HTTPException(404, "任务不存在")
+    return public_job(job)
+
+
+class AssistantScheduleCreate(BaseModel):
+    skill_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=64)]
+    repeat: Literal["daily", "weekly"] = "weekly"
+    hour: int = Field(ge=0, le=23, default=9)
+    minute: int = Field(ge=0, le=59, default=0)
+    tz_offset: int = Field(default=0, ge=-840, le=840)
+    title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = None
+    enabled: bool = True
+
+
+class AssistantScheduleUpdate(BaseModel):
+    skill_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=64)] | None = None
+    repeat: Literal["daily", "weekly"] | None = None
+    hour: int | None = Field(default=None, ge=0, le=23)
+    minute: int | None = Field(default=None, ge=0, le=59)
+    tz_offset: int | None = Field(default=None, ge=-840, le=840)
+    title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = None
+    enabled: bool | None = None
+
+
+def _schedule_providers() -> dict:
+    scope = current_scope.get()
+    if scope is None or not scope.store.get("providers"):
+        raise HTTPException(422, "请先在 API 平台接通模型渠道，再创建定时任务")
+    return dict(scope.store)
+
+
+def _validate_schedule_skill(owner: str, skill_id: str) -> dict:
+    from assistant.skill_store import list_skills
+    skill = next((item for item in list_skills(owner) if item.get("id") == skill_id and item.get("enabled")), None)
+    if not skill:
+        raise HTTPException(404, "找不到已启用的 Skill")
+    if skill.get("mode") != "review":
+        raise HTTPException(422, "定时任务目前只支持审查类 Skill")
+    return skill
+
+
+@app.get("/api/assistant/schedules")
+def assistant_schedules(username: Annotated[str, Depends(require_render_account)]):
+    from assistant.schedule_store import list_schedules, public
+    return {"schedules": [public(item) for item in list_schedules(username)]}
+
+
+@app.post("/api/assistant/schedules")
+def assistant_schedule_create(body: AssistantScheduleCreate, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.schedule_store import create, public
+    skill = _validate_schedule_skill(username, body.skill_id)
+    store = _schedule_providers()
+    try:
+        item = create(
+            username,
+            title=body.title or skill.get("name") or body.skill_id,
+            skill_id=body.skill_id,
+            repeat=body.repeat,
+            hour=body.hour,
+            minute=body.minute,
+            tz_offset=body.tz_offset,
+            enabled=body.enabled,
+            providers=store,
+        )
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    return public(item)
+
+
+@app.put("/api/assistant/schedules/{schedule_id}")
+def assistant_schedule_update(schedule_id: str, body: AssistantScheduleUpdate,
+                              username: Annotated[str, Depends(require_render_account)]):
+    from assistant.schedule_store import get, public, update
+    if body.skill_id:
+        _validate_schedule_skill(username, body.skill_id)
+    providers = None
+    if current_scope.get() and current_scope.get().store.get("providers"):
+        providers = dict(current_scope.get().store)
+    try:
+        item = update(
+            username,
+            schedule_id,
+            title=body.title,
+            skill_id=body.skill_id,
+            repeat=body.repeat,
+            hour=body.hour,
+            minute=body.minute,
+            tz_offset=body.tz_offset,
+            enabled=body.enabled,
+            providers=providers,
+        )
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    if item is None:
+        raise HTTPException(404, "定时任务不存在")
+    return public(item)
+
+
+@app.delete("/api/assistant/schedules/{schedule_id}")
+def assistant_schedule_delete(schedule_id: str, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.schedule_store import delete
+    if not delete(username, schedule_id):
+        raise HTTPException(404, "定时任务不存在")
+    return {"ok": True}
+
+
+@app.post("/api/assistant/jobs/{job_id}/resume")
+def assistant_job_resume(job_id: str, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.jobs import public_job, resume
+    try:
+        job = resume(username, job_id, _job_runner)
+    except BusyError as error:
+        raise HTTPException(429, str(error)) from error
+    if job is None:
+        raise HTTPException(404, "任务不存在")
+    return public_job(job)
 
 
 @app.get("/api/assistant/traces")
 def assistant_traces(username: Annotated[str, Depends(require_render_account)]):
-    from assistant.trace_store import recent
-    return {"turns": recent(username)}
+    from assistant.session_store import recent_turns
+    turns = recent_turns(username)
+    return {"turns": [{"id": index + 1, "created": item["created"], "steps": item["steps"]}
+                      for index, item in enumerate(turns)]}
+
+
+class SessionSettingsRequest(BaseModel):
+    save: bool
+
+
+class SessionMarkRequest(BaseModel):
+    type: Literal["changeset_confirmed", "changeset_rejected", "applied", "undo", "stopped"]
+
+
+@app.get("/api/assistant/sessions")
+def assistant_sessions(username: Annotated[str, Depends(require_render_account)]):
+    from assistant.session_store import list_sessions, save_enabled
+    return {"sessions": list_sessions(username), "save": save_enabled(username)}
+
+
+@app.get("/api/assistant/sessions/settings")
+def assistant_session_settings(username: Annotated[str, Depends(require_render_account)]):
+    from assistant.session_store import save_enabled
+    return {"save": save_enabled(username)}
+
+
+@app.put("/api/assistant/sessions/settings")
+def assistant_session_settings_put(body: SessionSettingsRequest,
+                                   username: Annotated[str, Depends(require_render_account)]):
+    from assistant.session_store import set_save
+    return set_save(username, body.save)
+
+
+@app.delete("/api/assistant/sessions")
+def assistant_sessions_clear(username: Annotated[str, Depends(require_render_account)]):
+    from assistant.session_store import clear
+    return {"deleted": clear(username)}
+
+
+@app.get("/api/assistant/sessions/{session_id}")
+def assistant_session(session_id: str, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.session_log import restore_view
+    from assistant.session_store import events, get
+    session = get(username, session_id)
+    log = events(username, session_id)
+    if session is None or log is None:
+        raise HTTPException(404, "会话不存在")
+    return {"session": session, "events": log, "view": restore_view(log)}
+
+
+@app.post("/api/assistant/sessions/{session_id}/fork")
+def assistant_session_fork(session_id: str, username: Annotated[str, Depends(require_render_account)],
+                           seq: int = 0):
+    from assistant.session_log import restore_view
+    from assistant.session_store import events, fork
+    try:
+        child = fork(username, session_id, seq)
+    except ValueError:
+        raise HTTPException(422, "分叉位置无效") from None
+    if child is None:
+        raise HTTPException(404, "会话不存在")
+    log = events(username, child["id"]) or []
+    return {"session": child, "events": log, "view": restore_view(log)}
+
+
+@app.post("/api/assistant/sessions/{session_id}/mark")
+def assistant_session_mark(session_id: str, body: SessionMarkRequest,
+                           username: Annotated[str, Depends(require_render_account)]):
+    from assistant.session_store import append, get
+    if get(username, session_id) is None:
+        raise HTTPException(404, "会话不存在")
+    append(username, session_id, [(body.type, {})])
+    return {"ok": True}
+
+
+@app.delete("/api/assistant/sessions/{session_id}")
+def assistant_session_delete(session_id: str, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.session_store import delete
+    if not delete(username, session_id):
+        raise HTTPException(404, "会话不存在")
+    return {"ok": True}
 
 
 class ChangesetOp(BaseModel):
@@ -653,6 +1103,145 @@ def assistant_changeset(body: ChangesetRequest):
     except ops.OpError as error:
         raise HTTPException(422, f"所选改动无法单独应用：{error}") from None
     return {"spec": spec}
+
+
+class CloudDraftRequest(BaseModel):
+    diagram_kind: str
+    spec: dict
+
+
+@app.put("/api/assistant/draft")
+def assistant_draft_put(body: CloudDraftRequest, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.draft_store import put
+    if len(render_request_body(body.spec, "png")) > RENDER_REQUEST_LIMIT:
+        raise HTTPException(413, "规格太大")
+    try:
+        row = put(username, body.diagram_kind, body.spec)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    return {"kind": row["kind"], "version": row["version"], "pending": bool(row["pending"])}
+
+
+@app.get("/api/assistant/draft")
+def assistant_draft_get(username: Annotated[str, Depends(require_render_account)]):
+    from assistant.draft_store import get
+    row = get(username)
+    if row is None:
+        return {"kind": None, "spec": None, "version": None, "pending": None}
+    return {"kind": row["kind"], "spec": row["spec"], "version": row["version"], "pending": row["pending"]}
+
+
+@app.get("/api/assistant/draft/pending")
+def assistant_draft_pending(username: Annotated[str, Depends(require_render_account)]):
+    from assistant.draft_store import pending
+    return {"changeset": pending(username)}
+
+
+@app.post("/api/assistant/draft/pending/clear")
+def assistant_draft_pending_clear(username: Annotated[str, Depends(require_render_account)]):
+    from assistant.draft_store import clear_pending
+    clear_pending(username)
+    return {"ok": True}
+
+
+@app.get("/api/assistant/tokens")
+def assistant_tokens(username: Annotated[str, Depends(require_render_account)]):
+    from assistant.api_tokens import list_tokens
+    return {"tokens": list_tokens(username)}
+
+
+@app.post("/api/assistant/tokens", status_code=201)
+def assistant_token_create(username: Annotated[str, Depends(require_render_account)]):
+    from assistant.api_tokens import create
+    try:
+        return create(username)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+
+
+@app.delete("/api/assistant/tokens/{token_id}")
+def assistant_token_revoke(token_id: str, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.api_tokens import revoke
+    if not revoke(username, token_id):
+        raise HTTPException(404, "令牌不存在")
+    return {"ok": True}
+
+
+@app.post("/mcp")
+async def mcp_endpoint(request: Request, authorization: str | None = Header(default=None)):
+    from assistant.mcp_server import account, handle
+    owner = account(authorization)
+    if not owner:
+        raise HTTPException(401, "请使用账号的外部工具令牌")
+    try:
+        message = await request.json()
+    except Exception:
+        return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}},
+                            status_code=400)
+    status, payload = handle(owner, message)
+    if payload is None:
+        return Response(status_code=status)
+    return JSONResponse(payload, status_code=status)
+
+
+@app.get("/mcp")
+def mcp_get():
+    raise HTTPException(405, "请用 POST 访问 MCP")
+
+
+class McpEnableRequest(BaseModel):
+    enabled: bool
+
+
+@app.get("/api/assistant/mcp")
+def assistant_mcp_list(username: Annotated[str, Depends(require_render_account)]):
+    from assistant.mcp_registry import enabled_ids, is_admin, list_servers, public_view
+    admin = is_admin(username)
+    enabled = enabled_ids(username)
+    return {
+        "admin": admin,
+        "servers": [public_view(item, admin=admin, enabled=item["id"] in enabled) for item in list_servers()],
+    }
+
+
+@app.post("/api/assistant/mcp", status_code=201)
+def assistant_mcp_register(body: dict, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.mcp_registry import is_admin, public_view, register
+    if not is_admin(username):
+        raise HTTPException(403, "只有管理员可以登记外部工具")
+    try:
+        server = register(body)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    return public_view(server, admin=True, enabled=False)
+
+
+@app.delete("/api/assistant/mcp/{server_id}")
+def assistant_mcp_delete(server_id: str, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.mcp_registry import is_admin, remove
+    if not is_admin(username):
+        raise HTTPException(403, "只有管理员可以删除外部工具")
+    if not remove(server_id):
+        raise HTTPException(404, "外部工具不存在")
+    return {"ok": True}
+
+
+@app.put("/api/assistant/mcp/{server_id}")
+def assistant_mcp_enable(server_id: str, body: McpEnableRequest, username: Annotated[str, Depends(require_render_account)]):
+    from assistant.mcp_client import probe
+    from assistant.mcp_registry import public_view, set_enabled
+    try:
+        server = set_enabled(username, server_id, body.enabled)
+    except KeyError:
+        raise HTTPException(404, "外部工具不存在") from None
+    tools = None
+    warning = None
+    if body.enabled:
+        try:
+            tools = probe(server_id)
+        except Exception as error:  # noqa: BLE001 — enable even if the remote list fails
+            warning = str(error)[:160]
+    return {**public_view(server, admin=False, enabled=body.enabled), "tools": tools, "warning": warning}
 
 
 @app.get('/api/assistant/skills')

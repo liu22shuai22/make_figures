@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
-import { fetchRenderFonts, generateFlowSpec, SAFE_FONT_FALLBACK, type RenderFontOption } from './api'
+import { assistantDraftUpload, fetchRenderFonts, generateFlowSpec, safeFontFallback, type RenderFontOption } from './api'
 import { flowDraftKey } from './brandStorage'
 import CanvasRatioSelect from './components/CanvasRatioSelect'
 import WorkbenchTopbar from './components/WorkbenchTopbar'
@@ -12,7 +12,11 @@ import { asFlowSpec, type FlowSpec, type FlowNode, type FlowEdge, type NodeKind 
 import { sameNodeIds } from './assistantChangeset'
 import type { AssistantDraft } from './components/ModelAssistant'
 
-const FLOW_LIMITS = { nodes: 32, edges: 64, label: 24, title: 80, describe: 4000 } as const
+import { leaveSampleDescribe, leaveSampleFlow } from './flowLeaveSample'
+import { DESCRIBE_TEXT_MAX } from './limits'
+import { renderFontSizeOptions } from './renderFontSizes'
+
+const FLOW_LIMITS = { nodes: 32, edges: 64, label: 24, title: 80, describe: DESCRIBE_TEXT_MAX } as const
 
 const FONT_CSS: Record<string, string> = {
   simsun: 'SimSun, Songti SC, serif',
@@ -23,29 +27,6 @@ const FONT_CSS: Record<string, string> = {
 }
 
 const EMPTY_FLOW: FlowSpec = { title: '', nodes: [], edges: [] }
-
-const SAMPLE_FLOW: FlowSpec = {
-  title: '请假审批',
-  nodes: [
-    { id: 'n1', type: 'start', label: '开始' },
-    { id: 'n2', type: 'process', label: '提交申请' },
-    { id: 'n3', type: 'decision', label: '审批通过？' },
-    { id: 'n4', type: 'process', label: '归档备案' },
-    { id: 'n5', type: 'process', label: '修改后重提' },
-    { id: 'n6', type: 'end', label: '结束' },
-  ],
-  edges: [
-    { from: 'n1', to: 'n2', label: '' },
-    { from: 'n2', to: 'n3', label: '' },
-    { from: 'n3', to: 'n4', label: '是' },
-    { from: 'n3', to: 'n5', label: '否' },
-    { from: 'n5', to: 'n3', label: '' },
-    { from: 'n4', to: 'n6', label: '' },
-  ],
-}
-
-const SAMPLE_DESCRIBE =
-  '员工提交请假申请后进入审批；审批通过则归档备案并结束，驳回则修改后重新提交再走审批。'
 
 function uid(prefix: string) {
   return `${prefix}-${Math.random().toString(36).slice(2, 10)}`
@@ -130,6 +111,7 @@ function FlowDiagram({
   onPositionsChange: (positions: FlowPositions) => void
   adjusting: boolean
 }) {
+  const { app } = useLocale()
   type DragState = { id: string; originX: number; originY: number; pointerId: number; grabX: number; grabY: number }
   const [result, setResult] = useState<{ layout: FlowLayout; nodes: FlowNode[]; edges: FlowEdge[]; fontSize: number; positionsKey: string }>()
   const [layoutError, setLayoutError] = useState(false)
@@ -251,7 +233,9 @@ function FlowDiagram({
 
   return (
     <>
-      {!ready && <p role="status">{layoutError ? '排版失败，请修改草稿后重试。' : '正在排版…'}</p>}
+      {!ready && (
+        <p role="status">{layoutError ? app.flow.layoutFailedRetry : app.busyLayoutEllipsis}</p>
+      )}
       <svg
         xmlns="http://www.w3.org/2000/svg"
         ref={svgRef}
@@ -352,6 +336,9 @@ export default function FlowWorkbench({
   onAssistantDraft,
 }: FlowWorkbenchProps) {
   const { locale, app: t } = useLocale()
+  const leaveSampleSpec = leaveSampleFlow(t.flow)
+  const leaveSampleText = leaveSampleDescribe(t.flow)
+  const fontSizeOptions = renderFontSizeOptions(t.previewPanel)
   const kindLabels: Record<NodeKind, string> = t.flow.nodeKinds
   const [savedDraft] = useState(() => readFlowDraft(username))
   const [flow, setFlow] = useState<FlowSpec>(() => savedDraft?.spec ?? EMPTY_FLOW)
@@ -364,7 +351,7 @@ export default function FlowWorkbench({
   const [ratio, setRatio] = useState<CanvasRatio>(() => savedDraft?.ratio ?? 'auto')
   const [format, setFormat] = useState<ImageFormat>(() => savedDraft?.format ?? 'png')
   const [renderStyle, setRenderStyle] = useState<RenderStyle>(() => savedDraft?.renderStyle ?? DEFAULT_RENDER_STYLE)
-  const [fontOptions, setFontOptions] = useState<RenderFontOption[]>(SAFE_FONT_FALLBACK)
+  const [fontOptions, setFontOptions] = useState<RenderFontOption[]>(() => safeFontFallback())
   const [activeChannel, setActiveChannel] = useState<ProviderPublic | null>(null)
   const [positionsById, setPositionsById] = useState<FlowPositions | undefined>(() => savedDraft?.positionsById)
   const [adjusting, setAdjusting] = useState(false)
@@ -382,7 +369,8 @@ export default function FlowWorkbench({
     } catch {
       setError(t.flow.couldNotSaveTheDraftLocally)
     }
-  }, [username, flow, describe, renderStyle, ratio, format, positionsById, locale])
+    if (token && !isEmptyFlow(flow)) void assistantDraftUpload(token, 'flow', flow).catch(() => undefined)
+  }, [username, token, flow, describe, renderStyle, ratio, format, positionsById, locale])
   const emptyDraft = isEmptyFlow(flow)
   const cold = emptyDraft && !manualOpen
   const loggedIn = Boolean(token)
@@ -436,7 +424,7 @@ export default function FlowWorkbench({
   countLabelRef.current = countLabel
 
   const applyAssistantFlow = useCallback((source: FlowSpec, next: FlowSpec) => {
-    if (flowRef.current !== source) return false
+    if (flowRef.current !== source && JSON.stringify(flowRef.current) !== JSON.stringify(source)) return false
     flowRef.current = next
     setFlow(next)
     if (!sameNodeIds(source, next)) {
@@ -449,7 +437,7 @@ export default function FlowWorkbench({
   }, [])
 
   useEffect(() => {
-    onAssistantDraft?.({ diagramKind: 'flow', flowSpec: flow, issues: [], onLocate: () => {}, applyFlow: applyAssistantFlow })
+    onAssistantDraft?.({ diagramKind: 'flow', flowSpec: flow, issues: [], onLocate: () => {}, applyFlow: applyAssistantFlow, draftHydrated: true })
   }, [flow, applyAssistantFlow, onAssistantDraft])
 
   const confirmReplaceFlow = (message: string) => {
@@ -464,8 +452,8 @@ export default function FlowWorkbench({
     if (command.type === 'sample') {
       const ok = confirmReplaceFlow(t.flow.confirmReplaceSample(countLabelRef.current))
       if (!ok) return
-      setFlow(SAMPLE_FLOW)
-      setDescribe(SAMPLE_DESCRIBE)
+      setFlow(leaveSampleSpec)
+      setDescribe(leaveSampleText)
       setPositionsById(undefined)
       setAdjusting(false)
       setManualOpen(true)
@@ -473,7 +461,7 @@ export default function FlowWorkbench({
       setNotice({
         title: t.flow.leaveApprovalSampleLoaded,
         items: [
-          t.flow.sampleHint(SAMPLE_FLOW.nodes.length, SAMPLE_FLOW.edges.length),
+          t.flow.sampleHint(leaveSampleSpec.nodes.length, leaveSampleSpec.edges.length),
         ],
       })
       return
@@ -500,7 +488,7 @@ export default function FlowWorkbench({
     {
       id: 'leave',
       label: t.flow.leaveApproval,
-      text: SAMPLE_DESCRIBE,
+      text: leaveSampleText,
     },
     {
       id: 'order',
@@ -534,15 +522,15 @@ export default function FlowWorkbench({
 
   function loadSample() {
     if (!confirmReplaceFlow(t.flow.confirmReplaceSample(countLabel))) return
-    setFlow(SAMPLE_FLOW)
-    setDescribe(SAMPLE_DESCRIBE)
+    setFlow(leaveSampleSpec)
+    setDescribe(leaveSampleText)
     setPositionsById(undefined)
     setAdjusting(false)
     setManualOpen(true)
     setError(null)
     setNotice({
       title: t.flow.leaveApprovalSampleLoaded,
-      items: [countSampleHint(SAMPLE_FLOW)],
+      items: [countSampleHint(leaveSampleSpec)],
     })
   }
 
@@ -1083,14 +1071,7 @@ export default function FlowWorkbench({
                     setRenderStyle((current) => ({ ...current, fontSize: Number(event.target.value) }))
                   }
                 >
-                  {[
-                    [9, '小五 · 9 pt'],
-                    [10.5, '五号 · 10.5 pt'],
-                    [12, '小四 · 12 pt'],
-                    [14, '四号 · 14 pt'],
-                    [16, '三号 · 16 pt'],
-                    [18, '小三 · 18 pt'],
-                  ].map(([value, label]) => (
+                  {fontSizeOptions.map(([value, label]) => (
                     <option key={value} value={value}>
                       {label}
                     </option>

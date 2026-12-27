@@ -12,6 +12,7 @@ import {
   probeGateway,
   removeProvider,
   saveProvider,
+  setProviderRoles,
   type ModelOption,
   type ProviderPreset,
   type ProviderPublic,
@@ -1074,6 +1075,50 @@ export default function ApiPlatform({ onBack, onLogin, token }: Props) {
                   ))}
                 </div>
                 <p className="api-key-retention-hint">{a.keyRetentionHint}</p>
+              </div>
+            ) : null}
+            {token && providers.length > 0 ? (
+              <div className="api-roles" role="group" aria-label={a.rolesAria}>
+                <span className="api-key-retention-label">{a.rolesLabel}</span>
+                <p className="api-key-retention-hint">{a.rolesHint}</p>
+                <div className="api-roles-grid">
+                  {(
+                    [
+                      ['main', a.roleMain],
+                      ['route', a.roleRoute],
+                      ['summary', a.roleSummary],
+                      ['review', a.roleReview],
+                    ] as const
+                  ).map(([role, label]) => (
+                    <label key={role} className="api-roles-field">
+                      <span>{label}</span>
+                      <select
+                        className="input"
+                        value={payload?.roles?.[role] || ''}
+                        disabled={busy || loading}
+                        onChange={(event) => {
+                          if (!token) return
+                          const next = { ...(payload?.roles || {}) }
+                          if (event.target.value) next[role] = event.target.value
+                          else delete next[role]
+                          setBusy(true)
+                          setError(null)
+                          void setProviderRoles(token, next)
+                            .then((saved) => setPayload(saved))
+                            .catch((err) => setError(err instanceof Error ? err.message : a.rolesFail))
+                            .finally(() => setBusy(false))
+                        }}
+                      >
+                        <option value="">{a.roleDefault}</option>
+                        {providers.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name} · {item.model || a.noModel}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                </div>
               </div>
             ) : null}
           </div>

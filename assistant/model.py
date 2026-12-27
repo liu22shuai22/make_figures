@@ -9,6 +9,7 @@ Channels that reject native tools fall back to a one-JSON-object-per-reply proto
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from uuid import uuid4
 
@@ -29,27 +30,44 @@ class ModelTurn:
     text: str = ""
     tool_calls: list[ToolCall] = field(default_factory=list)
     reasoning: str = ""
+    thinking_blocks: list = field(default_factory=list)
 
     def as_message(self) -> dict:
-        return {"role": "assistant", "content": self.text, "tool_calls": self.tool_calls, "reasoning": self.reasoning}
+        return {
+            "role": "assistant",
+            "content": self.text,
+            "tool_calls": self.tool_calls,
+            "reasoning": self.reasoning,
+            "thinking_blocks": self.thinking_blocks,
+        }
 
 
-def chat_with_tools(messages: list[dict], tools: list[dict], *, system: str, timeout: float = 40) -> ModelTurn:
+def chat_with_tools(messages: list[dict], tools: list[dict], *, system: str, timeout: float = 40, role: str = "main") -> ModelTurn:
     """tools: [{"name", "description", "parameters"}] with JSON Schema parameters."""
     from er_generator import LLMError, llm_settings
+    from llm_capabilities import thinking_enabled
     from llm_providers import apply_active_to_environ
 
+    from .plugins import run_hooks
+    run_hooks("before_model", messages=messages, tools=tools, system=system)
     apply_active_to_environ()
-    provider, model, key, base_url = llm_settings()
+    provider, model, key, base_url = llm_settings(role=role)
+    if thinking_enabled():
+        timeout = max(timeout, 80)
     channel = (base_url, model)
+    turn = None
     if channel not in _NO_NATIVE_TOOLS:
         try:
-            return _native(messages, tools, system, provider, model, key, base_url, timeout=timeout)
+            turn = _native(messages, tools, system, provider, model, key, base_url, timeout=timeout)
         except LLMError as error:
             if "HTTP 400" not in str(error) and "HTTP 422" not in str(error):
                 raise
             _NO_NATIVE_TOOLS.add(channel)
-    return _json_protocol(messages, tools, system, provider, model, key, base_url, timeout)
+    if turn is None:
+        turn = _json_protocol(messages, tools, system, provider, model, key, base_url, timeout)
+    from .plugins import run_hooks
+    run_hooks("after_model", turn=turn, provider=provider, model=model, tools=tools, messages=len(messages))
+    return turn
 
 
 def _usage(provider, model, base_url):
@@ -74,6 +92,77 @@ def _arguments(raw) -> dict:
     return value if isinstance(value, dict) else {}
 
 
+_DSML_INVOKE = re.compile(
+    r"<\s*[|｜]\s*DSML\s*[|｜]\s*invoke\b([^>]*)>(.*?)</\s*[|｜]\s*DSML\s*[|｜]\s*invoke\s*>",
+    re.I | re.S,
+)
+_DSML_NAME = re.compile(r"""name\s*=\s*["']([^"']+)["']""", re.I)
+_DSML_PARAM = re.compile(
+    r"<\s*[|｜]\s*DSML\s*[|｜]\s*parameter\b([^>]*)>(.*?)</\s*[|｜]\s*DSML\s*[|｜]\s*parameter\s*>",
+    re.I | re.S,
+)
+_DSML_MARKUP = re.compile(
+    r"<\s*[|｜]\s*DSML\s*[|｜][^>]*>.*?</\s*[|｜]\s*DSML\s*[|｜][^>]*>|</?\s*[|｜]\s*DSML\s*[|｜][^>]*>",
+    re.I | re.S,
+)
+
+
+def _strip_tool_markup(text: str) -> str:
+    cleaned = _DSML_MARKUP.sub("", text or "")
+    return re.sub(r"\n{3,}", "\n\n", cleaned).strip()
+
+
+def _parse_dsml_calls(text: str, names: set[str]) -> list[ToolCall]:
+    calls = []
+    for attrs, body in _DSML_INVOKE.findall(text or ""):
+        match = _DSML_NAME.search(attrs)
+        name = match.group(1) if match else ""
+        if name not in names:
+            continue
+        args = {}
+        for param_attrs, value in _DSML_PARAM.findall(body):
+            key = _DSML_NAME.search(param_attrs)
+            if key:
+                args[key.group(1)] = value.strip()
+        if not args:
+            args = _arguments(body.strip())
+        calls.append(ToolCall(uuid4().hex, name, args))
+    return calls
+
+
+def _parse_json_tool(text: str, names: set[str]) -> tuple[list[ToolCall], str] | None:
+    raw = (text or "").strip()
+    if not raw.startswith("{"):
+        return None
+    try:
+        value = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(value, dict):
+        return None
+    if value.get("tool") in names:
+        return [ToolCall(uuid4().hex, str(value["tool"]), _arguments(value.get("args")))], ""
+    if isinstance(value.get("reply"), str):
+        return [], value["reply"]
+    return None
+
+
+def _absorb_text_tools(turn: ModelTurn, tools: list[dict]) -> ModelTurn:
+    names = {str(tool.get("name") or "") for tool in tools}
+    if not turn.tool_calls:
+        parsed = _parse_dsml_calls(turn.text, names)
+        if parsed:
+            turn.tool_calls = parsed
+            turn.text = _strip_tool_markup(turn.text)
+            return turn
+        json_tool = _parse_json_tool(turn.text, names)
+        if json_tool:
+            turn.tool_calls, turn.text = json_tool
+            return turn
+    turn.text = _strip_tool_markup(turn.text)
+    return turn
+
+
 @model_admitted
 def _native(messages, tools, system, provider, model, key, base_url, *, timeout):
     from er_generator import LLMError, SILICONFLOW_BASE_URL, _http_json
@@ -82,10 +171,18 @@ def _native(messages, tools, system, provider, model, key, base_url, *, timeout)
     notify = _usage(provider, model, base_url)
     if provider == "anthropic":
         url = base_url.rstrip("/") + "/v1/messages"
+        anthropic_body = {"model": model, "max_tokens": 4096, "system": system, "messages": _anthropic(messages),
+                          "tools": [{"name": t["name"], "description": t["description"], "input_schema": t["parameters"]}
+                                    for t in tools]}
+        from llm_capabilities import apply_thinking, thinking_enabled, thinking_level
+        apply_thinking(
+            anthropic_body,
+            {"kind": "anthropic", "base_url": base_url, "model": model},
+            enabled=thinking_enabled(),
+            level=thinking_level(),
+        )
         data = _http_json(url, {"content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"},
-                          {"model": model, "max_tokens": 4096, "system": system, "messages": _anthropic(messages),
-                           "tools": [{"name": t["name"], "description": t["description"], "input_schema": t["parameters"]}
-                                     for t in tools]},
+                          anthropic_body,
                           timeout=timeout, on_usage=notify)
         blocks = data.get("content") if isinstance(data, dict) else None
         if not isinstance(blocks, list):
@@ -98,16 +195,25 @@ def _native(messages, tools, system, provider, model, key, base_url, *, timeout)
                 turn.text += str(block.get("text") or "")
             elif block.get("type") == "thinking":
                 turn.reasoning += str(block.get("thinking") or "")
+                turn.thinking_blocks.append(block)
             elif block.get("type") == "tool_use":
                 turn.tool_calls.append(ToolCall(str(block.get("id") or uuid4().hex), str(block.get("name") or ""),
                                                 _arguments(block.get("input"))))
     else:
         endpoint = base_url.rstrip("/")
         deepseek = "api.deepseek.com" in endpoint
+        from llm_capabilities import apply_thinking, thinking_enabled, thinking_level
+        keep_reasoning = deepseek or thinking_enabled()
         body = {"model": model, "temperature": 0.2, "stream": False,
-                "messages": [{"role": "system", "content": system}] + _openai(messages, keep_reasoning=deepseek),
+                "messages": [{"role": "system", "content": system}] + _openai(messages, keep_reasoning=keep_reasoning),
                 "tools": [{"type": "function", "function": tool} for tool in tools], "tool_choice": "auto"}
-        if endpoint == SILICONFLOW_BASE_URL and model == "deepseek-ai/DeepSeek-V4.1-Flash":
+        apply_thinking(
+            body,
+            {"kind": "openai", "base_url": endpoint, "model": model},
+            enabled=thinking_enabled(),
+            level=thinking_level(),
+        )
+        if endpoint == SILICONFLOW_BASE_URL and model == "deepseek-ai/DeepSeek-V4.1-Flash" and "enable_thinking" not in body:
             body["enable_thinking"] = False
         data = _http_json(endpoint + "/chat/completions",
                           {"content-type": "application/json", "Authorization": "Bearer " + key,
@@ -123,6 +229,7 @@ def _native(messages, tools, system, provider, model, key, base_url, *, timeout)
             if isinstance(function, dict):
                 turn.tool_calls.append(ToolCall(str(call.get("id") or uuid4().hex), str(function.get("name") or ""),
                                                 _arguments(function.get("arguments"))))
+    _absorb_text_tools(turn, tools)
     if turn.reasoning:
         streaming.emit("reasoning", turn.reasoning)
     return turn
@@ -151,7 +258,9 @@ def _anthropic(messages):
     out: list[dict] = []
     for item in messages:
         if item["role"] == "assistant":
-            content = [{"type": "text", "text": item["content"]}] if item.get("content") else []
+            content = [block for block in item.get("thinking_blocks") or [] if isinstance(block, dict)]
+            if item.get("content"):
+                content.append({"type": "text", "text": item["content"]})
             content += [{"type": "tool_use", "id": c.id, "name": c.name, "input": c.args}
                         for c in item.get("tool_calls") or []]
             out.append({"role": "assistant", "content": content or [{"type": "text", "text": "…"}]})
@@ -194,10 +303,10 @@ def _json_protocol(messages, tools, system, provider, model, key, base_url, time
     try:
         value = extract_json(reply)
     except SpecError:
-        return ModelTurn(text=reply.strip())
+        return _absorb_text_tools(ModelTurn(text=reply.strip()), tools)
     names = {t["name"] for t in tools}
     if isinstance(value, dict) and value.get("tool") in names:
         return ModelTurn(tool_calls=[ToolCall(uuid4().hex, value["tool"], _arguments(value.get("args")))])
     if isinstance(value, dict) and isinstance(value.get("reply"), str):
         return ModelTurn(text=value["reply"])
-    return ModelTurn(text=reply.strip())
+    return _absorb_text_tools(ModelTurn(text=reply.strip()), tools)

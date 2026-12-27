@@ -65,7 +65,7 @@ def review_model(spec: dict, text: str = "", *, semantic: bool = False) -> dict:
         from token_usage import record_usage
 
         try:
-            provider, model, key, base_url = llm_settings()
+            provider, model, key, base_url = llm_settings(role="review")
             reply = llm_chat([{"role": "user", "content": json.dumps(
                 {"description": text, "spec": spec}, ensure_ascii=False)}],
                 provider, model, key, base_url,
@@ -131,7 +131,7 @@ def _review_usecase_semantics(state: UseCaseReviewState) -> dict:
     from token_usage import record_usage
 
     try:
-        provider, model, key, base_url = llm_settings()
+        provider, model, key, base_url = llm_settings(role="review")
         content = json.dumps({"description": state["text"], "spec": state["spec"]}, ensure_ascii=False)
         reply = llm_chat([{"role": "user", "content": content}], provider, model, key, base_url,
                          system_prompt=USECASE_REVIEW_PROMPT, timeout=25, stream=False, on_usage=record_usage)

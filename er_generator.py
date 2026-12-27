@@ -694,9 +694,17 @@ def llm_chat(messages, provider, model, api_key, base_url, *, timeout=180, syste
     notify = tracked if on_usage is not None else None
     if provider == "anthropic":
         url = (base_url or "https://api.anthropic.com").rstrip("/") + "/v1/messages"
+        anthropic_body = {"model": model, "max_tokens": 4096, "system": system_prompt, "messages": messages}
+        from llm_capabilities import apply_thinking, thinking_enabled, thinking_level
+        apply_thinking(
+            anthropic_body,
+            {"kind": "anthropic", "base_url": base_url or "https://api.anthropic.com", "model": model},
+            enabled=thinking_enabled(),
+            level=thinking_level(),
+        )
         data = _http_json(url, {"content-type": "application/json", "x-api-key": api_key,
                                 "anthropic-version": "2023-06-01"},
-                          {"model": model, "max_tokens": 4096, "system": system_prompt, "messages": messages},
+                          anthropic_body,
                           timeout=timeout, on_usage=notify)
         try:
             text = "".join(block.get("text", "") for block in data["content"])
@@ -716,8 +724,14 @@ def llm_chat(messages, provider, model, api_key, base_url, *, timeout=180, syste
     body["stream"] = bool(stream)
     headers["Accept"] = "text/event-stream" if stream else "application/json"
     # Streaming observation must not silently enable expensive reasoning.
-    # Preserve the verified fast-mode default for this exact model only.
-    if siliconflow and model == "deepseek-ai/DeepSeek-V4.1-Flash":
+    from llm_capabilities import apply_thinking, thinking_enabled, thinking_level
+    apply_thinking(
+        body,
+        {"kind": provider, "base_url": endpoint, "model": model},
+        enabled=thinking_enabled(),
+        level=thinking_level(),
+    )
+    if siliconflow and model == "deepseek-ai/DeepSeek-V4.1-Flash" and "enable_thinking" not in body:
         body["enable_thinking"] = False
     data = _http_json(url, headers, body, timeout=timeout, stream=bool(stream), on_usage=notify, on_delta=on_delta)
     if on_delta and not stream:
@@ -740,11 +754,11 @@ def llm_chat(messages, provider, model, api_key, base_url, *, timeout=180, syste
     raise LLMError("大模型接口未返回可用文本（正文为空；若使用推理模型请换非纯思考模式或换渠道）")
 
 
-def llm_settings(args=None):
+def llm_settings(args=None, role=None):
     from request_scope import current_scope
     if current_scope.get() is not None:
-        from llm_providers import active_provider
-        entry = active_provider()
+        from llm_providers import active_provider, provider_for_role
+        entry = provider_for_role(role) if role else active_provider()
         if not entry or not entry.get("api_key") or not entry.get("model"):
             raise LLMConfigurationError("请在 API 平台导入并启用你自己的模型渠道")
         base_url = entry.get("base_url") or (

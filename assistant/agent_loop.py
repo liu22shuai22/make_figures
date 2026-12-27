@@ -5,7 +5,7 @@ import copy
 import json
 import logging
 
-from . import ops, streaming
+from . import ops, plan, streaming
 from .locale_util import copy as locale_copy, reply_language_instruction
 from .types import TurnContext, TurnMessage, TurnResult
 
@@ -14,11 +14,13 @@ logger = logging.getLogger(__name__)
 MAX_STEPS = 12
 MAX_REPAIRS = 2
 INSPECT = "inspect_draft"
+PLAN = "plan.update"
 _KIND_ZH = {"flow": "流程图", "er": "E-R 图", "usecase": "用例图", "sequence": "时序图"}
 
 SYSTEM = """你是 Semantic Sand「语义沙」的{kind}编辑助手，用户正在工作台编辑一张{kind}。
 你通过调用工具修改草稿的工作副本。全部修改会汇总成一张确认卡，用户逐条勾选确认后才会写入草稿。
 - 用户要求修改时：先想清楚完整方案，再逐个调用工具；看每个工具的结果，失败就换个做法修正。
+- 可用 plan.update 记下或更新本轮待办。
 - 只做用户要求的修改，不要顺手改别的地方。
 - 用户只是提问或要求检查时，直接用文字回答，不要调用修改工具。
 - 修改完成后不再调用工具，用一两句话说明做了什么，不要输出 JSON。
@@ -29,8 +31,14 @@ SYSTEM = """你是 Semantic Sand「语义沙」的{kind}编辑助手，用户正
 
 
 def _tools(module) -> list[dict]:
-    tools = [{"name": INSPECT, "description": "查看工作副本当前的完整内容（含本轮已做的修改）。",
-              "parameters": {"type": "object", "properties": {}}}]
+    tools = [
+        {"name": INSPECT, "description": "查看工作副本当前的完整内容（含本轮已做的修改）。",
+         "parameters": {"type": "object", "properties": {}}},
+        {"name": PLAN, "description": "记下或更新本轮待办。多步修改时可先列出打算做的步骤，完成或取消后再更新状态。",
+         "parameters": {"type": "object", "properties": {
+             "items": {"type": "array", "description": "待办列表，每项可以是文字，或 {id, text, status}。status 为 pending、done 或 cancelled。"},
+         }, "required": ["items"]}},
+    ]
     for name, (_, description, properties, required) in module.OPS.items():
         tools.append({"name": name, "description": description,
                       "parameters": {"type": "object", "properties": properties, "required": required}})
@@ -71,11 +79,20 @@ def run_edit_agent(ctx: TurnContext) -> TurnResult:
     request = str((ctx.args or {}).get("request") or "").strip() or ctx.message
     messages = _history(ctx) + [{"role": "user", "content": request}]
     records: list[tuple[str, ops.Applied]] = []
+    todo: list[dict] = []
     repairs, invalid = 0, ""
 
     def execute(name: str, args: dict) -> dict:
         if name == INSPECT:
-            return {"ok": True, "draft": module.inspect(working)}
+            return {"ok": True, "draft": module.inspect(working), **({"plan": todo} if todo else {})}
+        if name == PLAN:
+            try:
+                todo[:] = plan.read_items(args.get("items"))
+            except plan.PlanError as error:
+                return {"ok": False, "error": str(error)}
+            streaming.emit("status", locale_copy(ctx.locale, "已更新本轮计划。", "Updated this turn's plan.",
+                                                 ja="今回の計画を更新しました。"))
+            return {"ok": True, "plan": todo}
         if name not in module.OPS:
             return {"ok": False, "error": f"没有工具 {name}"}
         try:
@@ -144,12 +161,19 @@ def run_edit_agent(ctx: TurnContext) -> TurnResult:
                                  "Stopped early; only edits finished before stopping are listed.",
                                  ja="途中で停止しました。停止前に完了した変更のみ表示します。"))
     actions = []
+    if todo:
+        actions.append({"type": "plan", "items": todo})
     if records:
         texts.append(locale_copy(ctx.locale, "请在下方逐条勾选要应用的改动，确认后才会写入草稿。",
                                  "Tick the edits to apply below; nothing changes until you confirm.",
                                  ja="適用する変更を下で選んで確定してください。"))
-        actions.append({"type": "changeset", "diagram_kind": kind, "base_version": ops.draft_version(ctx.spec),
-                        "ops": ops.changeset(records), "spec": working})
+        change = {"type": "changeset", "diagram_kind": kind, "base_version": ops.draft_version(ctx.spec),
+                  "ops": ops.changeset(records), "spec": working}
+        if todo:
+            change["plan"] = todo
+        from .plugins import run_hooks
+        change = run_hooks("on_changeset", change=change, ctx=ctx) or change
+        actions.append(change)
     elif not texts:
         texts.append(locale_copy(ctx.locale, "这轮没有产生修改。", "No edits were made this turn.",
                                  ja="今回は変更がありません。"))

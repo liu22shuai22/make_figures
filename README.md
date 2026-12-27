@@ -220,7 +220,7 @@ Please use the [9 Issue templates](https://github.com/liu22shuai22/make_figures/
 | `auth.sqlite3` | Accounts and sessions (gitignored) |
 | `token-usage.sqlite3` / `user-usage/` | Usage stats (gitignored) |
 | `service-limits.sqlite3` | Same-host concurrency admission (gitignored) |
-| `assistant-traces.sqlite3` | Assistant execution traces (gitignored) |
+| `assistant-sessions.sqlite3` | Assistant sessions, events, and step summaries for traces API (gitignored) |
 | `assistant-skills.sqlite3` | Per-account Skills installs (gitignored) |
 | `discovery-survey.sqlite3` | Optional welcome “how did you find us” aggregates when `SEMANTIC_SAND_DISCOVERY_COLLECT=1` (gitignored) |
 | `SEMANTIC_SAND_WORKERS` | API process count for `start_backend.py` and the Docker image; default 2, max 4 |

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { apiUrl } from '../apiBase'
+import { SKILL_MD_BYTES_MAX, SKILL_ZIP_BYTES_MAX } from '../limits'
 import { useLocale } from '../LocaleContext'
+import AssistantMcp from './AssistantMcp'
+import AssistantSchedules from './AssistantSchedules'
 
 interface Skill {
   id: string
@@ -179,11 +182,11 @@ export default function AssistantSkills({
                 setError(copy.skillsBadPackage)
                 return
               }
-              if (isMd && file.size > 64000) {
+              if (isMd && file.size > SKILL_MD_BYTES_MAX) {
                 setError(copy.skillsTooLarge)
                 return
               }
-              if (isZip && file.size > 12_000_000) {
+              if (isZip && file.size > SKILL_ZIP_BYTES_MAX) {
                 setError(copy.skillsTooLarge)
                 return
               }
@@ -320,6 +323,8 @@ export default function AssistantSkills({
           )
         })}
       </ul>
+      {token ? <AssistantSchedules token={token} kind={kind} /> : null}
+      {token ? <AssistantMcp token={token} /> : null}
     </section>
   )
 }

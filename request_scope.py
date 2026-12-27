@@ -10,5 +10,7 @@ class RequestScope:
     endpoints: dict = field(default_factory=dict)
     model_depth: int = 0
     cancelled: Event = field(default_factory=Event)
+    thinking: bool = False
+    thinking_budget: str = "medium"
 
 current_scope: ContextVar[RequestScope | None] = ContextVar("semantic_sand_request", default=None)

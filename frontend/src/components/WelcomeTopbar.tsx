@@ -17,9 +17,6 @@ interface WelcomeTopbarProps {
   brandSub: string
   githubLabel: string
   loginLabel: string
-  logoutLabel: string
-  signedInLabel: string
-  apiPlatformLabel: string
   workbenchLabel: string
   navLabel: string
   nav: NavItem[]
@@ -49,9 +46,6 @@ export default function WelcomeTopbar({
   brandName,
   githubLabel,
   loginLabel,
-  logoutLabel,
-  signedInLabel,
-  apiPlatformLabel,
   brandSub,
   workbenchLabel,
   navLabel,
@@ -126,9 +120,6 @@ export default function WelcomeTopbar({
                 username={username}
                 onLogout={onLogout}
                 onOpenApiPlatform={onOpenApiPlatform}
-                apiPlatformLabel={apiPlatformLabel}
-                logoutLabel={logoutLabel}
-                signedInLabel={signedInLabel}
               />
             ) : (
               <button type="button" className="btn btn-ghost" onClick={onLogin} data-testid="login-entry">

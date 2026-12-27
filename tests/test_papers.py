@@ -10,7 +10,7 @@ import auth
 import request_limits
 from assistant import paper_store as papers
 from assistant import skill_store as skills
-from assistant import trace_store
+from assistant import session_store
 from assistant.plane import run_turn
 from request_scope import RequestScope, current_scope
 
@@ -25,7 +25,7 @@ class PaperWorkspaceTests(unittest.TestCase):
                 (skills, 'skills.db'),
                 (papers, 'papers.db'),
                 (auth, 'auth.db'),
-                (trace_store, 'traces.db'),
+                (session_store, 'sessions.db'),
                 (request_limits, 'limits.db'),
             ]
         ]

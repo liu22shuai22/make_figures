@@ -4,6 +4,7 @@ import { useLocale } from '../LocaleContext'
 import type { CompareAdoptBundle, DiagramKind } from '../types'
 import type { FlowSpec } from '../flowSpec'
 import FlowCompareSvg from './FlowCompareSvg'
+import { DESCRIBE_TEXT_MAX } from '../limits'
 
 const KINDS: CompareKind[] = ['er', 'usecase', 'sequence', 'flow']
 
@@ -173,7 +174,7 @@ export default function ComparePanel({
               <textarea
                 data-testid={`compare-describe-${kind}`}
                 value={describe[kind]}
-                maxLength={4000}
+                maxLength={DESCRIBE_TEXT_MAX}
                 rows={2}
                 placeholder={placeholderOf(kind)}
                 disabled={busy}

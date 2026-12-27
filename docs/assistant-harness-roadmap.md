@@ -25,7 +25,7 @@
 - **模型调用**：`er_generator.llm_chat` 只返回文本，没有 `tools` / `tool_calls` 支持；Skill Agent（`skill_agent.py`）让模型「只回复一个 JSON 对象」模拟工具调用，最多 8 步、约 120 秒。
 - **编辑**：每种编辑是一个独立工具（`tools/rename.py` 等），一次只提一个建议；前端确认 → 排版成功 → 提交；一步撤销（基数不在撤销内）。流程图没有任何编辑工具；E-R 不能增删实体或联系；用例图不能改 include / extend / 泛化；时序图只能改名。
 - **记忆**：前端每轮带最近 8 条消息，每条截断 400 字；刷新即丢。
-- **记录**：`trace_store.py` 每账号存最近 30 轮的步骤摘要，**刻意不存提问、草稿和模型回复**。
+- **记录**：`session_store.py` / `session_log.py`；`GET /api/assistant/traces` 经 `recent_turns` 返回每账号最近 30 轮的步骤摘要，**不单独持久化提问全文、整份草稿与模型回复**（旧 `trace_store.py` 已删除）。
 - **任务**：没有后台任务队列，所有助手工作都在一次 HTTP 请求内完成（前端等待上限约 130 秒）。
 - **沙箱**：仅 Docker；本机没有 Docker 时脚本类 Skill 不可用。
 - **并发与额度**：`request_limits.model_admitted` 做跨进程模型准入与速率限制；`runtime.TurnBudget` 做整轮截止时间与取消。
@@ -178,7 +178,7 @@ events(session_id, seq, ts, type, payload_json)   -- 只追加，(session_id, se
 
 ### 5.2 隐私与保留
 
-现有 `trace_store` 明确不存提问和回复，这一阶段改变了这条约定，因此：
+旧版独立 trace 库已不再使用；会话持久化阶段将改变「是否保存对话内容」的约定，因此：
 
 - 仅登录账号持久化；游客只在页面内存中。
 - 账号设置里提供「保存助手会话」开关（已定：默认开）、单会话删除、全部清空。
@@ -194,7 +194,7 @@ events(session_id, seq, ts, type, payload_json)   -- 只追加，(session_id, se
 - `GET /api/assistant/sessions`、`GET /api/assistant/sessions/{id}/events`、`POST /api/assistant/sessions/{id}/fork?seq=`、`DELETE ...`。
 - `/turn` 增加 `session_id`；不传则新建会话。
 - 前端：会话列表、刷新后恢复对话、从任意一轮「从这里重来」（分叉）。
-- 执行记录改为读事件日志，`trace_store` 下线。
+- 执行记录改为读事件日志；步骤摘要走 `session_store` / `session_log`，不再使用已删除的 `trace_store`。
 
 ### 5.5 验收
 
@@ -244,9 +244,9 @@ DSH 的 Creator 模式（在对话里生成插件）对应为：在对话里生�
 - 父循环可同时发起多个子任务（例如「检查 E-R、用例、时序三张图的一致性」各派一个），并发数受账号配额限制。
 - 子智能体不能直接写草稿：它的变更集交回父循环合并，冲突时由父循环决定。
 
-### 7.3 定时任务（最后做）
+### 7.3 定时任务（已落地）
 
-账号可设定周期任务（例如每周对草稿做一次审查并生成报告），由任务调度器按时创建后台任务。
+账号可设定每天或每周对**已同步云端草稿**跑审查 Skill；到点由调度器创建后台任务。创建时会保存当时的 API 渠道配置。
 
 ## 8. 第五阶段：MCP 与沙箱后端
 
@@ -345,4 +345,50 @@ DSH 的 Creator 模式（在对话里生成插件）对应为：在对话里生�
 - 规则能直接回答的回合仍走快速通道。规则处理不了、且账号有渠道时，普通对话进入 `assistant/chat_loop.py`。
 - 草稿编辑仍产出确认卡。Skill Agent 仍自动落库，结束工具和步数上限保持原样。
 
-尚未做：E-R 与用例图真实渠道验收。时序图已用真实渠道试过加消息。
+E-R 与用例图真实渠道验收已通过。时序图已用真实渠道试过加消息。
+
+### 第二阶段 · 会话事件日志（已落地）
+
+- `assistant/session_store.py`：登录账号的会话与只追加事件；默认保存，可关闭；30 天或每账号 200 个会话后淘汰。
+- `/turn` 可带 `session_id`；模型上下文从日志重建。执行记录改读事件日志。
+- 前端：刷新后恢复对话和未确认变更卡；会话列表、删除、从某一轮分叉。
+
+### 第三阶段 · 插件化（已落地）
+
+- `assistant/plugins/`：内置插件清单；启动时只扫描该目录，不加载用户上传的 Python。
+- `catalog.py` 与 `registry.py` 由插件汇总生成，仍断言实现与登记一致。
+- 现有能力迁成插件：`ops-er`、`ops-usecase`、`ops-sequence`、`ops-flow`、`faq`、`web-lookup`、`lit`、`paper`、`skills`、`sandbox`，以及共用的改名 / 多步编辑和核心门禁。
+- 钩子：`before_tool` 做权限，`before_model` 做预算，`after_model` 写模型审计，`on_changeset` 校验变更集。
+
+### 第四阶段 · 后台任务与子智能体（已落地）
+
+- `assistant/job_store.py` 与 `assistant/jobs.py`：审查 / Agent Skill 走后台任务；SSE 进度、停止、重启后续跑。
+- `assistant/spawn.py`：`agent.spawn` 在子会话跑同一循环，工具是父集子集，不直接写草稿。
+
+### 第五阶段 · MCP 服务端（已落地）
+
+- 工作台草稿同步到云端；账号可生成外部工具令牌。
+- `POST /mcp` 暴露 `draft.inspect` 与当前图种的改图工具。
+- 外部修改只产出变更集，须在网页确认后才写入；令牌不能自动落库。
+
+### 第五阶段 · MCP 客户端（已落地）
+
+- 管理员登记 HTTP 或本地命令形式的外部 MCP 服务器；账号按需启用。
+- 启用后的工具以 `mcp.<server>.<tool>` 进入助手循环，结果标为不可信，不能直接改图。
+
+### 第五阶段 · 沙箱后端（已落地）
+
+- 有 Docker 时仍用 Docker；没有 Docker 时，Windows 用 AppContainer 加 Job Object，Linux 用 bubblewrap 或 Landlock。
+- 没有任何可用后端时，脚本仍然不会在宿主机直接执行。默认禁网。
+
+### 第六阶段 · 按角色路由与思考开关（已落地）
+
+- 账号可在 API 平台为路由、摘要、主循环、审查分别选渠道；未指定时用当前接通的主渠道。出图仍走接通渠道。
+- 渠道能力表记录是否支持工具 / 思考、思考参数名和上下文窗口。
+- 对话框在主循环渠道支持思考时显示「深度思考」和预算档位；默认关闭。开启后整轮预算放宽。
+
+### 定时任务（已落地）
+
+- `assistant/schedule_store.py` 与 `assistant/scheduler.py`：账号级定时规则，到点创建 `skill.review` 后台任务。
+- API：`GET/POST /api/assistant/schedules`、`PUT/DELETE .../{id}`。
+- 助手「技能」页可添加、暂停、删除；须先有云端草稿与审查 Skill。

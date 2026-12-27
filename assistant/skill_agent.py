@@ -12,6 +12,7 @@ from request_scope import current_scope
 from . import artifacts, lit_fetch, paper_tools, skill_apply, skill_ref_tools, skill_store
 from .catalog import CATALOG
 from .runtime import current_budget
+from .limits import TOOL_ERROR_SNIPPET_MAX, TOOL_OBSERVATION_MAX
 from .skill_package import (
     AGENT_LIT_TOOLS,
     AGENT_PAPER_TOOLS,
@@ -139,19 +140,28 @@ def execute_skill_agent(ctx: TurnContext, skill: dict[str, Any]) -> TurnResult:
 
     try:
         apply_active_to_environ()
-        provider, model, key, url = llm_settings()
+        provider, model, key, url = llm_settings(role="main")
     except Exception:
         return fail('未配置可用模型渠道，无法运行 Agent Skill。请先在 API 平台启用渠道。', 'llm')
 
     def execute(tool: str, args: dict) -> dict:
         nonlocal working, applied, paper_updated, summary
         step = len(agent_trace) + 1
+        from .tool_loop import summarize_args
+        summary_args = summarize_args(args)
+
+        def mark(ok, **extra):
+            entry = {'step': step, 'tool': tool, 'ok': ok, **extra}
+            if summary_args:
+                entry['args'] = summary_args
+            agent_trace.append(entry)
+
         if tool not in allowed and tool != 'finish':
-            agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': 'not_allowed'})
+            mark(False, error='not_allowed')
             return {'ok': False, 'error': f'工具未授权：{tool}', 'allowed': sorted(allowed)}
         if tool == 'finish':
-            summary = str(args.get('summary') or '已完成。').strip()[:4000] or '已完成。'
-            agent_trace.append({'step': step, 'tool': 'finish', 'ok': True, 'summary': summary[:500]})
+            summary = str(args.get('summary') or '已完成。').strip()[:TOOL_OBSERVATION_MAX] or '已完成。'
+            mark(True, summary=summary[:500])
             return {'ok': True, 'stop': True, 'summary': summary}
         if tool == 'sandbox.exec':
             try:
@@ -165,67 +175,66 @@ def execute_skill_agent(ctx: TurnContext, skill: dict[str, Any]) -> TurnResult:
                 stored = _persist_sandbox_artifacts(owner, package.id, result)
                 if stored:
                     saved_artifacts.extend(stored)
-                agent_trace.append({'step': step, 'tool': tool, 'ok': result.get('ok'),
-                                    'exit_code': result.get('exit_code'), 'artifacts': len(stored)})
+                mark(result.get('ok'), exit_code=result.get('exit_code'), artifacts=len(stored))
                 return {'ok': bool(result.get('ok')), 'tool': tool, 'result': _sandbox_observation(result, stored)}
             except Exception as error:
-                msg = str(error)[:400]
-                agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': msg})
+                msg = str(error)[:TOOL_ERROR_SNIPPET_MAX]
+                mark(False, error=msg)
                 return {'ok': False, 'tool': tool, 'error': msg}
         if tool in AGENT_REF_TOOLS:
             try:
                 result = skill_ref_tools.run_ref_tool(owner, package.id, tool, args)
-                agent_trace.append({'step': step, 'tool': tool, 'ok': True})
+                mark(True)
                 return {'ok': True, 'tool': tool, 'result': result}
             except Exception as error:
-                msg = str(error)[:400]
-                agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': msg})
+                msg = str(error)[:TOOL_ERROR_SNIPPET_MAX]
+                mark(False, error=msg)
                 return {'ok': False, 'tool': tool, 'error': msg}
         if tool in AGENT_LIT_TOOLS:
             if not package.permissions.network:
-                agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': 'network_denied'})
+                mark(False, error='network_denied')
                 return {'ok': False, 'tool': tool, 'error': '该技能未授权 lit.fetch / network'}
             try:
                 result = lit_fetch.run_lit_fetch(args)
-                agent_trace.append({'step': step, 'tool': tool, 'ok': True})
+                mark(True)
                 return {'ok': True, 'tool': tool, 'result': {
                     'ok': result.get('ok'), 'url': result.get('url'), 'host': result.get('host'),
-                    'truncated': result.get('truncated'), 'text': str(result.get('text') or '')[:4000],
+                    'truncated': result.get('truncated'), 'text': str(result.get('text') or '')[:TOOL_OBSERVATION_MAX],
                 }}
             except Exception as error:
-                msg = str(error)[:400]
-                agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': msg})
+                msg = str(error)[:TOOL_ERROR_SNIPPET_MAX]
+                mark(False, error=msg)
                 return {'ok': False, 'tool': tool, 'error': msg}
         if tool in AGENT_PAPER_TOOLS:
             try:
                 result = paper_tools.run_paper_tool(owner, tool, args)
-                agent_trace.append({'step': step, 'tool': tool, 'ok': True})
+                mark(True)
                 if result.get('updated') and isinstance(result.get('paper'), dict):
                     paper_updated = result['paper']
                     paper_summaries.append(f"{tool} → {result['paper'].get('title') or result['paper'].get('id')}")
                 return {'ok': True, 'tool': tool, 'result': _paper_observation(result)}
             except Exception as error:
-                msg = str(error)[:400]
-                agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': msg})
+                msg = str(error)[:TOOL_ERROR_SNIPPET_MAX]
+                mark(False, error=msg)
                 return {'ok': False, 'tool': tool, 'error': msg}
         if tool in AGENT_PRODUCT_TOOLS:
             if not has_draft or working is None:
-                agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': 'no_draft'})
+                mark(False, error='no_draft')
                 return {'ok': False, 'tool': tool, 'error': '当前无工作台草稿，无法改图。请用文字回答。'}
             if tool == 'draft.open_review':
-                agent_trace.append({'step': step, 'tool': tool, 'ok': True})
+                mark(True)
                 return {'ok': True, 'tool': tool, 'note': 'review_opened'}
             try:
                 working, note = skill_apply.apply_tool(ctx.diagram_kind, working, tool, args)
                 applied = True
                 apply_summaries.append(note)
-                agent_trace.append({'step': step, 'tool': tool, 'ok': True, 'apply': note})
+                mark(True, apply=note)
                 return {'ok': True, 'tool': tool, 'applied': note, 'draft': working}
             except ValueError as error:
-                msg = str(error)[:400]
-                agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': msg})
+                msg = str(error)[:TOOL_ERROR_SNIPPET_MAX]
+                mark(False, error=msg)
                 return {'ok': False, 'tool': tool, 'error': msg}
-        agent_trace.append({'step': step, 'tool': tool, 'ok': False, 'error': 'unsupported'})
+        mark(False, error='unsupported')
         return {'ok': False, 'error': f'不支持的工具：{tool}'}
 
     tools = []
@@ -265,7 +274,7 @@ def execute_skill_agent(ctx: TurnContext, skill: dict[str, Any]) -> TurnResult:
         outcome = None
     if outcome is not None:
         if outcome.text:
-            summary = outcome.text[:4000]
+            summary = outcome.text[:TOOL_OBSERVATION_MAX]
         elif outcome.stop == 'max_steps':
             summary = summary or '已达最大步数，Agent 停止。'
         elif outcome.stop != 'done':

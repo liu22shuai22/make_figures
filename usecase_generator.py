@@ -15,6 +15,7 @@ import re
 import time
 
 _USECASE_DEADLINE = ContextVar('usecase_layout_deadline', default=math.inf)
+_USECASE_REPAIRING = ContextVar('usecase_layout_repairing', default=False)
 USECASE_SAFE_COMPRESSION = os.environ.get('SEMANTIC_SAND_USECASE_SAFE_COMPRESSION', '0') == '1'
 
 
@@ -1185,6 +1186,145 @@ def _layout_tree_component(model):
     return None
 
 
+def _usecase_positions_from_scene(model, scene):
+    positions = {}
+    for index, x, y, _w, _h in scene["actors"]:
+        positions[model["actors"][index]["name"]] = (x, y)
+    for case, (x, y, _w, _h) in zip(model["use_cases"], scene["use_cases"]):
+        positions[case["name"]] = (x, y)
+    return positions
+
+
+def _usecase_without_case(model, drop):
+    keep_cases = [index for index in range(len(model["use_cases"])) if index != drop]
+    if not keep_cases:
+        return None
+    case_map = {old: new for new, old in enumerate(keep_cases)}
+    links = [link for link in model["links"] if link["use_case"] in case_map]
+    if not links:
+        return None
+    used_actors = sorted({link["actor"] for link in links})
+    actor_map = {old: new for new, old in enumerate(used_actors)}
+    return {
+        "title": model["title"],
+        "system": model["system"],
+        "actors": [model["actors"][index] for index in used_actors],
+        "use_cases": [model["use_cases"][index] for index in keep_cases],
+        "links": [{"actor": actor_map[link["actor"]], "use_case": case_map[link["use_case"]]} for link in links],
+        "dependencies": [
+            {"kind": dep["kind"], "from": case_map[dep["from"]], "to": case_map[dep["to"]]}
+            for dep in model["dependencies"] if dep["from"] in case_map and dep["to"] in case_map
+        ],
+    }
+
+
+def _evaluate_usecase_positions(model, positions):
+    names = [actor["name"] for actor in model["actors"]] + [case["name"] for case in model["use_cases"]]
+    if any(name not in positions for name in names):
+        return None
+    for route in (False, True):
+        scene = _usecase_candidate(model, positions, route=route)
+        if not any(_finish_usecase_scene(model, scene, short_labels_first=True)[:4]):
+            return scene
+    return None
+
+
+def _usecase_place_points(occupied, anchors):
+    seen = set()
+    points = []
+
+    def add(x, y):
+        point = (round(float(x), 3), round(float(y), 3))
+        if point in seen or any(math.dist(point, other) < 0.85 for other in occupied):
+            return
+        seen.add(point)
+        points.append(point)
+
+    for ax, ay in anchors:
+        for dx, dy in (
+            (0.9, -1.3), (0.9, 0.0), (0.9, 1.3), (-0.9, -1.3), (-0.9, 0.0), (-0.9, 1.3),
+            (0.0, -1.4), (0.0, 1.4), (1.4, -0.8), (1.4, 0.8), (-1.4, -0.8), (-1.4, 0.8),
+            (1.6, 0.0), (-1.6, 0.0), (0.0, -0.9), (0.0, 0.9),
+        ):
+            add(ax + dx, ay + dy)
+    if occupied:
+        xs = [point[0] for point in occupied]
+        ys = [point[1] for point in occupied]
+        x = min(xs) - 1.0
+        while x <= max(xs) + 1.0 + 1e-9:
+            y = min(ys) - 1.0
+            while y <= max(ys) + 1.0 + 1e-9:
+                add(x, y)
+                y += 0.5
+            x += 0.5
+    return points
+
+
+def _place_usecase_case(model, positions, case_index):
+    name = model["use_cases"][case_index]["name"]
+    anchors = []
+    for link in model["links"]:
+        if link["use_case"] == case_index:
+            actor = model["actors"][link["actor"]]["name"]
+            if actor in positions:
+                anchors.append(positions[actor])
+    for dep in model["dependencies"]:
+        other = dep["to"] if dep["from"] == case_index else dep["from"] if dep["to"] == case_index else None
+        if other is None:
+            continue
+        other_name = model["use_cases"][other]["name"]
+        if other_name in positions:
+            anchors.append(positions[other_name])
+    if not anchors:
+        anchors = list(positions.values())
+    for point in _usecase_place_points(list(positions.values()), anchors):
+        if _layout_deadline_reached():
+            return None
+        trial = dict(positions)
+        trial[name] = point
+        scene = _evaluate_usecase_positions(model, trial)
+        if scene:
+            return scene
+    return None
+
+
+def _repair_usecase_layout(model, scene):
+    """Keep a clean remainder layout and place the conflicting use case, or move one node."""
+    if "useCaseQuality" not in scene:
+        _finish_usecase_scene(model, scene, short_labels_first=True)
+    if not any(scene["useCaseQuality"].values()):
+        return scene
+    order = sorted(range(len(model["use_cases"])), key=lambda index: (
+        sum(link["use_case"] == index for link in model["links"])
+        + sum(index in (dep["from"], dep["to"]) for dep in model["dependencies"]),
+        -index,
+    ))
+    for drop in order:
+        if _layout_deadline_reached():
+            return scene
+        remainder = _usecase_without_case(model, drop)
+        if remainder is None:
+            continue
+        rest = _layout_usecase_impl(remainder)
+        if any(rest["useCaseQuality"].values()):
+            continue
+        positions = _usecase_positions_from_scene(remainder, rest)
+        if any(actor["name"] not in positions for actor in model["actors"]):
+            continue
+        placed = _place_usecase_case(model, positions, drop)
+        if placed:
+            return placed
+    current = _usecase_positions_from_scene(model, scene)
+    for drop in order:
+        if _layout_deadline_reached():
+            return scene
+        base = {name: point for name, point in current.items() if name != model["use_cases"][drop]["name"]}
+        placed = _place_usecase_case(model, base, drop)
+        if placed:
+            return placed
+    return scene
+
+
 def layout_usecase(model, positions=None):
     marker = _USECASE_DEADLINE.set(time.monotonic() + 30.0)
     try:
@@ -1233,6 +1373,12 @@ def _layout_usecase_impl(model, positions=None):
         values = scene[key].copy()
         for i, original in enumerate(order):
             scene[key][original] = values[i]
+    if not _USECASE_REPAIRING.get() and any(scene.get("useCaseQuality", {}).values()):
+        marker = _USECASE_REPAIRING.set(True)
+        try:
+            scene = _repair_usecase_layout(model, scene)
+        finally:
+            _USECASE_REPAIRING.reset(marker)
     return scene
 
 

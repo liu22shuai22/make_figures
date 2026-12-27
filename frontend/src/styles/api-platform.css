@@ -327,6 +327,31 @@
   opacity: 0.9;
 }
 
+.api-roles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.api-roles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+
+.api-roles-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.api-roles-field .input {
+  height: 32px;
+}
+
 .api-bar-actions {
   display: flex;
   align-items: center;

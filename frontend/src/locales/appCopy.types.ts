@@ -364,6 +364,15 @@ export type AppCopy = {
     starterTicket: string
     starterCampus: string
     starterLogin: string
+    starterTextErLibrary: string
+    starterTextErShop: string
+    starterTextErHr: string
+    starterTextUcLibrary: string
+    starterTextUcTicket: string
+    starterTextUcCampus: string
+    starterTextSeqLogin: string
+    starterTextSeqBorrow: string
+    starterTextSeqPay: string
   }
   preview: {
     overviewEr: string
@@ -519,6 +528,90 @@ export type AppCopy = {
     unreportedCalls: (n: string) => string
     pageTitle: string
   }
+  client: {
+    networkHint: string
+    requestStopped: string
+    assistantTurnTimeout: string
+    assistantPlaneMissing: string
+    assistantUnavailable: string
+    assistantInvalidResult: string
+    assistantInvalidEdits: string
+    sessionReadFailed: string
+    scheduleRequestFailed: string
+    jobStreamConnectFailed: string
+    jobFailed: string
+    jobStreamEnded: string
+    changesetTimeout: string
+    changesetApplyFailed: string
+    changesetInvalidDraft: string
+    reviewUseCaseTimeout: string
+    reviewUseCaseFixDraft: (detail: string) => string
+    reviewUseCaseLogin: string
+    reviewUseCaseUnavailable: string
+    reviewUseCaseInvalid: string
+    reviewSpecTimeout: string
+    reviewSpecLogin: string
+    reviewSpecUnavailable: string
+    reviewSpecInvalid: string
+    streamEmpty: string
+    assistantExecFailed: string
+    assistantStreamEnded: string
+    renderTimeout: string
+    generateTimeout: string
+    renderMissingOverview: string
+    layoutIncomplete: (detail: string) => string
+    layoutConflictFallback: string
+    loginRenderOrGen: (diagram: string) => string
+    renderPayloadTooLarge: string
+    renderPayloadTooLargeUc: string
+    renderPayloadTooLargeSeq: string
+    renderValidationWithDetail: (detail: string) => string
+    renderValidationFieldsEr: string
+    renderValidationFieldsUc: string
+    renderValidationFieldsSeq: string
+    renderValidationGeneric: (fields: string) => string
+    renderBusy503: string
+    renderTimeout504: string
+    renderTimeout504Uc: string
+    renderTimeout504Seq: string
+    serverUnavailable: (status: number) => string
+    backendLocalDown: (status: number) => string
+    renderFailedWithDetail: (status: number, detail: string) => string
+    renderFailedGeneric: (status: number) => string
+    httpFailedWithDetail: (status: number, detail: string) => string
+    httpFailed: (status: number) => string
+    generateMissingEndpoint: (diagram: string) => string
+    generateEmptySpec: (spec: string) => string
+    generateNoApi404: string
+    describeTooLong: string
+    generateValidationWithDetail: (detail: string, max: number) => string
+    generateValidationGeneric: (max: number) => string
+    modelKeyRejected: string
+    modelDisconnected: string
+    generateFailed502: (detail: string) => string
+    generateFailed502Generic: string
+    generateFailed503: (detail: string) => string
+    generateFailed503Generic: string
+    generateFailed504: (detail: string) => string
+    generateFailed504Generic: string
+    generateFailedHttp: (status: number, detail: string) => string
+    generateFailedHttpSimple: (status: number) => string
+    generateFailedStatus: (status: number, detailSuffix: string) => string
+    generateFailedStatusDetail: (detail: string) => string
+    diagramEr: string
+    diagramUc: string
+    diagramFlow: string
+    diagramSeq: string
+    specEr: string
+    specUc: string
+    specFlow: string
+    specSeq: string
+    fontSimSun: string
+    fontSimHei: string
+    fontMsyh: string
+    fontSimKai: string
+    fontSimFang: string
+  }
   api: {
     title: string
     pageTitle: string
@@ -532,6 +625,15 @@ export type AppCopy = {
     keyRetentionSession: string
     keyRetentionNone: string
     keyRetentionHint: string
+    rolesAria: string
+    rolesLabel: string
+    rolesHint: string
+    rolesFail: string
+    roleDefault: string
+    roleMain: string
+    roleRoute: string
+    roleSummary: string
+    roleReview: string
     recommendRelay: string
     recommendRelayHint: string
     guide: string
@@ -682,6 +784,52 @@ export type AppCopy = {
     tabChat: string
     tabReview: string
     tabRecords: string
+    sessionList: string
+    sessionNew: string
+    sessionDelete: string
+    sessionFork: string
+    sessionSave: string
+    jobInterrupted: string
+    jobResume: string
+    jobRunning: string
+    jobWatch: string
+    scheduleAria: string
+    scheduleHint: string
+    scheduleFail: string
+    scheduleSkill: string
+    scheduleNoSkill: string
+    scheduleRepeat: string
+    scheduleDaily: string
+    scheduleWeekly: string
+    scheduleHour: string
+    scheduleAdd: string
+    scheduleEmpty: string
+    scheduleNextLabel: string
+    schedulePaused: string
+    scheduleDisable: string
+    scheduleEnable: string
+    scheduleDelete: string
+    mcpHint: string
+    mcpCreate: string
+    mcpOnce: string
+    mcpCopy: string
+    mcpCopied: string
+    mcpRevoke: string
+    mcpPending: string
+    mcpClientHint: string
+    mcpClientEmpty: string
+    mcpClientNeedAdmin: string
+    mcpClientAdd: string
+    mcpClientId: string
+    mcpClientName: string
+    mcpClientUrl: string
+    mcpClientHeader: string
+    mcpClientCommand: string
+    mcpClientArgs: string
+    mcpClientStdio: string
+    mcpClientSave: string
+    mcpClientRemove: string
+    mcpClientFail: string
     tabPapers: string
     papersHint: string
     papersNeedLogin: string
@@ -730,6 +878,7 @@ export type AppCopy = {
     skillAutoApplied: string
     enterWorkbench: string
     typing: string
+    streamPreviewPending: string
     thinking: (seconds: number) => string
     thought: (seconds: number) => string
     quickAria: string
@@ -739,6 +888,12 @@ export type AppCopy = {
     placeholder: string
     askAria: string
     send: string
+    deepThink: string
+    deepThinkAria: string
+    thinkBudget: string
+    thinkLow: string
+    thinkMedium: string
+    thinkHigh: string
     startDrawing: string
     goDescribe: string
     trySample: string
@@ -796,6 +951,7 @@ export type AppCopy = {
     editConfirmDeleteAttr: string
     editConfirmLink: string
     editConfirmNode: string
+    editUndoCardinality: string
     editUndoRename: string
     editUndoAddAttr: string
     editUndoDeleteAttr: string
@@ -825,7 +981,12 @@ export type AppCopy = {
     editDelete: string
     editPk: string
     editNormalAttr: string
+    planTitle: string
     flowChangesetTitle: string
+    flowChangesetConfirmAll: string
+    flowChangesetAdd: string
+    flowChangesetEdit: string
+    flowChangesetDelete: string
     flowChangesetApply: (n: number) => string
     flowChangesetApplied: (n: number) => string
     flowChangesetDepends: string
@@ -867,6 +1028,14 @@ export type AppCopy = {
     couldNotSaveTheDraftLocally: string
     leaveApprovalSampleLoaded: string
     leaveApproval: string
+    leaveSampleDescribe: string
+    leaveSampleSubmit: string
+    leaveSampleDecision: string
+    leaveSampleArchive: string
+    leaveSampleRevise: string
+    leaveSampleYes: string
+    leaveSampleNo: string
+    layoutFailedRetry: string
     orderPayment: string
     userSubmitsAnOrderAndChooses: string
     flowchart: string
@@ -953,6 +1122,12 @@ export type AppCopy = {
     enUs: string
     font: string
     fontSize: string
+    fontSize9: string
+    fontSize105: string
+    fontSize12: string
+    fontSize14: string
+    fontSize16: string
+    fontSize18: string
     lineWidth: string
     applyStyle: string
     layoutQualityUnknown: string
@@ -961,6 +1136,12 @@ export type AppCopy = {
     allPdf: string
   }
   shell: {
+    rootMountMissing: string
+    startupConnectFail: string
+    localeZh: string
+    localeZhHant: string
+    localeJa: string
+    localeEn: string
     flow: string
     describeAProcessEditAnExportable: string
     flowchartWorkbench: string

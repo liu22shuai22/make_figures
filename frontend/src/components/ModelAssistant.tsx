@@ -22,7 +22,10 @@ export interface AssistantDraft {
   flowSpec?: FlowSpec
   /** Replace the flow draft only if it is still `source`; returns false when it changed meanwhile. */
   applyFlow?: (source: FlowSpec, next: FlowSpec) => boolean
+  /** 本机草稿恢复完成后再绑定未确认改图，避免刷新后把新草稿当成已变化。 */
+  draftHydrated?: boolean
 }
+
 
 interface Props extends AssistantDraft {
   spec: SpecDraft

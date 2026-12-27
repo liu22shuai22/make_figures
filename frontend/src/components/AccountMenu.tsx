@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react'
+import { useLocale } from '../LocaleContext'
 
 interface AccountMenuProps {
   username: string
@@ -60,10 +61,14 @@ export default function AccountMenu({
   username,
   onLogout,
   onOpenApiPlatform,
-  apiPlatformLabel = 'API 平台',
-  logoutLabel = '退出登录',
-  signedInLabel = '已登录',
+  apiPlatformLabel,
+  logoutLabel,
+  signedInLabel,
 }: AccountMenuProps) {
+  const { app } = useLocale()
+  const apiLabel = apiPlatformLabel ?? app.apiPlatform
+  const logout = logoutLabel ?? app.logout
+  const signedIn = signedInLabel ?? app.signedIn
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const panelId = useId()
@@ -90,7 +95,7 @@ export default function AccountMenu({
         ref={trigger}
         type="button"
         className="user-chip user-chip-btn"
-        title={`${signedInLabel}：${username}`}
+        title={`${signedIn}：${username}`}
         data-testid="user-chip"
         aria-expanded={open}
         aria-haspopup="menu"
@@ -111,7 +116,7 @@ export default function AccountMenu({
             </span>
             <span className="account-id">
               <strong>{username}</strong>
-              <em>{signedInLabel}</em>
+              <em>{signedIn}</em>
             </span>
           </div>
           <div className="account-menu-list">
@@ -127,7 +132,7 @@ export default function AccountMenu({
                 }}
               >
                 <ApiPlatformIcon />
-                <span>{apiPlatformLabel}</span>
+                <span>{apiLabel}</span>
               </button>
             )}
             <button
@@ -141,7 +146,7 @@ export default function AccountMenu({
               }}
             >
               <LogoutIcon />
-              <span>{logoutLabel}</span>
+              <span>{logout}</span>
             </button>
           </div>
         </div>

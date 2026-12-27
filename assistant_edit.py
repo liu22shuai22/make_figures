@@ -48,7 +48,7 @@ def resolve_cardinality_reply(reply, relations):
 
 def propose_cardinality(text, relations):
     data = json.dumps({"request": text, "relations": relations}, ensure_ascii=False, separators=(",", ":"))
-    provider, model, key, base_url = llm_settings()
+    provider, model, key, base_url = llm_settings(role="main")
     logger.info("Requesting cardinality interpretation (%s / %s)", provider, model)
     reply = llm_chat([{"role": "user", "content": data}], provider, model, key, base_url,
                      timeout=25, stream=False, system_prompt=PROMPT, on_usage=record_usage)

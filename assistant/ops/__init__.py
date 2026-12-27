@@ -6,18 +6,35 @@ import hashlib
 import json
 from types import ModuleType
 
-from . import er, flow, sequence, usecase
 from .base import Applied, OpError
 
-MODULES: dict[str, ModuleType] = {"flow": flow, "er": er, "usecase": usecase, "sequence": sequence}
 MAX_CHANGESET_OPS = 40
+_MODULES: dict[str, ModuleType] | None = None
+
+
+def _modules() -> dict[str, ModuleType]:
+    global _MODULES
+    if _MODULES is None:
+        from ..plugins import ops_modules
+        loaded = ops_modules()
+        if not loaded:
+            from . import er, flow, sequence, usecase
+            loaded = {"flow": flow, "er": er, "usecase": usecase, "sequence": sequence}
+        _MODULES = loaded
+    return _MODULES
 
 
 def module(kind: str) -> ModuleType:
-    found = MODULES.get(kind)
+    found = _modules().get(kind)
     if found is None:
         raise OpError("这种图还不支持助手多步编辑")
     return found
+
+
+def __getattr__(name: str):
+    if name == "MODULES":
+        return _modules()
+    raise AttributeError(name)
 
 
 def draft_version(spec) -> str:

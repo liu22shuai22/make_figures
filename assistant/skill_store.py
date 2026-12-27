@@ -216,7 +216,7 @@ def _execute_review_skill(ctx, skill: dict[str, Any] | None):
     started = monotonic()
     lang_line = reply_language_instruction(ctx.locale)
     try:
-        provider, model, key, url = llm_settings()
+        provider, model, key, url = llm_settings(role="review")
         reply = llm_chat(
             [{'role': 'user', 'content': json.dumps({
                 'skill_instructions': package.instructions,

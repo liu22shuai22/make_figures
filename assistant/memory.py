@@ -4,6 +4,11 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .limits import (
+    ASSISTANT_HISTORY_TURNS_LIMIT,
+    ASSISTANT_SESSION_HISTORY_TEXT_MAX,
+    ASSISTANT_TOPIC_MAX,
+)
 from .types import TurnContext
 
 _FOLLOW_RE = re.compile(
@@ -14,7 +19,7 @@ _FOLLOW_RE = re.compile(
 _TOPIC_TITLE_RE = re.compile(r"^[「\"](.+?)[」\"]")
 
 
-def normalize_history(raw: list[Any] | None, *, limit: int = 8) -> list[dict[str, str]]:
+def normalize_history(raw: list[Any] | None, *, limit: int = ASSISTANT_HISTORY_TURNS_LIMIT) -> list[dict[str, str]]:
     if not isinstance(raw, list):
         return []
     out: list[dict[str, str]] = []
@@ -25,13 +30,13 @@ def normalize_history(raw: list[Any] | None, *, limit: int = 8) -> list[dict[str
         text = str(item.get("text") or "").strip()
         if role not in {"user", "bot"} or not text:
             continue
-        row = {"role": role, "text": text[:400]}
+        row = {"role": role, "text": text[:ASSISTANT_SESSION_HISTORY_TEXT_MAX]}
         band = str(item.get("band") or "").strip()
         if band:
             row["band"] = band
         topic = str(item.get("topic") or "").strip()
         if topic:
-            row["topic"] = topic[:80]
+            row["topic"] = topic[:ASSISTANT_TOPIC_MAX]
         out.append(row)
     return out
 

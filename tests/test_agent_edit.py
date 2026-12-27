@@ -5,8 +5,9 @@ from unittest.mock import patch
 
 from fastapi import HTTPException
 
-from assistant import ops
-from assistant.model import ModelTurn, ToolCall, _anthropic, _openai, chat_with_tools
+from assistant import ops, plan
+from assistant.model import ModelTurn, ToolCall, _absorb_text_tools, _anthropic, _openai, chat_with_tools
+from assistant.tool_loop import summarize_args
 from assistant.plane import run_turn
 from request_scope import RequestScope, current_scope
 
@@ -49,6 +50,19 @@ def scripted(*turns):
         seen.append(copy.deepcopy([m for m in messages if m["role"] != "assistant"]))
         return replies.pop(0)
     return fake, seen
+
+
+class PlanItemsTests(unittest.TestCase):
+    def test_read_items_accepts_text_and_status(self):
+        items = plan.read_items(["加节点", {"id": "b", "text": "连线", "status": "done"}])
+        self.assertEqual(items[0], {"id": "1", "text": "加节点", "status": "pending"})
+        self.assertEqual(items[1]["status"], "done")
+
+    def test_read_items_rejects_empty_and_duplicate_ids(self):
+        with self.assertRaises(plan.PlanError):
+            plan.read_items([])
+        with self.assertRaises(plan.PlanError):
+            plan.read_items([{"id": "a", "text": "一"}, {"id": "a", "text": "二"}])
 
 
 class FlowOpsTests(unittest.TestCase):
@@ -261,6 +275,9 @@ class EditAgentTests(unittest.TestCase):
         tool_results = [json.loads(m["content"]) for m in seen[1] if m["role"] == "tool"]
         self.assertEqual(tool_results[0]["id"], "ai-node-1")
         self.assertEqual(result.trace["agent_stop"], "done")
+        recorded = [step for step in result.trace["steps"] if step.get("name") == "add_node"]
+        self.assertTrue(recorded)
+        self.assertIn("人事备案", recorded[0].get("args", ""))
 
     def test_invalid_result_is_sent_back_for_repair(self):
         fake, seen = scripted(ModelTurn(tool_calls=INSERT_HR[:1]), ModelTurn(text="好了"),
@@ -319,6 +336,8 @@ class EditAgentTests(unittest.TestCase):
             single = run_turn("把学生改名为学员", surface="workbench", diagram_kind="er",
                               spec=copy.deepcopy(ER), authenticated=True)
         self.assertEqual(single.trace["tools"], ["draft.propose_rename"])
+        self.assertEqual(single.actions[0]["type"], "changeset")
+        self.assertEqual(single.actions[0]["ops"][0]["op"], "rename_entity")
 
     def test_usecase_multi_step_and_single_command_stays_on_old_card(self):
         fake, _ = scripted(ModelTurn(tool_calls=ADD_REVIEW), ModelTurn(text="已加入续借审查。"))
@@ -330,9 +349,13 @@ class EditAgentTests(unittest.TestCase):
         self.assertEqual(change["diagram_kind"], "usecase")
         ops.usecase.validate(change["spec"])
         with patch("assistant.model.chat_with_tools", side_effect=AssertionError):
+            draft = copy.deepcopy(UC)
+            draft["links"] = [{"actor": "读者", "useCase": "借书"}]
             single = run_turn("让读者参与还书", surface="workbench", diagram_kind="usecase",
-                              spec=copy.deepcopy(UC), authenticated=True)
+                              spec=draft, authenticated=True)
         self.assertEqual(single.trace["tools"], ["draft.propose_link"])
+        self.assertEqual(single.actions[0]["type"], "changeset")
+        self.assertEqual(single.actions[0]["ops"][0]["op"], "link")
 
     def test_sequence_multi_step_and_single_rename_stays_on_old_card(self):
         fake, _ = scripted(ModelTurn(tool_calls=ADD_TOKEN), ModelTurn(text="已在提交登录后加入返回令牌。"))
@@ -348,6 +371,7 @@ class EditAgentTests(unittest.TestCase):
             single = run_turn("把用户改名为访客", surface="workbench", diagram_kind="sequence",
                               spec=copy.deepcopy(SEQ), authenticated=True)
         self.assertEqual(single.trace["tools"], ["draft.propose_rename"])
+        self.assertEqual(single.actions[0]["type"], "changeset")
         fake, _ = scripted(ModelTurn(text="没有改。"))
         with patch("assistant.model.chat_with_tools", side_effect=fake):
             deleted = run_turn("删除第2条消息", surface="workbench", diagram_kind="sequence",
@@ -380,6 +404,27 @@ class EditAgentTests(unittest.TestCase):
         self.assertEqual(result.band, "model")
         self.assertIn("麻烦您尽快处理", result.messages[0].text)
 
+    def test_chat_loop_sees_current_draft(self):
+        seen = []
+
+        def fake(messages, tools, *, system, timeout=40):
+            seen.append(system)
+            return ModelTurn(text="图里有学生和课程。")
+
+        spec = copy.deepcopy(ER)
+        with patch("assistant.model.chat_with_tools", side_effect=fake):
+            result = run_turn("帮我看看当前草稿 xyzzy", surface="workbench", diagram_kind="er",
+                              spec=spec, authenticated=True)
+        self.assertTrue(result.trace.get("chat_loop"))
+        self.assertIn("学生", seen[0])
+        self.assertIn("课程", seen[0])
+        self.assertIn("当前草稿", seen[0])
+
+        seen.clear()
+        with patch("assistant.model.chat_with_tools", side_effect=fake):
+            run_turn("帮我看看当前草稿 xyzzy", surface="welcome", authenticated=True)
+        self.assertIn("当前草稿：\n无", seen[0])
+
     def test_chat_loop_passes_tool_arguments(self):
         fake, _ = scripted(
             ModelTurn(tool_calls=[ToolCall("1", "draft.propose_rename", {"oldName": "学生", "newName": "学员"})]),
@@ -390,8 +435,53 @@ class EditAgentTests(unittest.TestCase):
             result = run_turn("学生这个称呼我想换一下", surface="workbench", diagram_kind="er",
                               spec=spec, authenticated=True)
         self.assertTrue(result.trace.get("chat_loop"))
-        choices = next(edit["choices"] for edit in result.edits if edit["operation"] == "rename")
-        self.assertEqual(choices[0]["newName"], "学员")
+        change = next(item for item in result.actions if item["type"] == "changeset")
+        self.assertEqual(change["ops"][0]["args"]["name"], "学员")
+        self.assertIn("已提出改名", result.messages[0].text)
+
+    def test_chat_loop_keeps_the_final_summary_after_open_review(self):
+        fake, _ = scripted(
+            ModelTurn(tool_calls=[ToolCall("1", "draft.open_review", {})]),
+            ModelTurn(text="【学生】主键合理。\n【课程】主键合理。\n【汇总】结构没有明显问题。"),
+        )
+        spec = copy.deepcopy(ER)
+        with patch("assistant.model.chat_with_tools", side_effect=fake):
+            result = run_turn("请分别检查学生和课程，最后汇总", surface="workbench", diagram_kind="er",
+                              spec=spec, authenticated=True)
+        self.assertTrue(result.trace.get("chat_loop"))
+        self.assertIn({"type": "open_review"}, result.actions)
+        self.assertIn("【汇总】", result.messages[0].text)
+        self.assertNotIn("可在「检查模型」", result.messages[0].text)
+
+    def test_plan_update_is_returned_with_the_changeset(self):
+        fake, seen = scripted(
+            ModelTurn(tool_calls=[ToolCall("p", "plan.update", {"items": [
+                "加入人事备案", {"id": "link", "text": "接到归档之后", "status": "pending"},
+            ]})]),
+            ModelTurn(tool_calls=INSERT_HR),
+            ModelTurn(tool_calls=[ToolCall("p2", "plan.update", {"items": [
+                {"id": "1", "text": "加入人事备案", "status": "done"},
+                {"id": "link", "text": "接到归档之后", "status": "done"},
+            ]})]),
+            ModelTurn(text="已在归档后加入人事备案。"),
+        )
+        with patch("assistant.model.chat_with_tools", side_effect=fake):
+            result = self.turn("归档之后加一步人事备案")
+        planned = next(item for item in result.actions if item["type"] == "plan")
+        change = next(item for item in result.actions if item["type"] == "changeset")
+        self.assertEqual([item["status"] for item in planned["items"]], ["done", "done"])
+        self.assertEqual(change["plan"], planned["items"])
+        self.assertEqual(len(change["ops"]), 4)
+
+    def test_invalid_plan_is_returned_to_the_model(self):
+        fake, seen = scripted(
+            ModelTurn(tool_calls=[ToolCall("p", "plan.update", {"items": []})]),
+            ModelTurn(text="先不改。"),
+        )
+        with patch("assistant.model.chat_with_tools", side_effect=fake):
+            result = self.turn("归档之后加一步人事备案")
+        self.assertEqual(result.actions, [])
+        self.assertIn("计划至少要有一条", seen[1][-1]["content"])
 
     def test_step_limit_stops_with_valid_partial_work(self):
         rename = ModelTurn(tool_calls=[ToolCall("x", "rename_node", {"node": "k", "label": "存档"})])
@@ -402,6 +492,15 @@ class EditAgentTests(unittest.TestCase):
         self.assertEqual(result.trace["agent_stop"], "max_steps")
         self.assertIn("提前停止", result.messages[0].text)
         self.assertEqual(len(result.actions[0]["ops"]), 1)
+
+
+class ArgSummaryTests(unittest.TestCase):
+    def test_summarize_args_hides_secrets_and_clips(self):
+        text = summarize_args({"label": "人事备案", "api_key": "secret", "note": "x" * 50})
+        self.assertIn("label=人事备案", text)
+        self.assertIn("api_key=*", text)
+        self.assertNotIn("secret", text)
+        self.assertIn("…", text)
 
 
 class ModelAdapterTests(unittest.TestCase):
@@ -433,6 +532,18 @@ class ModelAdapterTests(unittest.TestCase):
             turn = chat_with_tools([{"role": "user", "content": "go"}], tools, system="s")
         self.assertEqual(turn.tool_calls[0].args, {"label": "x"})
         self.assertEqual(http.call_args.args[2]["tools"][0]["function"]["name"], "add_node")
+        dsml = {"choices": [{"message": {"content":
+            '先看草稿\n< | DSML | calls>\n< | DSML | invoke name="add_node">\n'
+            '< | DSML | parameter name="label">教师</ | DSML | parameter>\n'
+            '</ | DSML | invoke>\n</ | DSML | calls>'}}]}
+        with patch("er_generator._http_json", return_value=dsml):
+            turn = chat_with_tools([{"role": "user", "content": "go"}], tools, system="s")
+        self.assertEqual(turn.tool_calls[0].name, "add_node")
+        self.assertEqual(turn.tool_calls[0].args, {"label": "教师"})
+        self.assertNotIn("DSML", turn.text)
+        leaked = _absorb_text_tools(ModelTurn(text='{"tool":"add_node","args":{"label":"x"}}'), tools)
+        self.assertEqual(leaked.tool_calls[0].args, {"label": "x"})
+        self.assertEqual(leaked.text, "")
         model._NO_NATIVE_TOOLS.clear()
         try:
             with patch("er_generator._http_json", side_effect=LLMError("大模型接口返回错误（HTTP 400）")), \

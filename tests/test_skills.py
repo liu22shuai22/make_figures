@@ -8,7 +8,7 @@ import api
 import auth
 import request_limits
 from assistant import skill_store as skills
-from assistant import trace_store
+from assistant import session_store
 from assistant.plane import run_turn
 from assistant.types import TurnContext
 from request_scope import RequestScope, current_scope
@@ -36,7 +36,8 @@ class SkillTests(unittest.TestCase):
                 self.assertEqual(draft, original)
             retry = run_turn('把「客户」改名为「用户」', diagram_kind='sequence', spec=draft,
                              surface='workbench', authenticated=True)
-            self.assertEqual(retry.edits[0]['choices'][0]['newName'], '用户')
+            change = next(item for item in retry.actions if item['type'] == 'changeset')
+            self.assertEqual(change['spec']['participants'][0]['name'], '用户')
             self.assertEqual(draft, original)
         finally:
             current_scope.reset(marker)
@@ -77,15 +78,22 @@ class SkillTests(unittest.TestCase):
     def test_sequence_turn_proposes_participant_and_ambiguous_message_renames(self):
         draft = {'participants': [{'name': '客户'}, {'name': '平台'}],
                  'messages': [{'from': '客户', 'to': '平台', 'label': '查询'}] * 2}
-        for old, new, targets in [('客户', '用户', ['participant:0']),
-                                  ('查询', '查看', ['message:0', 'message:1'])]:
-            response = self.client.post('/api/assistant/turn', headers=self.headers, json={
-                'surface': 'workbench', 'diagram_kind': 'sequence', 'spec': draft,
-                'message': f'把「{old}」改名为「{new}」'})
-            self.assertEqual(response.status_code, 200, response.text)
-            edit, = response.json()['edits']
-            self.assertEqual((edit['diagram_kind'], edit['operation']), ('sequence', 'rename'))
-            self.assertEqual([c['target'] for c in edit['choices']], targets)
+        unique = self.client.post('/api/assistant/turn', headers=self.headers, json={
+            'surface': 'workbench', 'diagram_kind': 'sequence', 'spec': draft,
+            'message': '把「客户」改名为「用户」'})
+        self.assertEqual(unique.status_code, 200, unique.text)
+        change = unique.json()['actions'][0]
+        self.assertEqual((change['type'], change['diagram_kind'], change['ops'][0]['op']),
+                         ('changeset', 'sequence', 'rename_participant'))
+        self.assertEqual(change['spec']['participants'][0]['name'], '用户')
+        ambiguous = self.client.post('/api/assistant/turn', headers=self.headers, json={
+            'surface': 'workbench', 'diagram_kind': 'sequence', 'spec': draft,
+            'message': '把「查询」改名为「查看」'})
+        self.assertEqual(ambiguous.status_code, 200, ambiguous.text)
+        options = ambiguous.json()['actions'][0]
+        self.assertEqual(options['type'], 'edit_choices')
+        self.assertEqual(len(options['choices']), 2)
+        self.assertEqual([c['ops'][0]['args']['index'] for c in options['choices']], [1, 2])
 
     def test_review_stream_preview_never_publishes_partial_json_as_action(self):
         from assistant.streaming import sink, review_delta
@@ -210,7 +218,7 @@ class SkillTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         root = Path(self.temp.name)
         self.patches = [patch.object(module, 'DB_PATH', root / name) for module, name in
-                        [(skills, 'skills.db'), (auth, 'auth.db'), (trace_store, 'traces.db'), (request_limits, 'limits.db')]]
+                        [(skills, 'skills.db'), (auth, 'auth.db'), (session_store, 'sessions.db'), (request_limits, 'limits.db')]]
         self.patches.append(patch.object(skills, 'BUNDLE_ROOT', root / 'bundles'))
         for p in self.patches:
             p.start()
@@ -438,7 +446,7 @@ Use sandbox.exec on scripts/hello.py when asked.
                 'scripts/hello.sh': b'echo hi\n',
             },
         })
-        with patch.object(sandbox, 'docker_available', return_value=False):
+        with patch.object(sandbox, 'selected_backend', return_value=None):
             with self.assertRaises(RuntimeError) as raised:
                 sandbox.run_exec(
                     account_id='skill-owner',
@@ -446,7 +454,7 @@ Use sandbox.exec on scripts/hello.py when asked.
                     script='scripts/hello.sh',
                     interpreter='sh',
                 )
-            self.assertIn('Docker', str(raised.exception))
+            self.assertIn('沙箱不可用', str(raised.exception))
 
     def test_skill_agent_auto_applies_rename_with_undo_snapshot(self):
         agent = {
@@ -528,17 +536,17 @@ Use sandbox.exec on scripts/hello.py when asked.
     def test_skill_apply_helpers(self):
         from assistant.skill_apply import apply_tool
         draft = {
-            'entities': [{'name': '学生', 'attrs': ['*编号', '姓名']}],
+            'entities': [{'name': '学生', 'attrs': ['*编号', '姓名']}, {'name': '课程', 'attrs': ['*课程号']}],
             'relations': [{'name': '选课', 'entities': ['学生', '课程'], 'cards': ['1', 'n']}],
         }
         renamed, note = apply_tool('er', draft, 'draft.propose_rename', {'oldName': '学生', 'newName': '学员'})
-        self.assertIn('rename', note)
+        self.assertIn('学员', note)
         self.assertEqual(renamed['entities'][0]['name'], '学员')
         self.assertEqual(renamed['relations'][0]['entities'][0], '学员')
         carded, _ = apply_tool('er', renamed, 'draft.propose_cardinality', {
             'relation': '选课', 'endpointIndex': 1, 'card': 'm',
         })
-        self.assertEqual(carded['relations'][0]['cards'][1], 'm')
+        self.assertEqual(carded['relations'][0]['card'][1], 'm')
 
     def test_claude_minimal_skill_md_installs_as_general_agent(self):
         from assistant.skill_md import parse_skill_md

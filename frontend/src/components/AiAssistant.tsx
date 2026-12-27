@@ -17,20 +17,27 @@ import { useLocale } from '../LocaleContext'
 import type { Locale } from '../locale'
 import { assistantApiLocale, dateLocaleTag } from '../localeStrings'
 import { buildCardinalityProposal } from '../assistantCardinality'
-import { ApiError, applyAssistantChangeset, assistantRecords, assistantTurn, type AssistantBand, type AssistantRecord, type AssistantStep } from '../api'
-import { erDraftFromSpec, opLabel, readChangeset, sequenceDraftFromSpec, useCaseDraftFromSpec, toggleOp, type Changeset } from '../assistantChangeset'
+import { ApiError, applyAssistantChangeset, assistantDraftPending, assistantDraftPendingClear, assistantJobResume, assistantJobStop, assistantJobStream, assistantJobs, assistantRecords, assistantSession, assistantSessionDelete, assistantSessionFork, assistantSessionMark, assistantSessionSave, assistantSessions, assistantTokenCreate, assistantTokenRevoke, assistantTokens, assistantTurn, type AssistantApiToken, type AssistantBand, type AssistantJob, type AssistantRecord, type AssistantSession, type AssistantStep } from '../api'
+import { erDraftFromSpec, groupOps, opChange, opLabel, readChangeset, readPlan, sequenceDraftFromSpec, useCaseDraftFromSpec, toggleOp, type Changeset, type PlanItem } from '../assistantChangeset'
 import type { SequenceSpecDraft, SpecDraft, UseCaseSpecDraft } from '../types'
 import { asFlowSpec, type FlowSpec } from '../flowSpec'
 import { apiUrl } from '../apiBase'
+import { fetchProviders } from '../providersApi'
 import { downloadBytes, safeFileName } from '../download'
-import { toJsonSpec } from '../spec'
-import { toSequenceJson } from '../sequenceSpec'
-import { toUseCaseJson } from '../usecaseSpec'
+import { parseSpec, signatureOf, toJsonSpec } from '../spec'
+import { parseSequenceSpec, signatureOfSequence, toSequenceJson } from '../sequenceSpec'
+import { parseUseCaseSpec, signatureOfUseCase, toUseCaseJson } from '../usecaseSpec'
 import { buildRenamePlan, type EditPlan } from '../assistantEdits'
 import { buildAttributePlan, buildDeleteAttributePlan } from '../assistantAttribute'
 import { buildUseCaseLinkPlan, buildUseCaseNodePlan } from '../assistantUseCaseLink'
 import { draftFromAppliedSpec } from '../assistantApplySpec'
 import { ASSIST_POS_STORAGE_KEY } from '../brandStorage'
+import {
+  ASSISTANT_CLIENT_HISTORY_TEXT_MAX,
+  ASSISTANT_EXECUTION_RECORDS_MAX,
+  ASSISTANT_MESSAGE_MAX,
+  ASSISTANT_STREAM_PREVIEW_TEXT_MAX,
+} from '../limits'
 
 type AssistPos = { right: number; bottom: number }
 
@@ -93,6 +100,7 @@ interface Message {
   band?: AssistantBand
   topic?: string
   trace?: Record<string, unknown>
+  seq?: number
 }
 
 function ThinkingBlock({
@@ -271,6 +279,21 @@ export default function AiAssistant({
   const [recordState, setRecordState] = useState<'loading' | 'ready' | 'error'>('ready')
   const [sessionRecords, setSessionRecords] = useState<AssistantRecord[]>([])
   const visibleRecords = token ? records : sessionRecords
+  const [sessionId, setSessionId] = useState<string>()
+  const [sessions, setSessions] = useState<AssistantSession[]>([])
+  const [saveSessions, setSaveSessions] = useState(true)
+  const [apiTokens, setApiTokens] = useState<AssistantApiToken[]>([])
+  const [freshToken, setFreshToken] = useState('')
+  const [tokenCopied, setTokenCopied] = useState(false)
+  const sessionKey = `semantic-sand-assist-session:${variant}:${variant === 'workbench' ? workbench?.diagramKind ?? 'er' : 'welcome'}`
+  const chatContext = variant === 'workbench' ? workbench?.diagramKind ?? 'er' : 'welcome'
+  const restoredSession = useRef('')
+  const pendingChangeset = useRef<Changeset | null>(null)
+  const mcpPending = useRef(false)
+  const mcpSeen = useRef('')
+  const workbenchRef = useRef(workbench)
+  workbenchRef.current = workbench
+  const [restoreTick, setRestoreTick] = useState(0)
   useEffect(() => {
     if (!open || view !== 'records' || !token) return
     const controller = new AbortController()
@@ -283,35 +306,251 @@ export default function AiAssistant({
   const [checkRequest, setCheckRequest] = useState(0)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
+  const [thinkSupport, setThinkSupport] = useState(false)
+  const [thinkOn, setThinkOn] = useState(() => {
+    try { return sessionStorage.getItem('semantic-sand-assist-think') === '1' } catch { return false }
+  })
+  const [thinkBudget, setThinkBudget] = useState<'low' | 'medium' | 'high'>(() => {
+    try {
+      const raw = sessionStorage.getItem('semantic-sand-assist-think-budget')
+      return raw === 'low' || raw === 'high' ? raw : 'medium'
+    } catch { return 'medium' }
+  })
   const [streamPreview, setStreamPreview] = useState({ answer: '', reasoning: '', status: '' })
   const [thinkElapsed, setThinkElapsed] = useState(0)
   const thinkStartedAt = useRef(0)
   const turnRequest = useRef<AbortController | null>(null)
+  const activeJob = useRef<string>('')
+  const [jobs, setJobs] = useState<AssistantJob[]>([])
+  useEffect(() => {
+    if (!token) { setJobs([]); return }
+    const controller = new AbortController()
+    assistantJobs(token, controller.signal).then(items => {
+      if (!controller.signal.aborted) setJobs(items)
+    }).catch(() => { if (!controller.signal.aborted) setJobs([]) })
+    return () => controller.abort()
+  }, [token, open, busy])
   useEffect(() => () => { turnRequest.current?.abort() }, [token, variant, workbench?.diagramKind])
+  useEffect(() => {
+    if (!token) { setThinkSupport(false); return }
+    let cancelled = false
+    fetchProviders(token).then((payload) => {
+      if (cancelled) return
+      const mainId = payload.roles?.main || payload.active_id
+      const channel = payload.providers.find((item) => item.id === mainId)
+      setThinkSupport(Boolean(channel?.capabilities?.supports_thinking))
+    }).catch(() => { if (!cancelled) setThinkSupport(false) })
+    return () => { cancelled = true }
+  }, [token, open])
+  useEffect(() => {
+    if (!token || variant !== 'workbench') return
+    const controller = new AbortController()
+    const pull = () => {
+      assistantDraftPending(token, controller.signal).then((change) => {
+        if (controller.signal.aborted || !change) return
+        const pending = readChangeset(change as { type: string; diagram_kind?: string; spec?: unknown; ops?: unknown; plan?: unknown })
+        if (!pending) return
+        const stamp = JSON.stringify(change)
+        if (stamp === mcpSeen.current) return
+        mcpSeen.current = stamp
+        mcpPending.current = true
+        pendingChangeset.current = pending
+        applyPendingChangeset()
+        onOpenChange(true)
+        setView('chat')
+        push('bot', a.mcpPending, 'product_tool')
+      }).catch(() => undefined)
+    }
+    pull()
+    const timer = window.setInterval(pull, 2500)
+    return () => {
+      controller.abort()
+      window.clearInterval(timer)
+    }
+  }, [token, variant, workbench?.diagramKind, a.mcpPending, onOpenChange])
+  useEffect(() => {
+    if (!token || view !== 'records') return
+    const controller = new AbortController()
+    assistantTokens(token, controller.signal).then(items => {
+      if (!controller.signal.aborted) setApiTokens(items)
+    }).catch(() => undefined)
+    return () => controller.abort()
+  }, [token, view])
   const [proposal, setProposal] = useState<Proposal>()
   const [choices, setChoices] = useState<Proposal[]>([])
   const [renameChoices, setEditChoices] = useState<EditPlan[]>([])
   const [renamePlan, setEditPlan] = useState<EditPlan>()
   const [renameUndo, setRenameUndo] = useState<EditPlan>()
+  const [cardinalityUndo, setCardinalityUndo] = useState<Proposal>()
   const [changeset, setChangeset] = useState<{ kind: 'flow' | 'er' | 'usecase' | 'sequence'; source: FlowSpec | SpecDraft | UseCaseSpecDraft | SequenceSpecDraft; data: Changeset; selected: Set<string> }>()
+  const [changesetChoices, setChangesetChoices] = useState<Changeset[]>([])
+  const [planItems, setPlanItems] = useState<PlanItem[]>([])
   const [flowUndo, setFlowUndo] = useState<
     | { kind: 'flow'; before: FlowSpec; after: FlowSpec }
     | { kind: 'er'; before: SpecDraft; after: SpecDraft }
     | { kind: 'usecase'; before: UseCaseSpecDraft; after: UseCaseSpecDraft }
     | { kind: 'sequence'; before: SequenceSpecDraft; after: SequenceSpecDraft }
   >()
+  const lastDiagramKind = useRef(workbench?.diagramKind)
   useEffect(() => {
+    const kind = workbench?.diagramKind
+    const previous = lastDiagramKind.current
+    lastDiagramKind.current = kind
+    if (!previous || !kind || previous === kind) return
     setProposal(undefined)
     setChoices([])
     setEditChoices([])
     setEditPlan(undefined)
     setRenameUndo(undefined)
+    setCardinalityUndo(undefined)
     setChangeset(undefined)
+    setChangesetChoices([])
+    setPlanItems([])
     setFlowUndo(undefined)
+    pendingChangeset.current = null
   }, [variant, workbench?.diagramKind])
   const [messages, setMessages] = useState<Message[]>(() => [
     { id: nextId(), role: 'bot', text: a.greeting },
   ])
+  const draftSource = () => {
+    const current = workbenchRef.current
+    const kind = variant === 'workbench' ? current?.diagramKind ?? 'er' : 'er'
+    const source = kind === 'flow' ? current?.flowSpec
+      : kind === 'usecase' ? current?.useCaseSpec
+        : kind === 'sequence' ? current?.sequenceSpec
+          : current?.spec
+    return { kind, source }
+  }
+  const draftSignature = (kind: 'flow' | 'er' | 'usecase' | 'sequence', draft: FlowSpec | SpecDraft | UseCaseSpecDraft | SequenceSpecDraft) => (
+    kind === 'flow' ? JSON.stringify(draft)
+      : kind === 'usecase' ? signatureOfUseCase(draft as UseCaseSpecDraft)
+        : kind === 'sequence' ? signatureOfSequence(draft as SequenceSpecDraft)
+          : signatureOf(draft as SpecDraft)
+  )
+  const specSignature = (kind: 'flow' | 'er' | 'usecase' | 'sequence', spec: unknown) => {
+    if (kind === 'flow') {
+      const flow = asFlowSpec(spec)
+      return flow ? JSON.stringify(flow) : null
+    }
+    if (kind === 'usecase') {
+      const parsed = parseUseCaseSpec(spec)
+      return parsed.ok ? signatureOfUseCase(parsed.spec) : null
+    }
+    if (kind === 'sequence') {
+      const parsed = parseSequenceSpec(spec)
+      return parsed.ok ? signatureOfSequence(parsed.spec) : null
+    }
+    const parsed = parseSpec(spec)
+    return parsed.ok ? signatureOf(parsed.spec) : null
+  }
+  const sameDraft = (
+    kind: 'flow' | 'er' | 'usecase' | 'sequence',
+    live: FlowSpec | SpecDraft | UseCaseSpecDraft | SequenceSpecDraft | undefined,
+    source: FlowSpec | SpecDraft | UseCaseSpecDraft | SequenceSpecDraft,
+  ) => Boolean(live && (live === source || draftSignature(kind, live) === draftSignature(kind, source)))
+  const draftEmpty = (kind: 'flow' | 'er' | 'usecase' | 'sequence', draft: FlowSpec | SpecDraft | UseCaseSpecDraft | SequenceSpecDraft) => (
+    kind === 'flow' ? !(draft as FlowSpec).nodes.length
+      : kind === 'usecase' ? !(draft as UseCaseSpecDraft).actors.length && !(draft as UseCaseSpecDraft).useCases.length
+        : kind === 'sequence' ? !(draft as SequenceSpecDraft).participants.length
+          : !(draft as SpecDraft).entities.length
+  )
+  const proposalEmpty = (pending: Changeset) => {
+    const signature = specSignature(pending.kind, pending.spec)
+    if (!signature) return false
+    if (pending.kind === 'flow') return !(asFlowSpec(pending.spec)?.nodes.length)
+    if (pending.kind === 'usecase') {
+      const parsed = parseUseCaseSpec(pending.spec)
+      return parsed.ok && !parsed.spec.actors.length && !parsed.spec.useCases.length
+    }
+    if (pending.kind === 'sequence') {
+      const parsed = parseSequenceSpec(pending.spec)
+      return parsed.ok && !parsed.spec.participants.length
+    }
+    const parsed = parseSpec(pending.spec)
+    return parsed.ok && !parsed.spec.entities.length
+  }
+  const applyPendingChangeset = () => {
+    const pending = pendingChangeset.current
+    if (!pending) return
+    const { kind, source } = draftSource()
+    if (!source || pending.kind !== kind) return
+    if (workbenchRef.current?.draftHydrated === false) return
+    if (draftEmpty(kind, source) && !proposalEmpty(pending)) return
+    setChangeset({
+      kind: pending.kind,
+      source: source as FlowSpec | SpecDraft | UseCaseSpecDraft | SequenceSpecDraft,
+      data: pending,
+      selected: new Set(pending.ops.map(op => op.id)),
+    })
+    pendingChangeset.current = null
+  }
+  const applySessionView = (view: { messages: Array<{ role: 'user' | 'bot'; text: string; band?: string; seq: number }>; changeset?: Record<string, unknown> | null; plan?: unknown }, id: string) => {
+    setSessionId(id)
+    try { sessionStorage.setItem(sessionKey, id) } catch { /* ignore quota */ }
+    const restored = view.messages.filter(item => item.text).map(item => ({
+      id: nextId(),
+      context: chatContext,
+      role: item.role,
+      text: item.text,
+      band: item.band as AssistantBand | undefined,
+      seq: item.seq,
+    }))
+    setMessages(restored.length ? restored : [{ id: nextId(), role: 'bot', text: a.greeting }])
+    const pending = view.changeset && typeof view.changeset === 'object' ? readChangeset(view.changeset as { type: string; diagram_kind?: string; spec?: unknown; ops?: unknown; plan?: unknown }) : null
+    pendingChangeset.current = pending
+    if (pending) applyPendingChangeset()
+    else setChangeset(undefined)
+    setPlanItems(readPlan(view.plan) ?? [])
+    setRestoreTick(tick => tick + 1)
+  }
+  useEffect(() => {
+    applyPendingChangeset()
+    setChangeset((current) => {
+      if (!current) return current
+      const { kind, source } = draftSource()
+      if (!source || current.kind !== kind || current.source === source) return current
+      const live = source as FlowSpec | SpecDraft | UseCaseSpecDraft | SequenceSpecDraft
+      const proposalSig = specSignature(current.kind, current.data.spec)
+      return draftEmpty(current.kind, current.source) || sameDraft(current.kind, live, current.source)
+        || Boolean(proposalSig && proposalSig === draftSignature(current.kind, live))
+        ? { ...current, source: live }
+        : current
+    })
+  }, [variant, workbench?.diagramKind, workbench?.draftHydrated, workbench?.spec, workbench?.useCaseSpec, workbench?.sequenceSpec, workbench?.flowSpec, restoreTick])
+  useEffect(() => {
+    if (!token) {
+      setSessionId(undefined)
+      setSessions([])
+      restoredSession.current = ''
+      pendingChangeset.current = null
+      return
+    }
+    const restoreKey = `${token}:${sessionKey}`
+    if (restoredSession.current === restoreKey) return
+    const controller = new AbortController()
+    assistantSessions(token, controller.signal).then(async (result) => {
+      if (controller.signal.aborted) return
+      setSessions(result.sessions)
+      setSaveSessions(result.save)
+      if (!result.save) {
+        restoredSession.current = restoreKey
+        return
+      }
+      let stored = ''
+      try { stored = sessionStorage.getItem(sessionKey) ?? '' } catch { stored = '' }
+      const match = result.sessions.find(item => item.id === stored)
+        ?? result.sessions.find(item => item.surface === variant && item.kind === (variant === 'workbench' ? workbench?.diagramKind ?? 'er' : 'er'))
+      if (!match) {
+        restoredSession.current = restoreKey
+        return
+      }
+      const loaded = await assistantSession(token, match.id, controller.signal)
+      if (controller.signal.aborted) return
+      applySessionView(loaded.view, loaded.session.id)
+      restoredSession.current = restoreKey
+    }).catch(() => undefined)
+    return () => controller.abort()
+  }, [token, variant, workbench?.diagramKind, sessionKey])
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const dragRef = useRef<{
@@ -405,7 +644,7 @@ export default function AiAssistant({
     if (!open || view !== 'chat') return
     const node = listRef.current
     if (node) node.scrollTop = node.scrollHeight
-  }, [open, view, messages, busy, proposal, choices, renamePlan, renameChoices, renameUndo])
+  }, [open, view, messages, busy, proposal, choices, renamePlan, renameChoices, renameUndo, cardinalityUndo, changeset, changesetChoices])
 
   useEffect(() => {
     if (open && view === 'chat') inputRef.current?.focus()
@@ -419,7 +658,6 @@ export default function AiAssistant({
     return () => window.clearInterval(id)
   }, [busy, streamPreview.reasoning])
 
-  const chatContext = variant === 'workbench' ? workbench?.diagramKind ?? 'er' : 'welcome'
   const push = (
     role: Role,
     text: string,
@@ -449,7 +687,7 @@ export default function AiAssistant({
       .slice(-8)
       .map((item) => ({
         role: item.role,
-        text: item.text.slice(0, 400),
+        text: item.text.slice(0, ASSISTANT_CLIENT_HISTORY_TEXT_MAX),
         band: item.band,
         topic: item.topic,
       }))
@@ -496,6 +734,8 @@ export default function AiAssistant({
     setEditChoices([])
     setEditPlan(undefined)
     setChangeset(undefined)
+    setChangesetChoices([])
+    setPlanItems([])
     try {
       const erDraft = variant === 'workbench' && workbench?.applyCardinality ? workbench.spec : undefined
       const kind = variant === 'workbench' ? workbench?.diagramKind ?? 'er' : 'er'
@@ -518,16 +758,17 @@ export default function AiAssistant({
       const turn = await assistantTurn({
         onEvent: event => {
           if (request.signal.aborted) return
+          if (event.type === 'job' && event.id) activeJob.current = event.id
           const text = typeof event.text === 'string' ? event.text : ''
           if (event.type === 'reasoning') {
             if (!thinkStartedAt.current) thinkStartedAt.current = Date.now()
-            reasoning = (reasoning + text).slice(0, 16000)
+            reasoning = (reasoning + text).slice(0, ASSISTANT_STREAM_PREVIEW_TEXT_MAX)
             setStreamPreview(p => ({ ...p, reasoning }))
             return
           }
           if (event.type === 'answer') {
             if (thinkStartedAt.current && !thinkEndedAt) thinkEndedAt = Date.now()
-            setStreamPreview(p => ({ ...p, answer: (p.answer + text).slice(0, 16000) }))
+            setStreamPreview(p => ({ ...p, answer: (p.answer + text).slice(0, ASSISTANT_STREAM_PREVIEW_TEXT_MAX) }))
             return
           }
           setStreamPreview(p => ({ ...p, status: text }))
@@ -541,18 +782,25 @@ export default function AiAssistant({
         spec: flowSource ?? turnSpec,
         token,
         history: historyPayload(),
+        session_id: sessionId,
+        thinking: thinkSupport && thinkOn,
+        thinking_budget: thinkBudget,
       })
       if (request.signal.aborted) return true
+      if (turn.session_id) {
+        setSessionId(turn.session_id)
+        try { sessionStorage.setItem(sessionKey, turn.session_id) } catch { /* ignore quota */ }
+      }
 
       if (turn.actions.some((item) => item.type === 'open_review')) {
-        if (turn.messages.length === 1) setView('review')
+        if (turn.messages.length === 1 && !turn.trace?.chat_loop) setView('review')
         if (workbench?.spec?.entities.length) setCheckRequest((previous) => previous + 1)
       }
 
       const steps = turn.trace?.steps
       if (Array.isArray(steps)) {
         const now = Date.now()
-        setSessionRecords(items => [{ id: now, created: new Date(now).toISOString(), steps: steps as AssistantStep[] }, ...items].slice(0, 30))
+        setSessionRecords(items => [{ id: now, created: new Date(now).toISOString(), steps: steps as AssistantStep[] }, ...items].slice(0, ASSISTANT_EXECUTION_RECORDS_MAX))
       }
       const reasoningMs = reasoning && thinkStartedAt.current
         ? Math.max(0, (thinkEndedAt || Date.now()) - thinkStartedAt.current)
@@ -594,10 +842,25 @@ export default function AiAssistant({
       const useCaseSource = kind === 'usecase' && workbench?.applyRename ? workbench.useCaseSpec : undefined
       const sequenceSource = kind === 'sequence' && workbench?.applyRename ? workbench.sequenceSpec : undefined
       const changeSource = flowSource ?? useCaseSource ?? sequenceSource ?? (kind === 'er' && erDraft && workbench?.applyRename ? erDraft : undefined)
+      const planned = turn.actions.map(item => item.type === 'plan' ? readPlan((item as { items?: unknown }).items) : null).find(item => item !== null)
+      if (planned) setPlanItems(planned)
       const proposed = changeSource ? turn.actions.map(readChangeset).find(item => item !== null) : undefined
       const changeKind = flowSource ? 'flow' : useCaseSource ? 'usecase' : sequenceSource ? 'sequence' : 'er'
       if (changeSource && proposed && proposed.kind === changeKind) {
         setChangeset({ kind: proposed.kind, source: changeSource, data: proposed, selected: new Set(proposed.ops.map(op => op.id)) })
+      }
+      const optionAction = turn.actions.find(item => item.type === 'edit_choices')
+      if (changeSource && optionAction && Array.isArray(optionAction.choices)) {
+        const options = optionAction.choices.flatMap(item => {
+          if (!('type' in item)) return []
+          const parsed = readChangeset(item)
+          return parsed && parsed.kind === changeKind ? [parsed] : []
+        })
+        if (options.length === 1) {
+          setChangeset({ kind: options[0].kind, source: changeSource, data: options[0], selected: new Set(options[0].ops.map(op => op.id)) })
+        } else if (options.length > 1) {
+          setChangesetChoices(options)
+        }
       }
 
       const applyAction = turn.actions.find(item => item.type === 'apply_spec')
@@ -622,10 +885,13 @@ export default function AiAssistant({
         }
       } else if (renameSource && editKind) {
         const plans = turn.actions.filter(item => ['rename', 'add_attribute', 'delete_attribute', 'usecase_link', 'usecase_node'].includes(item.type)).flatMap(item =>
-          (item.choices ?? []).flatMap(choice => (item.type === 'usecase_node' ? buildUseCaseNodePlan(renameSource, choice)
-            : item.type === 'usecase_link' ? buildUseCaseLinkPlan(renameSource, choice)
-            : item.type === 'delete_attribute' ? buildDeleteAttributePlan(renameSource, choice)
-            : item.type === 'add_attribute' ? buildAttributePlan(renameSource, choice) : buildRenamePlan(renameSource, choice, editKind)) ?? []))
+          (item.choices ?? []).flatMap(choice => {
+            if (!('target' in choice)) return []
+            return (item.type === 'usecase_node' ? buildUseCaseNodePlan(renameSource, choice)
+              : item.type === 'usecase_link' ? buildUseCaseLinkPlan(renameSource, choice)
+              : item.type === 'delete_attribute' ? buildDeleteAttributePlan(renameSource, choice)
+              : item.type === 'add_attribute' ? buildAttributePlan(renameSource, choice) : buildRenamePlan(renameSource, choice, editKind)) ?? []
+          }))
         if (plans.length === 1) setEditPlan(plans[0])
         else setEditChoices(plans)
       }
@@ -638,11 +904,28 @@ export default function AiAssistant({
         if (planned.length > 1) setChoices(planned)
         else if (planned.length === 1) selectProposal(planned[0])
       }
+      if (token && turn.session_id) {
+        try {
+          const loaded = await assistantSession(token, turn.session_id)
+          const restored = loaded.view.messages.filter(item => item.text).map(item => ({
+            id: nextId(),
+            context: chatContext,
+            role: item.role,
+            text: item.text,
+            band: item.band as AssistantBand | undefined,
+            seq: item.seq,
+          }))
+          if (restored.length) setMessages(restored)
+          const listed = await assistantSessions(token)
+          setSessions(listed.sessions)
+        } catch { /* keep the local transcript if the log cannot be reloaded */ }
+      }
     } catch (error) {
       if (request.signal.aborted || (error instanceof ApiError && error.kind === 'cancelled')) return true
       push('bot', error instanceof ApiError ? error.message : a.turnFailed, 'refuse')
     } finally {
       if (turnRequest.current === request) turnRequest.current = null
+      activeJob.current = ''
       setStreamPreview({ answer: '', reasoning: '', status: '' })
       setThinkElapsed(0)
       thinkStartedAt.current = 0
@@ -678,7 +961,27 @@ export default function AiAssistant({
     try {
       const applied = await workbench.applyCardinality(proposal.source, proposal.draft)
       push('bot', applied ? a.cardinalityApplied : a.cardinalityFailed, 'product_tool')
-      if (applied) setProposal(undefined)
+      if (applied) {
+        setProposal(undefined)
+        setCardinalityUndo({ ...proposal, source: proposal.draft, draft: proposal.source })
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const undoCardinality = async () => {
+    if (!cardinalityUndo || !workbench?.applyCardinality || busy) return
+    if (variant !== 'workbench' || workbench.spec !== cardinalityUndo.source) {
+      setCardinalityUndo(undefined)
+      push('bot', a.editStale)
+      return
+    }
+    setBusy(true)
+    try {
+      const applied = await workbench.applyCardinality(cardinalityUndo.source, cardinalityUndo.draft)
+      if (applied) setCardinalityUndo(undefined)
+      push('bot', applied ? a.editUndone : a.cardinalityFailed, 'product_tool')
     } finally {
       setBusy(false)
     }
@@ -730,52 +1033,70 @@ export default function AiAssistant({
     const { kind, source, data, selected } = changeset
     const chosen = data.ops.filter(op => selected.has(op.id))
     if (!chosen.length) return
-    const live = kind === 'flow' ? workbench?.flowSpec : kind === 'usecase' ? workbench?.useCaseSpec
-      : kind === 'sequence' ? workbench?.sequenceSpec : workbench?.spec
-    if (variant !== 'workbench' || live !== source) {
+    const board = workbenchRef.current
+    const live = kind === 'flow' ? board?.flowSpec : kind === 'usecase' ? board?.useCaseSpec
+      : kind === 'sequence' ? board?.sequenceSpec : board?.spec
+    const proposalSig = specSignature(kind, data.spec)
+    const liveMatchesProposal = Boolean(live && proposalSig && proposalSig === draftSignature(kind, live))
+    if (variant !== 'workbench' || !live || (!sameDraft(kind, live, source) && !liveMatchesProposal)) {
       setChangeset(undefined)
       push('bot', a.editStale)
       return
     }
+    const bound = live
     setBusy(true)
     try {
-      const payload = kind === 'flow' ? source : kind === 'usecase' ? toUseCaseJson(source as UseCaseSpecDraft)
-        : kind === 'sequence' ? toSequenceJson(source as SequenceSpecDraft) : toJsonSpec(source as SpecDraft)
+      const payload = kind === 'flow' ? bound : kind === 'usecase' ? toUseCaseJson(bound as UseCaseSpecDraft)
+        : kind === 'sequence' ? toSequenceJson(bound as SequenceSpecDraft) : toJsonSpec(bound as SpecDraft)
       const raw = chosen.length === data.ops.length ? data.spec
         : await applyAssistantChangeset(token, kind, payload, chosen.map(({ op, args }) => ({ op, args })))
-      setChangeset(undefined)
+      const liveAfter = () => {
+        const current = workbenchRef.current
+        return kind === 'flow' ? current?.flowSpec : kind === 'usecase' ? current?.useCaseSpec
+          : kind === 'sequence' ? current?.sequenceSpec : current?.spec
+      }
+      const failApply = () => {
+        push('bot', sameDraft(kind, liveAfter(), bound) ? a.editNotApplied : a.editStale)
+      }
       if (kind === 'flow') {
         const next = asFlowSpec(raw)
-        if (!next || !workbench?.applyFlow) throw new ApiError(a.editNotApplied, 'shape')
-        if (!workbench.applyFlow(source as FlowSpec, next)) {
-          push('bot', a.editStale)
+        if (!next || !board?.applyFlow) throw new ApiError(a.editNotApplied, 'shape')
+        if (!board.applyFlow(bound as FlowSpec, next)) {
+          failApply()
           return
         }
-        setFlowUndo({ kind: 'flow', before: source as FlowSpec, after: next })
+        setFlowUndo({ kind: 'flow', before: bound as FlowSpec, after: next })
       } else if (kind === 'usecase') {
-        const next = useCaseDraftFromSpec(source as UseCaseSpecDraft, raw)
-        if (!next || !workbench?.applyRename) throw new ApiError(a.editNotApplied, 'shape')
-        if (!await workbench.applyRename(source as UseCaseSpecDraft, next, 'usecase')) {
-          push('bot', a.editStale)
+        const next = useCaseDraftFromSpec(bound as UseCaseSpecDraft, raw)
+        if (!next || !board?.applyRename) throw new ApiError(a.editNotApplied, 'shape')
+        if (!await board.applyRename(bound as UseCaseSpecDraft, next, 'usecase')) {
+          failApply()
           return
         }
-        setFlowUndo({ kind: 'usecase', before: source as UseCaseSpecDraft, after: next })
+        setFlowUndo({ kind: 'usecase', before: bound as UseCaseSpecDraft, after: next })
       } else if (kind === 'sequence') {
-        const next = sequenceDraftFromSpec(source as SequenceSpecDraft, raw)
-        if (!next || !workbench?.applyRename) throw new ApiError(a.editNotApplied, 'shape')
-        if (!await workbench.applyRename(source as SequenceSpecDraft, next, 'sequence')) {
-          push('bot', a.editStale)
+        const next = sequenceDraftFromSpec(bound as SequenceSpecDraft, raw)
+        if (!next || !board?.applyRename) throw new ApiError(a.editNotApplied, 'shape')
+        if (!await board.applyRename(bound as SequenceSpecDraft, next, 'sequence')) {
+          failApply()
           return
         }
-        setFlowUndo({ kind: 'sequence', before: source as SequenceSpecDraft, after: next })
+        setFlowUndo({ kind: 'sequence', before: bound as SequenceSpecDraft, after: next })
       } else {
-        const next = erDraftFromSpec(source as SpecDraft, raw)
-        if (!next || !workbench?.applyRename) throw new ApiError(a.editNotApplied, 'shape')
-        if (!await workbench.applyRename(source as SpecDraft, next, 'er')) {
-          push('bot', a.editStale)
+        const next = erDraftFromSpec(bound as SpecDraft, raw)
+        if (!next || !board?.applyRename) throw new ApiError(a.editNotApplied, 'shape')
+        if (!await board.applyRename(bound as SpecDraft, next, 'er')) {
+          failApply()
           return
         }
-        setFlowUndo({ kind: 'er', before: source as SpecDraft, after: next })
+        setFlowUndo({ kind: 'er', before: bound as SpecDraft, after: next })
+      }
+      setChangeset(undefined)
+      if (token && sessionId) void assistantSessionMark(token, sessionId, 'applied').catch(() => undefined)
+      if (token && mcpPending.current) {
+        mcpPending.current = false
+        mcpSeen.current = ''
+        void assistantDraftPendingClear(token).catch(() => undefined)
       }
       push('bot', a.flowChangesetApplied(chosen.length), 'product_tool')
     } catch (error) {
@@ -798,6 +1119,7 @@ export default function AiAssistant({
     const kind = flowUndo.kind
     void workbench.applyRename(flowUndo.after, flowUndo.before, kind).then((ok) => {
       push('bot', ok ? a.editUndone : a.editStale, 'product_tool')
+      if (ok && token && sessionId) void assistantSessionMark(token, sessionId, 'undo').catch(() => undefined)
     })
   }
 
@@ -937,10 +1259,68 @@ export default function AiAssistant({
                   {a.recordsHint}
                   {!token ? ` ${a.recordsGuestHint}` : ''}
                 </p>
+                {token ? (
+                  <label className="ai-assist-session-save">
+                    <input
+                      type="checkbox"
+                      checked={saveSessions}
+                      onChange={(event) => {
+                        const on = event.target.checked
+                        setSaveSessions(on)
+                        void assistantSessionSave(token, on).catch(() => setSaveSessions(!on))
+                      }}
+                    />
+                    {a.sessionSave}
+                  </label>
+                ) : null}
                 {visibleRecords.length > 0 && recordState === 'ready' ? (
                   <span className="ai-assist-records-count">{a.recordsCount(visibleRecords.length)}</span>
                 ) : null}
               </div>
+              {token ? (
+                <div className="ai-assist-mcp">
+                  <p className="ai-assist-records-hint">{a.mcpHint}</p>
+                  <button
+                    type="button"
+                    className="ai-skills-btn"
+                    onClick={() => {
+                      setTokenCopied(false)
+                      void assistantTokenCreate(token).then((created) => {
+                        setFreshToken(created.token)
+                        return assistantTokens(token)
+                      }).then(setApiTokens).catch(() => undefined)
+                    }}
+                  >
+                    {a.mcpCreate}
+                  </button>
+                  {freshToken ? (
+                    <div className="ai-assist-mcp-fresh">
+                      <p className="ai-assist-records-hint">{a.mcpOnce}</p>
+                      <code className="ai-assist-mcp-token">{freshToken}</code>
+                      <button
+                        type="button"
+                        className="ai-skills-btn"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(freshToken).then(() => {
+                            setTokenCopied(true)
+                            window.setTimeout(() => setTokenCopied(false), 2000)
+                          }).catch(() => undefined)
+                        }}
+                      >
+                        {tokenCopied ? a.mcpCopied : a.mcpCopy}
+                      </button>
+                    </div>
+                  ) : null}
+                  {apiTokens.map((item) => (
+                    <div key={item.id} className="ai-assist-mcp-row">
+                      <span>{item.prefix}…</span>
+                      <button type="button" className="ai-assist-link" onClick={() => {
+                        void assistantTokenRevoke(token, item.id).then(() => assistantTokens(token)).then(setApiTokens).catch(() => undefined)
+                      }}>{a.mcpRevoke}</button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
               {token && recordState === 'loading' ? (
                 <p className="ai-assist-records-empty">{a.recordsLoading}</p>
               ) : token && recordState === 'error' ? (
@@ -1007,6 +1387,7 @@ export default function AiAssistant({
                                         {a.recordTool[step.name] || step.name}
                                       </span>
                                     </span>
+                                    {step.args ? <span className="ai-assist-record-step-args">{step.args}</span> : null}
                                     <span className="ai-assist-record-step-bottom">
                                       <span className="ai-assist-record-step-status">
                                         {a.recordStatus[step.status] || step.status}
@@ -1093,6 +1474,91 @@ export default function AiAssistant({
           </div>
 
           <div className="ai-assist-body" hidden={view !== 'chat'}>
+            {token && jobs.some(item => item.status === 'interrupted' || item.status === 'running') ? (
+              <div className="ai-assist-sessions">
+                <span>{jobs.some(item => item.status === 'running') ? a.jobRunning : a.jobInterrupted}</span>
+                {jobs.filter(item => item.status === 'interrupted' || item.status === 'running').map(item => (
+                  <button key={item.id} type="button" className="ai-skills-btn" disabled={busy} onClick={() => {
+                    if (!token || busy) return
+                    const request = new AbortController()
+                    turnRequest.current = request
+                    activeJob.current = item.id
+                    setBusy(true)
+                    const started = item.status === 'interrupted'
+                      ? assistantJobResume(token, item.id).then(job => (typeof job.id === 'string' && job.id ? job.id : item.id))
+                      : Promise.resolve(item.id)
+                    void started.then(jobId => {
+                      activeJob.current = jobId
+                      return assistantJobStream(token, jobId, {
+                        signal: request.signal,
+                        onEvent: event => {
+                          const text = typeof event.text === 'string' ? event.text : ''
+                          if (text) setStreamPreview(p => ({ ...p, status: text }))
+                        },
+                      })
+                    }).then(async (turn) => {
+                      if (turn.session_id) {
+                        const loaded = await assistantSession(token, turn.session_id)
+                        applySessionView(loaded.view, loaded.session.id)
+                      }
+                      setJobs(await assistantJobs(token))
+                    }).catch((error) => {
+                      if (!request.signal.aborted) push('bot', error instanceof ApiError ? error.message : a.turnFailed, 'refuse')
+                    }).finally(() => {
+                      if (turnRequest.current === request) turnRequest.current = null
+                      activeJob.current = ''
+                      setBusy(false)
+                      setStreamPreview({ answer: '', reasoning: '', status: '' })
+                    })
+                  }}>{item.status === 'interrupted' ? a.jobResume : a.jobWatch}</button>
+                ))}
+              </div>
+            ) : null}
+            {token ? (
+              <div className="ai-assist-sessions">
+                <select
+                  aria-label={a.sessionList}
+                  value={sessionId ?? ''}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const id = event.target.value
+                    if (!id) {
+                      setSessionId(undefined)
+                      try { sessionStorage.removeItem(sessionKey) } catch { /* ignore */ }
+                      setMessages([{ id: nextId(), role: 'bot', text: a.greeting }])
+                      pendingChangeset.current = null
+                      setChangeset(undefined)
+                      setPlanItems([])
+                      return
+                    }
+                    void assistantSession(token, id).then(loaded => applySessionView(loaded.view, loaded.session.id)).catch(() => undefined)
+                  }}
+                >
+                  <option value="">{a.sessionNew}</option>
+                  {sessions.map(item => (
+                    <option key={item.id} value={item.id}>{item.title}</option>
+                  ))}
+                </select>
+                {sessionId ? (
+                  <button
+                    type="button"
+                    className="ai-assist-link"
+                    disabled={busy}
+                    onClick={() => {
+                      void assistantSessionDelete(token, sessionId).then(() => {
+                        setSessions(items => items.filter(item => item.id !== sessionId))
+                        setSessionId(undefined)
+                        try { sessionStorage.removeItem(sessionKey) } catch { /* ignore */ }
+                        setMessages([{ id: nextId(), role: 'bot', text: a.greeting }])
+                        setChangeset(undefined)
+                      }).catch(() => undefined)
+                    }}
+                  >
+                    {a.sessionDelete}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             <div className="ai-assist-messages" ref={listRef}>
               {messages.map((message) => (
                 <div key={message.id} className={'ai-assist-bubble is-' + message.role}>
@@ -1112,6 +1578,21 @@ export default function AiAssistant({
                     token={token} busy={busy} onLocate={workbench?.onLocate ?? onLocate}
                     onRecheck={() => void ask('/skill ' + message.review!.skillId)} />
                     : <div className="ai-assist-text">{message.text}</div>}
+                  {token && sessionId && message.seq ? (
+                    <button
+                      type="button"
+                      className="ai-assist-link"
+                      disabled={busy}
+                      onClick={() => {
+                        void assistantSessionFork(token, sessionId, message.seq!).then(loaded => {
+                          setSessions(items => [loaded.session, ...items.filter(item => item.id !== loaded.session.id)])
+                          applySessionView(loaded.view, loaded.session.id)
+                        }).catch(() => undefined)
+                      }}
+                    >
+                      {a.sessionFork}
+                    </button>
+                  ) : null}
                   {message.artifacts?.length ? (
                     <ul className="ai-assist-artifacts">
                       {message.artifacts.map((item) => (
@@ -1145,7 +1626,7 @@ export default function AiAssistant({
                       {a.viewUsage}
                     </button>
                   ) : null}
-                  {message.trace?.tool === 'draft.open_review' && !message.trace.blocked ? (
+                  {(message.trace?.tool === 'draft.open_review' || (Array.isArray(message.trace?.tools) && message.trace.tools.includes('draft.open_review'))) && !message.trace.blocked ? (
                     <button type="button" className="ai-skills-btn" onClick={() => setView('review')}>
                       {a.tabReview}
                     </button>
@@ -1271,32 +1752,109 @@ export default function AiAssistant({
                   </div>
                 </div>
               ) : null}
+              {cardinalityUndo ? (
+                <div className="ai-assist-proposal is-undo">
+                  <div className="ai-skills-actions">
+                    <button
+                      type="button"
+                      className="ai-skills-btn"
+                      disabled={busy || !token}
+                      onClick={() => void undoCardinality()}
+                    >
+                      {a.editUndoCardinality}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+              {planItems.length > 0 && !changeset ? (
+                <details className="ai-assist-proposal ai-assist-plan">
+                  <summary>{a.planTitle}</summary>
+                  <ul className="ai-assist-changeset">
+                    {planItems.map(item => (
+                      <li key={item.id} className={'is-' + item.status}>{item.text}</li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+              {changesetChoices.length > 0 ? (
+                <div className="ai-assist-proposal">
+                  <div className="ai-assist-proposal-head">
+                    <strong>{a.editChooseTarget}</strong>
+                  </div>
+                  <div className="ai-assist-proposal-choices">
+                    {changesetChoices.map((option, index) => (
+                      <button
+                        type="button"
+                        className="ai-skills-btn"
+                        key={option.ops.map(op => op.id + op.zh).join('|') || String(index)}
+                        disabled={busy}
+                        onClick={() => {
+                          const source = option.kind === 'flow' ? workbench?.flowSpec
+                            : option.kind === 'usecase' ? workbench?.useCaseSpec
+                              : option.kind === 'sequence' ? workbench?.sequenceSpec
+                                : workbench?.spec
+                          if (!source) return
+                          setChangeset({
+                            kind: option.kind,
+                            source,
+                            data: option,
+                            selected: new Set(option.ops.map(op => op.id)),
+                          })
+                          setChangesetChoices([])
+                        }}
+                      >
+                        {option.ops.map(op => opLabel(op, locale)).join('；')}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
               {changeset ? (
                 <div className="ai-assist-proposal">
                   <div className="ai-assist-proposal-head">
                     <strong>{a.flowChangesetTitle}</strong>
                   </div>
-                  <ul className="ai-assist-changeset">
-                    {changeset.data.ops.map((op) => (
-                      <li key={op.id}>
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={changeset.selected.has(op.id)}
-                            disabled={busy}
-                            onChange={(event) => {
-                              const on = event.target.checked
-                              setChangeset((current) => current && {
-                                ...current,
-                                selected: toggleOp(current.data.ops, current.selected, op.id, on),
-                              })
-                            }}
-                          />
-                          <span>{opLabel(op, locale)}</span>
-                        </label>
-                      </li>
+                  {(changeset.data.plan ?? planItems).length > 0 ? (
+                    <details className="ai-assist-plan" open>
+                      <summary>{a.planTitle}</summary>
+                      <ul className="ai-assist-changeset">
+                        {(changeset.data.plan ?? planItems).map(item => (
+                          <li key={item.id} className={'is-' + item.status}>{item.text}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null}
+                  <div className="ai-assist-changeset-groups">
+                    {groupOps(changeset.data.ops, changeset.data.kind, changeset.data.spec, locale).map((group) => (
+                      <section key={group.key} className="ai-assist-changeset-group">
+                        <strong>{group.title}</strong>
+                        <ul className="ai-assist-changeset">
+                          {group.ops.map((op) => (
+                            <li key={op.id}>
+                              <label>
+                                <input
+                                  type="checkbox"
+                                  checked={changeset.selected.has(op.id)}
+                                  disabled={busy}
+                                  onChange={(event) => {
+                                    const on = event.target.checked
+                                    setChangeset((current) => current && {
+                                      ...current,
+                                      selected: toggleOp(current.data.ops, current.selected, op.id, on),
+                                    })
+                                  }}
+                                />
+                                <span className={'ai-assist-changeset-kind is-' + opChange(op.op)}>
+                                  {opChange(op.op) === 'add' ? a.flowChangesetAdd : opChange(op.op) === 'delete' ? a.flowChangesetDelete : a.flowChangesetEdit}
+                                </span>
+                                <span>{opLabel(op, locale)}</span>
+                              </label>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
                     ))}
-                  </ul>
+                  </div>
                   {changeset.data.ops.some((op) => op.dependsOn.length) ? (
                     <p className="ai-assist-proposal-note">{a.flowChangesetDepends}</p>
                   ) : null}
@@ -1307,13 +1865,23 @@ export default function AiAssistant({
                       disabled={busy || !token || !changeset.selected.size}
                       onClick={() => void applyChangeset()}
                     >
-                      {a.flowChangesetApply(changeset.selected.size)}
+                      {changeset.selected.size === changeset.data.ops.length
+                        ? a.flowChangesetConfirmAll
+                        : a.flowChangesetApply(changeset.selected.size)}
                     </button>
                     <button
                       type="button"
                       className="ai-skills-btn"
                       disabled={busy}
-                      onClick={() => setChangeset(undefined)}
+                      onClick={() => {
+                        setChangeset(undefined)
+                        if (token && sessionId) void assistantSessionMark(token, sessionId, 'changeset_rejected').catch(() => undefined)
+                        if (token && mcpPending.current) {
+                          mcpPending.current = false
+                          mcpSeen.current = ''
+                          void assistantDraftPendingClear(token).catch(() => undefined)
+                        }
+                      }}
                     >
                       {a.cardinalityCancel}
                     </button>
@@ -1339,7 +1907,7 @@ export default function AiAssistant({
                     thoughtLabel={a.thought}
                   />
                 )}
-                <p>{streamPreview.answer ? '生成中，尚未校验；以最终结果为准。' : streamPreview.status || a.typing}</p>
+                <p>{streamPreview.answer ? a.streamPreviewPending : streamPreview.status || a.typing}</p>
                 {streamPreview.answer && <div className="ai-assist-text">{streamPreview.answer}</div>}
               </div>}
             </div>
@@ -1371,6 +1939,43 @@ export default function AiAssistant({
             </div>
 
             <div className="ai-assist-composer">
+              {thinkSupport ? (
+                <div className="ai-assist-think">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={thinkOn}
+                      disabled={busy}
+                      aria-label={a.deepThinkAria}
+                      onChange={(event) => {
+                        const next = event.target.checked
+                        setThinkOn(next)
+                        try { sessionStorage.setItem('semantic-sand-assist-think', next ? '1' : '0') } catch { /* ignore */ }
+                      }}
+                    />
+                    {a.deepThink}
+                  </label>
+                  {thinkOn ? (
+                    <label>
+                      {a.thinkBudget}
+                      <select
+                        className="input"
+                        value={thinkBudget}
+                        disabled={busy}
+                        onChange={(event) => {
+                          const next = event.target.value === 'low' || event.target.value === 'high' ? event.target.value : 'medium'
+                          setThinkBudget(next)
+                          try { sessionStorage.setItem('semantic-sand-assist-think-budget', next) } catch { /* ignore */ }
+                        }}
+                      >
+                        <option value="low">{a.thinkLow}</option>
+                        <option value="medium">{a.thinkMedium}</option>
+                        <option value="high">{a.thinkHigh}</option>
+                      </select>
+                    </label>
+                  ) : null}
+                </div>
+              ) : null}
               <form className="ai-assist-form" onSubmit={onSubmit}>
                 <input
                   ref={inputRef}
@@ -1379,11 +1984,15 @@ export default function AiAssistant({
                   onChange={(event) => setDraft(event.target.value)}
                   placeholder={a.placeholder}
                   aria-label={a.askAria}
-                  maxLength={200}
+                  maxLength={ASSISTANT_MESSAGE_MAX}
                   disabled={busy}
                 />
                 {busy && turnRequest.current ? (
-                  <button type="button" className="btn" onClick={() => turnRequest.current?.abort()}>
+                  <button type="button" className="btn" onClick={() => {
+                    const jobId = activeJob.current
+                    if (token && jobId) void assistantJobStop(token, jobId).catch(() => undefined)
+                    turnRequest.current?.abort()
+                  }}>
                     {a.stop}
                   </button>
                 ) : (

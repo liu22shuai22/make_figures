@@ -1115,6 +1115,158 @@
         "n",
         "number"
       ]
+    ],
+    "client/loginRenderOrGen": [
+      [
+        "diagram",
+        "string"
+      ]
+    ],
+    "client/renderValidationWithDetail": [
+      [
+        "detail",
+        "string"
+      ]
+    ],
+    "client/renderValidationGeneric": [
+      [
+        "fields",
+        "string"
+      ]
+    ],
+    "client/layoutIncomplete": [
+      [
+        "detail",
+        "string"
+      ]
+    ],
+    "client/serverUnavailable": [
+      [
+        "status",
+        "number"
+      ]
+    ],
+    "client/backendLocalDown": [
+      [
+        "status",
+        "number"
+      ]
+    ],
+    "client/renderFailedWithDetail": [
+      [
+        "status",
+        "number"
+      ],
+      [
+        "detail",
+        "string"
+      ]
+    ],
+    "client/renderFailedGeneric": [
+      [
+        "status",
+        "number"
+      ]
+    ],
+    "client/httpFailedWithDetail": [
+      [
+        "status",
+        "number"
+      ],
+      [
+        "detail",
+        "string"
+      ]
+    ],
+    "client/httpFailed": [
+      [
+        "status",
+        "number"
+      ]
+    ],
+    "client/generateMissingEndpoint": [
+      [
+        "diagram",
+        "string"
+      ]
+    ],
+    "client/generateEmptySpec": [
+      [
+        "spec",
+        "string"
+      ]
+    ],
+    "client/generateValidationWithDetail": [
+      [
+        "detail",
+        "string"
+      ],
+      [
+        "max",
+        "number"
+      ]
+    ],
+    "client/generateValidationGeneric": [
+      [
+        "max",
+        "number"
+      ]
+    ],
+    "client/generateFailed502": [
+      [
+        "detail",
+        "string"
+      ]
+    ],
+    "client/generateFailed503": [
+      [
+        "detail",
+        "string"
+      ]
+    ],
+    "client/generateFailed504": [
+      [
+        "detail",
+        "string"
+      ]
+    ],
+    "client/generateFailedHttp": [
+      [
+        "status",
+        "number"
+      ],
+      [
+        "detail",
+        "string"
+      ]
+    ],
+    "client/generateFailedHttpSimple": [
+      [
+        "status",
+        "number"
+      ]
+    ],
+    "client/generateFailedStatus": [
+      [
+        "status",
+        "number"
+      ],
+      [
+        "detailSuffix",
+        "string"
+      ]
+    ],
+    "client/generateFailedStatusDetail": [
+      [
+        "detail",
+        "string"
+      ]
+    ],
+    "client/reviewUseCaseFixDraft": [
+      [
+        "detail",
+        "string"
+      ]
     ]
   },
   "records": [

@@ -1,6 +1,7 @@
 /** 工作台草稿：按登录账号写入 localStorage，刷新后恢复。不含渠道密钥。 */
 
 import { workbenchDraftKey } from './brandStorage'
+import { DESCRIBE_TEXT_MAX } from './limits'
 import { CANVAS_RATIOS, DEFAULT_RENDER_STYLE, type CanvasRatio, type DiagramKind, type DiagramPositions, type ImageFormat, type RenderStyle, type SequenceSpecDraft, type SpecDraft, type UseCaseSpecDraft } from './types'
 import { EMPTY_SEQUENCE_SPEC } from './sequenceSpec'
 import { EMPTY_USECASE_SPEC } from './usecaseSpec'
@@ -331,5 +332,5 @@ export function emptyWorkbenchSnapshot(diagramKind: DiagramKind = 'er'): Workben
 }
 
 function parseSource(value: unknown): string {
-  return typeof value === 'string' && Array.from(value).length <= 4000 ? value : ''
+  return typeof value === 'string' && Array.from(value).length <= DESCRIBE_TEXT_MAX ? value : ''
 }

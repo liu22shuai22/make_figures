@@ -51,6 +51,7 @@ def main() -> int:
     args = parser.parse_args()
     py = sys.executable
 
+    run("Limit sync and code-health audit", [py, "scripts/audit_code_health.py"])
     run("Backend unit tests", [py, "-m", "unittest", "discover", "-s", "tests", "-q"])
     run("Frontend unit tests", [NPM, "--prefix", "frontend", "test"])
     for script in NODE_CHECKS:

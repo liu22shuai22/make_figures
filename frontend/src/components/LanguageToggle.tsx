@@ -11,18 +11,13 @@ interface Props {
   compact?: boolean
 }
 
-const OPTIONS: { id: Locale; label: string }[] = [
-  { id: 'zh', label: '简体中文' },
-  { id: 'zh-Hant', label: '繁體中文' },
-  { id: 'ja', label: '日本語' },
-  { id: 'en', label: 'English' },
-]
-
-const LABELS: Record<Locale, string> = {
-  zh: '简体中文',
-  'zh-Hant': '繁體中文',
-  ja: '日本語',
-  en: 'English',
+function localeOptions(shell: ReturnType<typeof resolveApp>['shell']): { id: Locale; label: string }[] {
+  return [
+    { id: 'zh', label: shell.localeZh },
+    { id: 'zh-Hant', label: shell.localeZhHant },
+    { id: 'ja', label: shell.localeJa },
+    { id: 'en', label: shell.localeEn },
+  ]
 }
 
 function GlobeIcon() {
@@ -52,7 +47,10 @@ export default function LanguageToggle({ locale: localeProp, onChange, compact =
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const menuId = useId()
-  const label = resolveApp(locale).shell.language
+  const shell = resolveApp(locale).shell
+  const label = shell.language
+  const options = localeOptions(shell)
+  const currentLabel = options.find((item) => item.id === locale)?.label ?? options[0].label
 
   useEffect(() => {
     if (!open) return
@@ -88,12 +86,12 @@ export default function LanguageToggle({ locale: localeProp, onChange, compact =
         data-testid="lang-toggle"
       >
         <GlobeIcon />
-        {!compact && <span className="lang-toggle-label">{LABELS[locale]}</span>}
+        {!compact && <span className="lang-toggle-label">{currentLabel}</span>}
         {!compact && <ChevronIcon />}
       </button>
       {open && (
         <ul className="lang-toggle-menu" id={menuId} role="listbox" aria-label={label}>
-          {OPTIONS.map((item) => (
+          {options.map((item) => (
             <li key={item.id} role="option" aria-selected={locale === item.id}>
               <button
                 type="button"

@@ -19,7 +19,7 @@ from assistant import lit_fetch
 from assistant import skill_md
 from assistant import skill_ref_tools
 from assistant import skill_store as skills
-from assistant import trace_store
+from assistant import session_store
 
 
 def _zip_bytes(files: dict[str, bytes]) -> bytes:
@@ -40,7 +40,7 @@ class AcademicSkillsCompatTests(unittest.TestCase):
                 (skills, 'skills.db'),
                 (artifacts, 'artifacts.db'),
                 (auth, 'auth.db'),
-                (trace_store, 'traces.db'),
+                (session_store, 'sessions.db'),
                 (request_limits, 'limits.db'),
             ]
         ]

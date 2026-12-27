@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readChangeset, sameNodeIds, sequenceDraftFromSpec, toggleOp, type ChangesetOp } from './assistantChangeset'
+import { groupOps, opChange, readChangeset, readPlan, sameNodeIds, sequenceDraftFromSpec, toggleOp, type ChangesetOp } from './assistantChangeset'
 import type { SequenceSpecDraft } from './types'
 
 const op = (id: string, dependsOn: string[] = []): ChangesetOp => ({ id, op: 'add_edge', args: {}, zh: id, en: id, dependsOn })
@@ -29,6 +29,10 @@ describe('assistant changeset', () => {
       messages: [{ from: '用户', to: '系统', label: '提交登录', type: 'sync' }] }
     expect(readChangeset({ type: 'changeset', diagram_kind: 'sequence', spec: seq, ops })?.kind).toBe('sequence')
     expect(readChangeset({ type: 'changeset', diagram_kind: 'flow', spec: { nodes: 1 }, ops })).toBeNull()
+    const planned = [{ id: '1', text: '加节点', status: 'pending' as const }]
+    expect(readPlan(planned)).toEqual(planned)
+    expect(readChangeset({ type: 'changeset', diagram_kind: 'flow', spec, ops, plan: planned })?.plan).toEqual(planned)
+    expect(readChangeset({ type: 'changeset', diagram_kind: 'flow', spec, ops, plan: [{ id: '1' }] })?.ops).toHaveLength(4)
   })
 
   it('keeps sequence participant ids for unchanged names', () => {
@@ -48,6 +52,34 @@ describe('assistant changeset', () => {
     expect(next?.participants.map(item => item.id)).toEqual(['p-user', 'p-sys'])
     expect(next?.messages[0].id).toBe('m1')
     expect(next?.messages[1].fromId).toBe('p-sys')
+  })
+
+  it('groups edits by object and marks add, edit, and delete', () => {
+    const spec = {
+      title: 't',
+      nodes: [
+        { id: 's', label: '开始', type: 'start' as const },
+        { id: 'k', label: '归档', type: 'process' as const },
+        { id: 'ai-node-1', label: '人事备案', type: 'process' as const },
+        { id: 'e', label: '结束', type: 'end' as const },
+      ],
+      edges: [],
+    }
+    const changes: ChangesetOp[] = [
+      { id: 'op1', op: 'add_node', args: { id: 'ai-node-1', label: '人事备案', type: 'process' }, zh: '新增', en: 'add', dependsOn: [] },
+      { id: 'op2', op: 'delete_edge', args: { from: 'k', to: 'e' }, zh: '删线', en: 'del', dependsOn: [] },
+      { id: 'op3', op: 'add_edge', args: { from: 'k', to: 'ai-node-1' }, zh: '连线', en: 'edge', dependsOn: ['op1'] },
+      { id: 'op4', op: 'rename_node', args: { node: 'k', label: '存档' }, zh: '改名', en: 'rename', dependsOn: [] },
+    ]
+    expect(opChange('add_node')).toBe('add')
+    expect(opChange('rename_node')).toBe('edit')
+    expect(opChange('delete_edge')).toBe('delete')
+    expect(groupOps(changes, 'flow', spec, 'zh').map(group => [group.title, group.ops.map(item => item.id)])).toEqual([
+      ['人事备案', ['op1']],
+      ['归档 → 结束', ['op2']],
+      ['归档 → 人事备案', ['op3']],
+      ['归档', ['op4']],
+    ])
   })
 
   it('detects node set changes for layout reset', () => {

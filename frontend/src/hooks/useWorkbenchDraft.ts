@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import type { AppCopy } from '../appLocale'
+import { assistantDraftUpload } from '../api'
+import { toSequenceJson } from '../sequenceSpec'
+import { toJsonSpec } from '../spec'
+import { toUseCaseJson } from '../usecaseSpec'
 import {
   clearWorkbenchDraft,
   isEmptyWorkbenchSnapshot,
@@ -41,6 +45,7 @@ export function useWorkbenchDraft({
   seqRenderedAt,
 }: UseWorkbenchDraftArgs) {
   const [draftHint, setDraftHint] = useState<string | null>(null)
+  const [draftHydrated, setDraftHydrated] = useState(false)
   const draftSaveEnabled = useRef(false)
   const draftHydratedUser = useRef<string | null>(null)
   const pendingDraftRelayout = useRef(false)
@@ -52,9 +57,11 @@ export function useWorkbenchDraft({
       draftSaveEnabled.current = false
       pendingDraftRelayout.current = false
       setDraftHint(null)
+      setDraftHydrated(true)
       return
     }
     if (draftHydratedUser.current === username) return
+    setDraftHydrated(false)
     draftHydratedUser.current = username
     draftSaveEnabled.current = false
     pendingDraftRelayout.current = false
@@ -64,11 +71,13 @@ export function useWorkbenchDraft({
       resetBlankDraft()
       draftSaveEnabled.current = true
       setDraftHint(null)
+      setDraftHydrated(true)
       return
     }
     applyHydratedSnapshot(snapshot)
     draftSaveEnabled.current = true
     setDraftHint(copy.current.draftRestored)
+    setDraftHydrated(true)
     const hydratedUser = username
     void (async () => {
       const rendered = await relayoutFromSnapshot(snapshot)
@@ -120,7 +129,14 @@ export function useWorkbenchDraft({
       return
     }
     setDraftHint(isEmptyWorkbenchSnapshot(snapshot) ? null : copy.current.draftAutoSaved)
-  }, [username, buildSnapshot, copy, setNotice])
+    if (token && !isEmptyWorkbenchSnapshot(snapshot)) {
+      const kind = snapshot.diagramKind
+      const spec = kind === 'usecase' ? toUseCaseJson(snapshot.usecase.spec)
+        : kind === 'sequence' ? toSequenceJson(snapshot.sequence.spec)
+          : toJsonSpec(snapshot.er.spec)
+      void assistantDraftUpload(token, kind, spec).catch(() => undefined)
+    }
+  }, [username, token, buildSnapshot, copy, setNotice])
 
   const persistDraftRef = useRef(persistDraft)
   persistDraftRef.current = persistDraft
@@ -167,5 +183,5 @@ export function useWorkbenchDraft({
     setNotice({ title: copy.current.draftCleared, items: [] })
   }, [username, copy, resetBlankDraft, setNotice])
 
-  return { draftHint, handleClearLocalDraft }
+  return { draftHint, draftHydrated, handleClearLocalDraft }
 }

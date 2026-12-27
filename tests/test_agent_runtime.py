@@ -93,12 +93,13 @@ class AgentRuntimeTests(unittest.TestCase):
         spec = {'entities': [{'name': '学生', 'attrs': ['*编号']}], 'relations': []}
         ctx = TurnContext(message='给学生添加日期', surface='workbench', authenticated=True, spec=spec)
         result = run_tool('draft.propose_attribute', ctx)
-        edit = result.edits[0]
-        self.assertEqual(edit['version'], 1)
-        self.assertEqual(edit['operation'], 'add_attribute')
-        self.assertEqual(len(edit['draft_version']), 64)
-        self.assertEqual(edit['draft_version'], run_tool('draft.propose_attribute', ctx).edits[0]['draft_version'])
-        self.assertNotEqual(edit['id'], run_tool('draft.propose_attribute', ctx).edits[0]['id'])
+        change = result.actions[0]
+        self.assertEqual(change['type'], 'changeset')
+        self.assertEqual(change['ops'][0]['op'], 'add_attribute')
+        self.assertEqual(len(change['base_version']), 64)
+        self.assertEqual(change['base_version'], run_tool('draft.propose_attribute', ctx).actions[0]['base_version'])
+        edit = {'version': 1, 'id': 'x', 'operation': 'add_attribute', 'draft_version': change['base_version'],
+                'diagram_kind': 'er', 'choices': [{'target': 'entity:0', 'oldName': '学生', 'newName': '日期'}]}
         for changes in ({'version': 2}, {'operation': 'execute_shell'},
                         {'choices': [{'target': 'shell:0', 'oldName': '学生', 'newName': '日期'}]},
                         {'choices': [{'target': 'entity:0', 'oldName': '学生', 'newName': '日期', 'pk': 'false'}]}):

@@ -110,9 +110,9 @@ def can_model_route(ctx: TurnContext) -> bool:
     if not ctx.authenticated:
         return False
     try:
-        from llm_providers import active_provider
+        from llm_providers import provider_for_role
 
-        entry = active_provider()
+        entry = provider_for_role("main")
     except TurnStopped:
         raise
     except BusyError:

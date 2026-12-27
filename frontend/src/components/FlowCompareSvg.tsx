@@ -1,9 +1,11 @@
 import { useMemo } from 'react'
 import { layoutFlow } from '../flowLayout'
 import type { FlowSpec } from '../flowSpec'
+import { useLocale } from '../LocaleContext'
 import { DEFAULT_RENDER_STYLE } from '../types'
 
 export default function FlowCompareSvg({ flow }: { flow: FlowSpec }) {
+  const { app } = useLocale()
   const layout = useMemo(() => layoutFlow(flow, DEFAULT_RENDER_STYLE.fontSize), [flow])
   const { xmin, ymin, width, height } = layout.bounds
   const strokeWidth = DEFAULT_RENDER_STYLE.lineWidth
@@ -15,7 +17,7 @@ export default function FlowCompareSvg({ flow }: { flow: FlowSpec }) {
       viewBox={`${xmin} ${ymin} ${width} ${height}`}
       fontFamily="SimSun, Songti SC, serif"
       role="img"
-      aria-label={flow.title || '流程图'}
+      aria-label={flow.title || app.flow.flowchart}
     >
       <rect x={xmin} y={ymin} width={width} height={height} fill="#fff" />
       <defs>

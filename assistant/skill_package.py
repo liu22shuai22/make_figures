@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .catalog import CATALOG
+from .plugins import runtime_tools
 
 AGENT_PRODUCT_TOOLS = frozenset({
     'draft.propose_rename',
@@ -15,19 +16,11 @@ AGENT_PRODUCT_TOOLS = frozenset({
     'draft.propose_node',
     'draft.open_review',
 })
-AGENT_PAPER_TOOLS = frozenset({
-    'paper.list',
-    'paper.open',
-    'paper.create',
-    'paper.write',
-    'paper.append',
-})
-AGENT_REF_TOOLS = frozenset({
-    'skill.list_references',
-    'skill.read_reference',
-})
-AGENT_LIT_TOOLS = frozenset({'lit.fetch'})
-AGENT_RUNTIME_TOOLS = frozenset({'sandbox.exec', 'finish'}) | AGENT_PAPER_TOOLS | AGENT_REF_TOOLS | AGENT_LIT_TOOLS
+_RUNTIME = runtime_tools()
+AGENT_PAPER_TOOLS = frozenset(name for name in _RUNTIME if name.startswith('paper.'))
+AGENT_REF_TOOLS = frozenset(name for name in _RUNTIME if name.startswith('skill.'))
+AGENT_LIT_TOOLS = frozenset(name for name in _RUNTIME if name == 'lit.fetch')
+AGENT_RUNTIME_TOOLS = frozenset({'finish'}) | _RUNTIME
 ALLOWED_AGENT_TOOLS = AGENT_PRODUCT_TOOLS | AGENT_RUNTIME_TOOLS
 DIAGRAM_KINDS = frozenset({'er', 'usecase', 'sequence'})
 _SCRIPT_SUFFIXES = ('.py', '.js', '.mjs', '.sh')

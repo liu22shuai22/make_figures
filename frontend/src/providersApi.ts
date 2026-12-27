@@ -16,6 +16,13 @@ export interface ProviderPreset {
   default_key: string
 }
 
+export interface ProviderCapabilities {
+  supports_tools: boolean
+  supports_thinking: boolean
+  thinking_params: string[]
+  context_window: number
+}
+
 export interface ProviderPublic {
   id: string
   name: string
@@ -26,10 +33,12 @@ export interface ProviderPublic {
   model: string
   preset: string
   ready: boolean
+  capabilities?: ProviderCapabilities
 }
 
 export interface ProvidersPayload {
   active_id: string | null
+  roles?: Record<string, string>
   providers: ProviderPublic[]
   presets: ProviderPreset[]
 }
@@ -107,6 +116,7 @@ export type ProviderBundle = {
   exported_at?: string
   include_secrets?: boolean
   active_id?: string | null
+  roles?: Record<string, string>
   providers: Array<{
     id?: string
     name: string
@@ -131,6 +141,7 @@ export function exportProviders(token: string, includeSecrets = false): Provider
     exported_at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
     include_secrets: includeSecrets,
     active_id: store.active_id,
+    roles: store.roles || {},
     providers: store.providers.map((item) => {
       const row: ProviderBundle['providers'][number] = {
         id: item.id,
@@ -179,6 +190,15 @@ export async function saveProvider(
     body: JSON.stringify(body),
   })
   if (!response.ok) throw new Error(detailMessage(data, '保存渠道失败'))
+  return data as ProvidersPayload
+}
+
+export async function setProviderRoles(token: string, roles: Record<string, string>): Promise<ProvidersPayload> {
+  const { response, data } = await authFetch('/api/providers/roles', token, {
+    method: 'PUT',
+    body: JSON.stringify({ roles }),
+  })
+  if (!response.ok) throw new Error(detailMessage(data, '保存角色渠道失败'))
   return data as ProvidersPayload
 }
 

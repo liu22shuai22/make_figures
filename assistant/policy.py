@@ -98,14 +98,37 @@ def force_plan(ctx: TurnContext) -> RoutePlan | None:
 
 
 # (allowed surfaces, login required, supported diagram kinds). Local checks are available to guests.
-from .catalog import CATALOG
-_ACCESS = {name: ({"workbench"} if tool.workbench else {"welcome", "workbench"}, tool.login, tool.kinds)
-           for name, tool in CATALOG.items()}
+def _access():
+    from .catalog import CATALOG
+    return {name: ({"workbench"} if tool.workbench else {"welcome", "workbench"}, tool.login, tool.kinds)
+            for name, tool in CATALOG.items()}
 
+
+def __getattr__(name: str):
+    if name == "_ACCESS":
+        return _access()
+    raise AttributeError(name)
 
 
 def check_access(name: str, ctx: TurnContext) -> TurnResult | None:
-    rule = _ACCESS.get(name)
+    if isinstance(name, str) and name.startswith("mcp."):
+        from request_scope import current_scope
+        from .mcp_client import allowed
+        scope = current_scope.get()
+        owner = scope.username if scope else None
+        if not ctx.authenticated or not owner:
+            return TurnResult(
+                "product_tool",
+                [TurnMessage("bot", copy(ctx.locale, "请先登录，再使用外部工具。",
+                                         "Sign in before using outside tools.",
+                                         ja="外部ツールを使う前にログインしてください。"))],
+                trace={"tool": name, "blocked": "auth"},
+            )
+        if not allowed(owner, name):
+            return TurnResult("refuse", [TurnMessage("bot", scope_refuse(ctx.locale))],
+                              trace={"tool": name, "blocked": "unknown_tool"})
+        return None
+    rule = _access().get(name)
     if rule is None:
         return TurnResult("refuse", [TurnMessage("bot", scope_refuse(ctx.locale))], trace={"blocked": "unknown_tool"})
     surfaces, login, kinds = rule

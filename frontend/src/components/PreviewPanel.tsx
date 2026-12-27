@@ -4,6 +4,7 @@ import type { RenderFontOption } from '../api'
 import type { CanvasRatio, DiagramKind, DiagramLayout, ImageFormat, RenderResult, RenderStyle } from '../types'
 import DragOverlay from './DragOverlay'
 import { useLocale } from '../LocaleContext'
+import { renderFontSizeOptions } from '../renderFontSizes'
 
 interface PreviewPanelProps {
   renderStyle: RenderStyle
@@ -152,8 +153,7 @@ export default function PreviewPanel({
         <label className="canvas-ratio">{app.previewPanel.fontSize}
           <select value={renderStyle.fontSize} disabled={loading || generating}
             onChange={event => onStyleChange({ ...renderStyle, fontSize: Number(event.target.value) })}>
-            {[[9, '小五 · 9 pt'], [10.5, '五号 · 10.5 pt'], [12, '小四 · 12 pt'],
-              [14, '四号 · 14 pt'], [16, '三号 · 16 pt'], [18, '小三 · 18 pt']]
+            {renderFontSizeOptions(app.previewPanel)
               .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>

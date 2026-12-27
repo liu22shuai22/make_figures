@@ -13,10 +13,30 @@ export interface ChangesetOp {
   dependsOn: string[]
 }
 
+export interface PlanItem {
+  id: string
+  text: string
+  status: 'pending' | 'done' | 'cancelled'
+}
+
 export interface Changeset {
   kind: 'flow' | 'er' | 'usecase' | 'sequence'
   ops: ChangesetOp[]
   spec: FlowSpec | Record<string, unknown>
+  plan?: PlanItem[]
+}
+
+export function readPlan(value: unknown): PlanItem[] | null {
+  if (!Array.isArray(value) || !value.length) return null
+  const items: PlanItem[] = []
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') return null
+    const item = entry as Record<string, unknown>
+    if (typeof item.id !== 'string' || typeof item.text !== 'string' || !item.text.trim()) return null
+    if (item.status !== 'pending' && item.status !== 'done' && item.status !== 'cancelled') return null
+    items.push({ id: item.id, text: item.text, status: item.status })
+  }
+  return items
 }
 
 function isOp(value: unknown): value is ChangesetOp {
@@ -27,19 +47,20 @@ function isOp(value: unknown): value is ChangesetOp {
     && Array.isArray(item.dependsOn) && item.dependsOn.every(dep => typeof dep === 'string')
 }
 
-export function readChangeset(action: { type: string; diagram_kind?: string; spec?: unknown; ops?: unknown }): Changeset | null {
+export function readChangeset(action: { type: string; diagram_kind?: string; spec?: unknown; ops?: unknown; plan?: unknown }): Changeset | null {
   if (action.type !== 'changeset' || !['flow', 'er', 'usecase', 'sequence'].includes(action.diagram_kind ?? '')) return null
   if (!Array.isArray(action.ops) || !action.ops.length || !action.ops.every(isOp)) return null
   const ids = new Set(action.ops.map(op => op.id))
   if (ids.size !== action.ops.length || action.ops.some(op => op.dependsOn.some(dep => !ids.has(dep)))) return null
+  const planned = action.plan === undefined ? undefined : readPlan(action.plan) ?? undefined
   if (action.diagram_kind === 'flow') {
     const spec = asFlowSpec(action.spec)
-    return spec ? { kind: 'flow', ops: action.ops, spec } : null
+    return spec ? { kind: 'flow', ops: action.ops, spec, plan: planned } : null
   }
   if (!action.spec || typeof action.spec !== 'object') return null
   const parsed = action.diagram_kind === 'er' ? parseSpec(action.spec)
     : action.diagram_kind === 'usecase' ? parseUseCaseSpec(action.spec) : parseSequenceSpec(action.spec)
-  return parsed.ok ? { kind: action.diagram_kind as 'er' | 'usecase' | 'sequence', ops: action.ops, spec: action.spec as Record<string, unknown> } : null
+  return parsed.ok ? { kind: action.diagram_kind as 'er' | 'usecase' | 'sequence', ops: action.ops, spec: action.spec as Record<string, unknown>, plan: planned } : null
 }
 
 /** Ticking an op also ticks what it depends on; unticking also unticks what depends on it. */
@@ -61,6 +82,118 @@ export function toggleOp(ops: ChangesetOp[], selected: ReadonlySet<string>, id: 
 
 export function opLabel(op: ChangesetOp, locale: string): string {
   return locale === 'zh' || locale === 'zh-Hant' ? op.zh : op.en
+}
+
+export type OpChange = 'add' | 'edit' | 'delete'
+
+export interface OpGroup {
+  key: string
+  title: string
+  ops: ChangesetOp[]
+}
+
+export function opChange(name: string): OpChange {
+  if (name.startsWith('add_') || name === 'link') return 'add'
+  if (name.startsWith('delete_') || name === 'unlink') return 'delete'
+  return 'edit'
+}
+
+function argText(args: Record<string, unknown>, key: string): string {
+  const value = args[key]
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function flowNodeTitle(spec: Changeset['spec'], ref: string): string {
+  if (!ref || !spec || typeof spec !== 'object' || !Array.isArray((spec as FlowSpec).nodes)) return ref
+  const node = (spec as FlowSpec).nodes.find(item => item.id === ref || item.label === ref)
+  return node?.label || ref
+}
+
+function zhLocale(locale: string): boolean {
+  return locale === 'zh' || locale === 'zh-Hant'
+}
+
+/** Group changeset ops by the object they touch, keeping first-seen order. */
+export function groupOps(ops: ChangesetOp[], kind: Changeset['kind'], spec: Changeset['spec'], locale: string): OpGroup[] {
+  const zh = zhLocale(locale)
+  const groups: OpGroup[] = []
+  const index = new Map<string, OpGroup>()
+  for (const op of ops) {
+    const args = op.args
+    let key = 'other'
+    let title = zh ? '其他' : 'Other'
+    if (kind === 'flow') {
+      if (op.op === 'set_title') {
+        key = 'title'
+        title = zh ? '标题' : 'Title'
+      } else if (op.op === 'add_edge' || op.op === 'delete_edge' || op.op === 'set_edge_label') {
+        const from = flowNodeTitle(spec, argText(args, 'from'))
+        const to = flowNodeTitle(spec, argText(args, 'to'))
+        key = `edge:${from}>${to}`
+        title = `${from} → ${to}`
+      } else {
+        const ref = op.op === 'add_node' ? argText(args, 'id') || argText(args, 'label') : argText(args, 'node')
+        const label = op.op === 'add_node' ? argText(args, 'label') || flowNodeTitle(spec, ref) : flowNodeTitle(spec, ref)
+        key = `node:${ref || label}`
+        title = label || (zh ? '节点' : 'Node')
+      }
+    } else if (kind === 'er') {
+      if (op.op === 'set_title') {
+        key = 'title'
+        title = zh ? '标题' : 'Title'
+      } else if (op.op === 'add_relation' || argText(args, 'relation')) {
+        const name = argText(args, 'name') && op.op === 'add_relation' ? argText(args, 'name') : argText(args, 'relation')
+        key = `relation:${name}`
+        title = name || (zh ? '联系' : 'Relation')
+      } else {
+        const name = argText(args, 'entity') || argText(args, 'name')
+        key = `entity:${name}`
+        title = name || (zh ? '实体' : 'Entity')
+      }
+    } else if (kind === 'usecase') {
+      if (op.op === 'set_title') {
+        key = 'title'
+        title = zh ? '标题' : 'Title'
+      } else if (op.op === 'set_system') {
+        key = 'system'
+        title = zh ? '系统边界' : 'System'
+      } else if (op.op === 'link' || op.op === 'unlink') {
+        const actor = argText(args, 'actor')
+        const useCase = argText(args, 'useCase')
+        key = `link:${actor}>${useCase}`
+        title = `${actor} — ${useCase}`
+      } else if (op.op === 'add_dependency' || op.op === 'delete_dependency') {
+        const from = argText(args, 'from')
+        const to = argText(args, 'to')
+        key = `dep:${from}>${to}`
+        title = `${from} → ${to}`
+      } else {
+        const name = argText(args, 'actor') || argText(args, 'node') || argText(args, 'name')
+        key = `node:${name}`
+        title = name || (zh ? '节点' : 'Node')
+      }
+    } else if (op.op === 'set_title') {
+      key = 'title'
+      title = zh ? '标题' : 'Title'
+    } else if (op.op === 'add_message' || op.op === 'delete_message' || op.op === 'move_message' || op.op === 'set_message') {
+      const indexNo = typeof args.index === 'number' ? args.index : typeof args.after === 'number' ? args.after : 0
+      const label = argText(args, 'label') || argText(args, 'expect_label') || argText(args, 'new_label')
+      key = indexNo ? `message:${indexNo}` : `message:${argText(args, 'from')}>${argText(args, 'to')}:${label}`
+      title = label || (indexNo ? (zh ? `消息 ${indexNo}` : `Message ${indexNo}`) : (zh ? '消息' : 'Message'))
+    } else {
+      const name = argText(args, 'participant') || argText(args, 'name')
+      key = `participant:${name}`
+      title = name || (zh ? '参与者' : 'Participant')
+    }
+    const found = index.get(key)
+    if (found) found.ops.push(op)
+    else {
+      const group = { key, title, ops: [op] }
+      index.set(key, group)
+      groups.push(group)
+    }
+  }
+  return groups
 }
 
 /** Positions are kept only when the node set is unchanged; otherwise the flow is laid out again. */
