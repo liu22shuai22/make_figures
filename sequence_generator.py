@@ -30,8 +30,6 @@ from er_generator import (
 MAX_PARTICIPANTS = 12
 MAX_MESSAGES = 36
 MAX_LABEL = 24
-SEQ_LINE_WIDTH = er.LINE_W
-SEQ_TEXT_SIZE = er.FONT_SIZE
 
 MESSAGE_TYPES = {"sync", "async", "return"}
 
@@ -283,42 +281,91 @@ def layout_sequence(model, positions=None):
     messages = model["messages"]
     heads = [_participant_head_size(p) for p in participants]
 
+    # Keep each caption in a single gap, even for calls spanning multiple lifelines.
+    captions = []
+    glyphs = {}
+    for message in messages:
+        label = message["label"]
+        for char in label:
+            if char not in glyphs:
+                glyphs[char] = er.tw(char)
+        remaining = sum(glyphs[char] for char in label)
+        lines = [""]
+        width = 0
+        for char in label:
+            target = remaining / max(1, math.ceil(remaining / 2.35))
+            if lines[-1] and (width + glyphs[char] > 2.35 or
+                              (remaining > 2.35 and width + glyphs[char] / 2 > target + 1e-8)):
+                remaining -= width
+                lines.append("")
+                width = 0
+            lines[-1] += char
+            width += glyphs[char]
+        height = max(0.26, len(lines) * er.FONT_SIZE * 1.35 / 72)
+        captions.append(("\n".join(lines), max(map(er.tw, lines)) + 0.1, height))
+
+    self_space = {}
+    for message, (_, width, _) in zip(messages, captions):
+        src = message["from"]
+        if src == message["to"]:
+            self_space[src] = max(self_space.get(src, 1.05), width + 0.36)
+    self_side = {}
     if positions:
-        xs = [positions[participant["name"]][0] for participant in participants]
+        xs = [positions[p["name"]][0] for p in participants]
+        for src, need in self_space.items():
+            # Respect the physical order after a drag, including reversed columns.
+            choices = []
+            for sign in (1, -1):
+                gap = min((sign * (x - xs[src]) for x in xs if sign * (x - xs[src]) > 0), default=None)
+                choices.append((gap is not None and gap < need, gap is None, -(gap or 0), -sign))
+            self_side[src] = -min(choices)[-1]
     else:
-        gap = 0.55
-        xs = []
-        cursor = 0.0
-        for index, (w, _) in enumerate(heads):
-            if index:
-                prev_w = heads[index - 1][0]
-                cursor += prev_w / 2 + gap + w / 2
-                # widen if neighboring message labels need space
-                cursor = max(cursor, xs[-1] + max(prev_w / 2 + gap + w / 2, 1.35))
-            xs.append(cursor)
-
-        # Expand spacing based on message label widths spanning between participants
-        for message in messages:
-            a, b = message["from"], message["to"]
-            if a == b:
+        gaps = [max(1.35, (a[0] + b[0]) / 2 + 0.55) for a, b in zip(heads, heads[1:])]
+        spans = []
+        for message, (_, width, _) in zip(messages, captions):
+            left, right = sorted((message["from"], message["to"]))
+            if left == right:
                 continue
-            left, right = sorted((a, b))
-            need = er.tw(message["label"]) + 0.55
-            span = xs[right] - xs[left]
-            if span < need:
-                delta = need - span
-                for i in range(right, len(xs)):
-                    xs[i] += delta
+            spans.append((right - left, left, right, width + 0.36))
+        for _, left, right, need in sorted(spans):
+            slot = max(range(left, right), key=lambda i: (gaps[i], -abs(2 * i + 1 - left - right)))
+            gaps[slot] = max(gaps[slot], need)
+        for src, need in sorted(self_space.items(), key=lambda item: -item[1]):
+            slots = [i for i in (src, src - 1) if 0 <= i < len(gaps)]
+            if not slots:
+                self_side[src] = 1
+                continue
+            slot = min(slots, key=lambda i: max(0, need - gaps[i]))
+            self_side[src] = 1 if slot == src else -1
+            gaps[slot] = max(gaps[slot], need)
+        xs = [0.0]
+        for gap in gaps:
+            xs.append(xs[-1] + gap)
 
-    title_h = 0.42
     max_h = max(h for _, h in heads)
-    head_bottom = title_h + max_h + 0.2
-    # 对象框与小人共用竖直中心，生命线仍从最高头槽底边起
+    head_bottom = 0.62 + max_h
     head_cy = head_bottom - max_h / 2
-    step = 0.52
-    y0_msg = head_bottom + 0.35
-    message_ys = [y0_msg + i * step for i in range(len(messages))]
-    life_end = (message_ys[-1] if message_ys else y0_msg) + 0.55
+    message_ys, label_boxes = [], []
+    cursor = head_bottom
+    for message, (_, width, height) in zip(messages, captions):
+        src, dst = message["from"], message["to"]
+        self_call = src == dst
+        if self_call:
+            cx = xs[src] + self_side[src] * max(0.35, 0.18 + width / 2)
+        else:
+            left, right = sorted((xs[src], xs[dst]))
+            stops = sorted(x for x in xs if left <= x <= right)
+            mid = (left + right) / 2
+            inset = width / 2 + 0.16
+            centers = [min(b - inset, max(a + inset, mid))
+                       for a, b in zip(stops, stops[1:]) if b - a >= 2 * inset]
+            cx = min(centers, key=lambda x: abs(x - mid), default=mid)
+        top = cursor + 0.14
+        y = top + height + 0.06 + (0.08 if self_call else 0)
+        message_ys.append(y)
+        label_boxes.append((cx, top + height / 2, width, height))
+        cursor = y + (0.16 if self_call else 0)
+    life_end = cursor + 0.55
 
     # Simple activation segments: while a sync call is outstanding to a participant
     activations = []  # (participant_index, y_start, y_end)
@@ -338,25 +385,19 @@ def layout_sequence(model, positions=None):
             if life_end - start >= 0.18:
                 activations.append((participant_index, start, life_end - 0.15))
 
-    label_boxes = []
-    for index, message in enumerate(messages):
-        y = message_ys[index]
-        src, dst = message["from"], message["to"]
-        lw = er.tw(message["label"]) + 0.1
-        lh = 0.26
-        if src == dst:
-            cx = xs[src] + 0.55
-        else:
-            cx = (xs[src] + xs[dst]) / 2
-        label_boxes.append((cx, y - 0.16, lw, lh))
-
     pad = 0.45
-    x_min = min(x - w / 2 for x, (w, _) in zip(xs, heads)) - pad
+    loop_ends = {src: xs[src] + sign * 0.7 for src, sign in self_side.items()}
+    x_min = min([x - w / 2 for x, (w, _) in zip(xs, heads)] + list(loop_ends.values())
+                + [cx - width / 2 for cx, _, width, _ in label_boxes]) - pad
     x_max = max(
         [x + w / 2 for x, (w, _) in zip(xs, heads)]
-        + [xs[m["from"]] + 1.1 for m in messages if m["from"] == m["to"]]
+        + list(loop_ends.values())
         + [cx + lw / 2 for cx, _, lw, _ in label_boxes]
     ) + pad
+    title_width = er.tw(model["title"]) * (er.FONT_SIZE + 1) / er.FONT_SIZE + 2 * pad
+    extra = max(0, title_width - (x_max - x_min)) / 2
+    x_min -= extra
+    x_max += extra
     y_min = 0.0
     y_max = life_end + pad
 
@@ -407,6 +448,8 @@ def layout_sequence(model, positions=None):
         "life_end": life_end,
         "activations": activations,
         "label_boxes": label_boxes,
+        "loop_ends": loop_ends,
+        "captions": [text for text, _, _ in captions],
         "bounds": (x_min, y_min, x_max, y_max),
         "title_y": 0.2,
         "sequenceQuality": {
@@ -418,7 +461,7 @@ def layout_sequence(model, positions=None):
     }
 
 
-def _draw_arrow(ax, x0, y0, x1, y1, *, dashed=False, open_head=False, lw=SEQ_LINE_WIDTH):
+def _draw_arrow(ax, x0, y0, x1, y1, *, dashed=False, open_head=False, lw=er.LINE_W):
     style = (0, (3, 2)) if dashed else "solid"
     ax.plot([x0, x1], [y0, y1], color="black", lw=lw, linestyle=style, zorder=3,
             solid_capstyle="round")
@@ -450,7 +493,7 @@ def _draw_actor_head(ax, cx, cy, w, h, name, lw):
     ax.plot([cx - 0.15, cx + 0.15], [neck + 0.07, neck + 0.07], color="black", lw=lw, zorder=5)
     ax.plot([cx, cx - 0.11], [hip, foot], color="black", lw=lw, zorder=5)
     ax.plot([cx, cx + 0.11], [hip, foot], color="black", lw=lw, zorder=5)
-    ax.text(cx, label_y, name, fontproperties=er.FP, fontsize=SEQ_TEXT_SIZE,
+    ax.text(cx, label_y, name, fontproperties=er.FP, fontsize=er.FONT_SIZE,
             ha="center", va="top", zorder=6)
 
 
@@ -468,14 +511,13 @@ def draw_sequence(model, scene, out, image_format="png", canvas_ratio=None):
     ax.set_xlim(x0, x0 + Wd)
     ax.set_ylim(y0 + Hd, y0)
     ax.axis("off")
-    lw = SEQ_LINE_WIDTH
+    lw = er.LINE_W
 
     ax.text((x0 + x0 + Wd) / 2, scene["title_y"], model["title"], fontproperties=er.FP,
-            fontsize=SEQ_TEXT_SIZE + 1, ha="center", va="center", zorder=1)
+            fontsize=er.FONT_SIZE + 1, ha="center", va="center", zorder=1)
 
     xs = scene["xs"]
     heads = scene["heads"]
-    head_bottom = scene["head_bottom"]
     head_cy = scene["head_cy"]
     life_end = scene["life_end"]
 
@@ -491,9 +533,9 @@ def draw_sequence(model, scene, out, image_format="png", canvas_ratio=None):
                 boxstyle="round,pad=0.02,rounding_size=0.04",
                 fc="white", ec="black", lw=lw, zorder=5,
             ))
-            ax.text(cx, cy, participant["name"], fontproperties=er.FP, fontsize=SEQ_TEXT_SIZE,
+            ax.text(cx, cy, participant["name"], fontproperties=er.FP, fontsize=er.FONT_SIZE,
                     ha="center", va="center", zorder=6)
-        ax.plot([cx, cx], [head_bottom + 0.02, life_end], color="black", lw=lw,
+        ax.plot([cx, cx], [cy + h / 2 + 0.02, life_end], color="black", lw=lw,
                 linestyle=(0, (2, 2)), zorder=1)
 
     for participant_index, y_start, y_end in scene["activations"]:
@@ -509,14 +551,11 @@ def draw_sequence(model, scene, out, image_format="png", canvas_ratio=None):
         dashed = message["type"] == "return"
         open_head = message["type"] == "async"
         if src == dst:
-            x1 = x_src + 0.7
-            ax.plot([x_src, x1, x1, x_src + 0.02], [y - 0.08, y - 0.08, y + 0.16, y + 0.16],
+            x1 = scene["loop_ends"][src]
+            ax.plot([x_src, x1, x1], [y - 0.08, y - 0.08, y + 0.16],
                     color="black", lw=lw, linestyle=(0, (3, 2)) if dashed else "solid", zorder=3)
-            _draw_arrow(ax, x1, y + 0.16, x_src + 0.02, y + 0.16, dashed=False, open_head=open_head, lw=lw)
-            lx, ly, _, _ = scene["label_boxes"][index]
-            ax.text(lx, ly, message["label"], fontproperties=er.FP, fontsize=SEQ_TEXT_SIZE - 1,
-                    ha="center", va="center", zorder=6,
-                    bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.92))
+            tip = x_src + math.copysign(0.02, x1 - x_src)
+            _draw_arrow(ax, x1, y + 0.16, tip, y + 0.16, dashed=dashed, open_head=open_head, lw=lw)
         else:
             # stop short of activation bar
             inset = 0.07
@@ -525,12 +564,12 @@ def draw_sequence(model, scene, out, image_format="png", canvas_ratio=None):
             else:
                 x0a, x1a = x_src - inset, x_dst + inset
             _draw_arrow(ax, x0a, y, x1a, y, dashed=dashed, open_head=open_head, lw=lw)
-            lx, ly, _, _ = scene["label_boxes"][index]
-            ax.text(lx, ly, message["label"], fontproperties=er.FP, fontsize=SEQ_TEXT_SIZE - 1,
-                    ha="center", va="center", zorder=6,
-                    bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.92))
+        lx, ly, _, _ = scene["label_boxes"][index]
+        ax.text(lx, ly, scene["captions"][index], fontproperties=er.FP, fontsize=er.FONT_SIZE - 1,
+                ha="center", va="center", zorder=6,
+                bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.92))
 
-    fig.savefig(out, format=image_format, dpi=render_dpi, facecolor="white")
+    er.save_interaction_figure(fig, out, image_format, render_dpi)
     plt.close(fig)
     print("已生成", out, "(%.2f x %.2f 英寸)" % (Wd, Hd))
 
@@ -545,18 +584,18 @@ def draw_sequence(model, scene, out, image_format="png", canvas_ratio=None):
             "height": float(h),
         })
 
-    # 消息行拖拽命中区：以消息 y 为中心，覆盖标签宽度（便于上下重排）
+    # 拖拽命中区从标签顶部延伸到消息线。
     message_handles = []
     for index, message in enumerate(model["messages"]):
-        cx, _, lw, _ = scene["label_boxes"][index]
+        cx, cy, lw, lh = scene["label_boxes"][index]
         label = (message.get("label") or "").strip() or f"消息{index + 1}"
         message_handles.append({
             "index": index,
             "name": label,
             "x": float(cx),
-            "y": float(scene["message_ys"][index]),
+            "y": float((cy - lh / 2 + scene["message_ys"][index]) / 2),
             "width": float(max(lw, 0.9)),
-            "height": 0.4,
+            "height": max(0.4, scene["message_ys"][index] - cy + lh / 2),
         })
 
     return {

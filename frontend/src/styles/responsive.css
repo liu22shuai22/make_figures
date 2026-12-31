@@ -272,6 +272,13 @@
   }
 }
 
+/* On short, narrow viewports the wrapped toolbar can cover the export controls. */
+@media (max-width: 640px) and (max-height: 540px) {
+  .topbar {
+    position: static;
+  }
+}
+
 @media (max-width: 640px) {
   /* 超窄屏仍保留「进入工作台」，只压缩尺寸 */
   .welcome-top .top-go {

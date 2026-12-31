@@ -2,6 +2,7 @@ import {
   FormEvent,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -60,6 +61,71 @@ function clampAssistPos(right: number, bottom: number): AssistPos {
     right: Math.min(Math.max(right, 8), maxRight),
     bottom: Math.min(Math.max(bottom, 8), maxBottom),
   }
+}
+
+// Keep the saved position as the preferred anchor. The preview footer can
+// move when a draft loads, the viewport changes or a notice disappears.
+function useDownloadClearance(workbench: boolean, pos: AssistPos | null, open: boolean) {
+  const fab = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const button = fab.current
+    const shell = button?.parentElement
+    if (!workbench || !button || !shell) return
+    let shift = 0
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const rect = button.getBoundingClientRect()
+      // Workbench routes stay mounted under hidden parents.
+      const footer = Array.from(document.querySelectorAll('.preview-foot.has-result .foot-actions'))
+        .find(actions => actions.getClientRects().length > 0)?.getBoundingClientRect()
+      const gap = 10
+      const top = rect.top - shift
+      const bottom = rect.bottom - shift
+      let next = 0
+      if (footer && footer.bottom > 0 && footer.top < window.innerHeight &&
+          rect.right > footer.left - gap && rect.left < footer.right + gap &&
+          bottom > footer.top - gap && top < footer.bottom + gap) {
+        const above = footer.top - gap - bottom
+        const below = footer.bottom + gap - top
+        next = top + above >= 8 ? above : below
+        if (bottom + next > window.innerHeight - 8) next = 0
+      }
+      if (shift !== next) {
+        shift = next
+        shell.style.translate = `0 ${shift}px`
+      }
+    }
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    const observer = new ResizeObserver(schedule)
+    observer.observe(button)
+    // The flow workbench loads lazily after the assistant has mounted.
+    const observePanels = () => {
+      document.querySelectorAll('main.workspace, .panel.preview').forEach(node => observer.observe(node))
+      schedule()
+    }
+    const mountObserver = new MutationObserver(records => {
+      if (records.some(record => Array.from(record.addedNodes).some(node =>
+        node instanceof Element && (node.matches('.panel.preview, .preview-foot') ||
+          node.querySelector('.panel.preview, .preview-foot'))))) observePanels()
+    })
+    mountObserver.observe(document.body, { childList: true, subtree: true })
+    observePanels()
+    window.addEventListener('resize', schedule)
+    window.addEventListener('scroll', schedule, true)
+    update()
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      mountObserver.disconnect()
+      window.removeEventListener('resize', schedule)
+      window.removeEventListener('scroll', schedule, true)
+      shell.style.removeProperty('translate')
+    }
+  }, [workbench, pos, open])
+  return fab
 }
 
 interface AiAssistantProps {
@@ -565,6 +631,7 @@ export default function AiAssistant({
     typeof window === 'undefined' ? null : readAssistPos(),
   )
   const [quickOpen, setQuickOpen] = useState(true)
+  const fabRef = useDownloadClearance(variant === 'workbench', pos, open)
   useEffect(() => {
     if (messages.length > 2) setQuickOpen(false)
   }, [messages.length])
@@ -2043,6 +2110,7 @@ export default function AiAssistant({
       <button
         type="button"
         className="ai-assist-fab"
+        ref={fabRef}
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={open ? a.closeAria : a.openAria}

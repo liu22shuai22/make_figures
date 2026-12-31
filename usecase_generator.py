@@ -779,9 +779,9 @@ def _finish_usecase_scene(model, scene, label_positions=None, *, short_labels_fi
         for i, point in (label_positions or {}).items()
     }
     labels = []
-    actor_shapes = [(*box, "e", index) for index, *box in actor_boxes] if pinned_labels else []
+    label_obstacles = shapes + [(*box, "e", index) for index, *box in actor_boxes]
     for label in pinned_labels.values():
-        if _dependency_label_score(label, occupied, shapes + actor_shapes, labels):
+        if _dependency_label_score(label, occupied, label_obstacles, labels):
             raise SpecError("标签与图形、连线或其他标签重叠，请拖到附近空白处")
         labels.append(label)
     label_conflicts = 0
@@ -797,7 +797,7 @@ def _finish_usecase_scene(model, scene, label_positions=None, *, short_labels_fi
         if index in pinned_labels:
             dep["label"] = pinned_labels[index]
             continue
-        label, score = _choose_dependency_label(dep["kind"], dep["points"], occupied, shapes, labels,
+        label, score = _choose_dependency_label(dep["kind"], dep["points"], occupied, label_obstacles, labels,
                                                 wider=short_labels_first)
         dep["label"] = label
         labels.append(label)
@@ -1409,6 +1409,111 @@ def _finalize_automatic_usecase(model, scene):
                     trial = (_compress_usecase_candidate(model, routed, deadline=deadline)
                              if USECASE_SAFE_COMPRESSION else routed)
                 scene = trial
+    scene = _shorten_usecase_routes(model, scene, deadline)
+    if not model["dependencies"] or time.monotonic() >= deadline:
+        return scene
+
+    # Tight columns can force a label past its arrow or next to an unrelated line.
+    # Compare modest stretches with the compact scene, keeping geometry first.
+    def readability(candidate):
+        rank = _finish_usecase_scene(model, candidate, short_labels_first=True)
+        penalty = 0.0
+        for dep in candidate["dep_paths"]:
+            if "label" not in dep:
+                continue
+            cx, cy, width, height = dep["label"]
+            distances = []
+            for x0, y0, x1, y1 in er._path_segments(dep["points"]):
+                dx, dy = x1 - x0, y1 - y0
+                length = math.hypot(dx, dy)
+                if length < 1e-8:
+                    continue
+                normal = (abs(dy) * width + abs(dx) * height) / (2 * length)
+                distance = abs((cx - x0) * dy - (cy - y0) * dx) / length
+                along = ((cx - x0) * dx + (cy - y0) * dy) / length
+                distances.append(max(0, distance - normal - 0.06) + abs(along - length / 2) * 0.25)
+            penalty += min(distances, default=0)
+        return (*rank[:5], penalty + rank[-1] * 0.012)
+
+    best = readability(scene)
+
+    def consider(candidate):
+        nonlocal scene, best
+        sx, _, sw, _ = candidate["system"]
+        boxes = [(*box, "e", index) for index, *box in candidate["actors"]]
+        if any(er.boxes_overlap(box, other, gap=0.1)
+               for i, box in enumerate(boxes) for other in boxes[:i]):
+            return
+        if any(x + w / 2 > sx and x - w / 2 < sx + sw for x, _, w, *_ in boxes):
+            return
+        for link, path in zip(model["links"], candidate["paths"]):
+            others = [box for box in boxes if box[-1] != link["actor"]]
+            if er._route_box_hits(er._path_segments(path), others, None, None, exact=True):
+                return
+        score = readability(candidate)
+        if score < best and all(a <= b for a, b in zip(score[:4], best[:4])):
+            scene, best = candidate, score
+
+    positions = _usecase_positions_from_scene(model, scene)
+    for scale_x, scale_y in ((1, 1), (1.12, 1), (1, 1.15), (1.22, 1.12), (1.32, 1.18)):
+        if time.monotonic() >= deadline:
+            break
+        moved = {name: (x * scale_x, y * scale_y) for name, (x, y) in positions.items()}
+        trial = _usecase_candidate(model, moved, route=False)
+        sx, _, sw, _ = trial["system"]
+        for index, x, y, w, _ in trial["actors"]:
+            edge = sx - w / 2 - 0.65 if x < sx else sx + sw + w / 2 + 0.65
+            moved[model["actors"][index]["name"]] = (edge, y)
+        consider(trial)
+        consider(_usecase_candidate(model, moved, route=False))
+
+    # One crowded side need not prevent the other actors from moving closer.
+    for index, x, y, w, _ in scene["actors"]:
+        sx, _, sw, _ = scene["system"]
+        edge = sx - w / 2 - 0.65 if x < sx else sx + sw + w / 2 + 0.65
+        if abs(edge - x) < 0.05 or abs(edge - sx - sw / 2) >= abs(x - sx - sw / 2):
+            continue
+        moved = _usecase_positions_from_scene(model, scene)
+        linked_y = [scene["use_cases"][link["use_case"]][1] for link in model["links"]
+                    if link["actor"] == index]
+        center = sum(linked_y) / len(linked_y) if linked_y else y
+        for target in (edge, (edge + x) / 2):
+            for height in dict.fromkeys((y, center, (center + y) / 2)):
+                if time.monotonic() >= deadline:
+                    return scene
+                moved[model["actors"][index]["name"]] = (target, height)
+                consider(_usecase_candidate(model, moved, route=False))
+    return scene
+
+
+def _shorten_usecase_routes(model, scene, deadline):
+    """Recheck individual detours after all nodes and neighbouring routes have settled."""
+    rank = _finish_usecase_scene(model, scene, short_labels_first=True)
+    if not rank[4] or time.monotonic() >= deadline:
+        return scene
+    for key in ("paths", "dep_paths"):
+        for i, route in enumerate(scene[key]):
+            if time.monotonic() >= deadline:
+                return scene
+            path = route if key == "paths" else route["points"]
+            if len(path) <= 2:
+                continue
+            if key == "paths":
+                target = scene["use_cases"][model["links"][i]["use_case"]]
+                direct = [path[0], _ellipse_edge(*target, *path[0])]
+            else:
+                dep = model["dependencies"][i]
+                source, target = (scene["use_cases"][dep[end]] for end in ("from", "to"))
+                direct = [_ellipse_edge(*source, *target[:2]), _ellipse_edge(*target, *source[:2])]
+            # Label placement mutates dependency records. Keep rejected trials isolated.
+            trial = dict(scene, paths=list(scene["paths"]), dep_paths=[dict(d) for d in scene["dep_paths"]])
+            if key == "paths":
+                trial[key][i] = direct
+            else:
+                trial[key][i]["points"] = direct
+            candidate = _finish_usecase_scene(model, trial, short_labels_first=True)
+            if all(a <= b for a, b in zip(candidate[:4], rank[:4])) and candidate < rank:
+                scene, rank = trial, candidate
     return scene
 
 
@@ -1922,22 +2027,27 @@ def _choose_dependency_label(kind, path, occupied, shapes, placed, *, wider=Fals
     best, best_score = None, math.inf
     segments = sorted(er._path_segments(path), key=lambda line: -math.dist(line[:2], line[2:]))
     fractions = (0.5, 0.35, 0.65, 0.2, 0.8)
-    offsets = (-0.16, 0.16, -0.24, 0.24, -0.36, 0.36, -0.48, 0.48, -0.62, 0.62)
     if wider:
         fractions += (0.1, 0.9)
-        offsets += (-0.75, 0.75, -0.86, 0.86)
+    candidates = []
     for x0, y0, x1, y1 in segments[:3]:
         dx, dy = x1 - x0, y1 - y0
         length = math.hypot(dx, dy)
+        if length < 1e-8:
+            continue
         nx, ny = -dy / length, dx / length
-        for fraction in fractions:
-            for offset in offsets:
-                box = (x0 + dx * fraction + nx * offset, y0 + dy * fraction + ny * offset, width, height)
-                score = _dependency_label_score(box, occupied, shapes, placed)
-                if score == 0:
-                    return box, 0
-                if score < best_score:
-                    best, best_score = box, score
+        clearance = (abs(nx) * width + abs(ny) * height) / 2
+        candidates.append((x0, y0, dx, dy, nx, ny, clearance))
+    for gap in ((0.045, 0.12, 0.24, 0.40, 0.56, 0.72) if wider else (0.045, 0.12, 0.24, 0.40)):
+        for x0, y0, dx, dy, nx, ny, clearance in candidates:
+            for fraction in fractions:
+                for offset in (-clearance - gap, clearance + gap):
+                    box = (x0 + dx * fraction + nx * offset, y0 + dy * fraction + ny * offset, width, height)
+                    score = _dependency_label_score(box, occupied, shapes, placed)
+                    if score == 0:
+                        return box, 0
+                    if score < best_score:
+                        best, best_score = box, score
     if best is None:
         best = (*path[0], width, height)
     return best, best_score
@@ -2029,7 +2139,7 @@ def draw_usecase(model, scene, out, image_format="png", canvas_ratio=None):
     for actor_i, cx, cy, w, h in scene["actors"]:
         _draw_stick_actor(ax, cx, cy, model["actors"][actor_i]["name"])
 
-    fig.savefig(out, format=image_format, dpi=render_dpi, facecolor="white")
+    er.save_interaction_figure(fig, out, image_format, render_dpi)
     plt.close(fig)
     print("已生成", out, "(%.2f x %.2f 英寸)" % (Wd, Hd))
 

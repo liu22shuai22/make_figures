@@ -101,6 +101,7 @@ function FlowDiagram({
   positionsById,
   onPositionsChange,
   adjusting,
+  zoomed,
 }: {
   flow: FlowSpec
   svgRef: RefObject<SVGSVGElement>
@@ -110,6 +111,7 @@ function FlowDiagram({
   positionsById?: FlowPositions
   onPositionsChange: (positions: FlowPositions) => void
   adjusting: boolean
+  zoomed: boolean
 }) {
   const { app } = useLocale()
   type DragState = { id: string; originX: number; originY: number; pointerId: number; grabX: number; grabY: number }
@@ -117,6 +119,7 @@ function FlowDiagram({
   const [layoutError, setLayoutError] = useState(false)
   const [dragId, setDragId] = useState<string | null>(null)
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 })
+  const [editFrame, setEditFrame] = useState<FlowLayout['bounds']>()
   const dragRef = useRef<DragState | null>(null)
   const skipWorkerRef = useRef(false)
   const positionsKey = positionsById ? JSON.stringify(positionsById) : ''
@@ -156,6 +159,8 @@ function FlowDiagram({
 
   const layout = result?.layout ?? { nodes: [], edges: [], bounds: { xmin: -80, ymin: 0, width: 160, height: 80 } }
   const strokeWidth = style.lineWidth * 96 / 72
+  // Keep arrowheads legible on fine lines and compact on heavy lines.
+  const arrowSize = Math.min(10, Math.max(7, 6 + strokeWidth * 1.5))
   let { xmin, ymin, width, height } = layout.bounds
   const titleWidth = textWidth(flow.title, style.fontSize + 4) + 64
   if (titleWidth > width) {
@@ -173,6 +178,13 @@ function FlowDiagram({
     ymin -= (height - naturalHeight) / 2
   }
   const fontFamily = FONT_CSS[style.font] || FONT_CSS.simsun
+  const bounds = { xmin, ymin, width, height }
+  // Freeze the screen transform during editing. Rerouting can change the
+  // content bounds even when only one node moved.
+  const frame = adjusting && editFrame ? editFrame : bounds
+  useEffect(() => {
+    setEditFrame(undefined)
+  }, [adjusting, zoomed, ratio, style.fontSize, flow.nodes, flow.edges, flow.title])
 
   function clientToSvg(event: ReactPointerEvent<SVGGElement>) {
     const svg = svgRef.current
@@ -223,6 +235,7 @@ function FlowDiagram({
     const nextX = point.x - active.grabX
     const nextY = point.y - active.grabY
     if (Math.hypot(nextX - active.originX, nextY - active.originY) < 2) return
+    setEditFrame(frame)
     const base: FlowPositions = Object.fromEntries(result.layout.nodes.map(node => [node.id, { x: node.x, y: node.y }]))
     base[active.id] = { x: nextX, y: nextY }
     const nextLayout = layoutFlowFixed(flow, style.fontSize, base)
@@ -240,18 +253,25 @@ function FlowDiagram({
         xmlns="http://www.w3.org/2000/svg"
         ref={svgRef}
         data-layout-ready={ready ? 'true' : 'false'}
-        className="preview-image flow-preview-svg"
-        style={{ maxHeight: 'none' }}
+        className={strokeWidth < 1.35 ? 'preview-image flow-preview-svg thin-strokes' : 'preview-image flow-preview-svg'}
+        style={{
+          // Size the screen viewport independently of the exported SVG dimensions.
+          width: zoomed ? `max(100%, ${frame.width * 1.5}px)` : `min(100cqw, ${100 * frame.width / frame.height}cqh)`,
+          aspectRatio: `${frame.width} / ${frame.height}`,
+          overflow: adjusting ? 'visible' : undefined,
+        }}
         width={width}
         height={height}
-        viewBox={`${xmin} ${ymin} ${width} ${height}`}
+        viewBox={`${frame.xmin} ${frame.ymin} ${frame.width} ${frame.height}`}
+        data-export-view-box={`${xmin} ${ymin} ${width} ${height}`}
         fontFamily={fontFamily}
         data-testid="flow-preview-svg"
       >
         <rect x={xmin} y={ymin} width={width} height={height} fill="#fff" />
         <title>{flow.title}</title>
         <defs>
-          <marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+          <marker id="flow-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse"
+            markerWidth={arrowSize} markerHeight={arrowSize} orient="auto">
             <path d="M0 0L10 5L0 10Z" fill="currentColor" />
           </marker>
         </defs>
@@ -288,7 +308,11 @@ function FlowDiagram({
                 <rect x={-node.width / 2} y={-node.height / 2} width={node.width} height={node.height}
                   rx={data.type === 'process' ? 2 : node.height / 2} fill="#fff" stroke="currentColor" strokeWidth={strokeWidth} />
               )}
-              <text textAnchor="middle" dominantBaseline="central" fontSize={style.fontSize}>{data.label}</text>
+              <text textAnchor="middle" dominantBaseline="central" fontSize={style.fontSize}>
+                {node.lines?.map((line, index, lines) => (
+                  <tspan key={index} x={0} y={(index - (lines.length - 1) / 2) * style.fontSize * 1.25}>{line}</tspan>
+                )) ?? data.label}
+              </text>
             </g>
           )
         })}
@@ -297,7 +321,11 @@ function FlowDiagram({
           return (
             <g key={edge.index}>
               <rect x={label.x - label.width / 2} y={label.y - label.height / 2} width={label.width} height={label.height} fill="#fff" />
-              <text x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central" fontSize={style.fontSize}>{flow.edges[edge.index].label}</text>
+              <text textAnchor="middle" dominantBaseline="central" fontSize={style.fontSize}>
+                {(edge.lines ?? [flow.edges[edge.index].label]).map((line, index, lines) => (
+                  <tspan key={index} x={label.x} y={label.y + (index - (lines.length - 1) / 2) * style.fontSize * 1.25}>{line}</tspan>
+                ))}
+              </text>
             </g>
           )
         })}
@@ -355,6 +383,7 @@ export default function FlowWorkbench({
   const [activeChannel, setActiveChannel] = useState<ProviderPublic | null>(null)
   const [positionsById, setPositionsById] = useState<FlowPositions | undefined>(() => savedDraft?.positionsById)
   const [adjusting, setAdjusting] = useState(false)
+  const [zoomed, setZoomed] = useState(false)
   const svgRef = useRef<SVGSVGElement>(null!)
   const fileInput = useRef<HTMLInputElement>(null!)
   const abortRef = useRef<AbortController | null>(null)
@@ -615,7 +644,23 @@ export default function FlowWorkbench({
   async function download(target: ImageFormat = format) {
     if (!svgRef.current || emptyDraft || svgRef.current.dataset.layoutReady !== 'true') return
     const name = (flow.title.trim() || (t.flow.flowchart)).replace(/[\\/:*?"<>|]+/g, '_')
-    const blob = new Blob([new XMLSerializer().serializeToString(svgRef.current)], {
+    // Preview styles live in the page stylesheet. Export the original stroke
+    // attributes and render PNG at its final resolution in a single pass.
+    const svg = svgRef.current.cloneNode(true) as SVGSVGElement
+    svg.removeAttribute('class')
+    svg.removeAttribute('style')
+    svg.setAttribute('viewBox', svg.dataset.exportViewBox!)
+    svg.removeAttribute('data-export-view-box')
+    svg.setAttribute('color', '#161616')
+    const { width, height } = svg.viewBox.baseVal
+    const scale = Math.min(3, 8192 / Math.max(width, height, 1))
+    const pixelWidth = Math.max(1, Math.round(width * scale))
+    const pixelHeight = Math.max(1, Math.round(height * scale))
+    if (target === 'png') {
+      svg.setAttribute('width', String(pixelWidth))
+      svg.setAttribute('height', String(pixelHeight))
+    }
+    const blob = new Blob([new XMLSerializer().serializeToString(svg)], {
       type: 'image/svg+xml;charset=utf-8',
     })
     if (target === 'svg') {
@@ -628,9 +673,8 @@ export default function FlowWorkbench({
       image.src = url
       await image.decode()
       const canvas = document.createElement('canvas')
-      const scale = Math.min(2, 8192 / Math.max(image.width, image.height, 1))
-      canvas.width = Math.max(1, Math.round(image.width * scale))
-      canvas.height = Math.max(1, Math.round(image.height * scale))
+      canvas.width = pixelWidth
+      canvas.height = pixelHeight
       const context = canvas.getContext('2d')
       if (!context) throw new Error('canvas')
       context.drawImage(image, 0, 0, canvas.width, canvas.height)
@@ -1118,6 +1162,16 @@ export default function FlowWorkbench({
                   <button
                     type="button"
                     className="btn btn-sm"
+                    aria-pressed={zoomed}
+                    disabled={busy || layoutPending}
+                    onClick={() => setZoomed(current => !current)}
+                    data-testid="flow-zoom-toggle"
+                  >
+                    {zoomed ? t.preview.fitWindow : t.preview.zoomIn}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
                     disabled={busy || !positionsById}
                     onClick={() => {
                       setPositionsById(undefined)
@@ -1137,7 +1191,7 @@ export default function FlowWorkbench({
               </p>
             ) : null}
 
-            <div className={`stage${emptyDraft ? ' is-empty' : ''}${busy ? ' is-busy' : ''}`} aria-busy={busy}>
+            <div className={`stage flow-stage${emptyDraft ? ' is-empty' : zoomed ? ' is-zoomed' : ''}${busy ? ' is-busy' : ''}`} aria-busy={busy}>
               {emptyDraft ? (
                 <div className={`empty${cold ? ' is-cold' : ''}`} data-testid="preview-empty">
                   <svg className="empty-sketch" viewBox="0 0 360 132" aria-hidden="true">
@@ -1189,6 +1243,7 @@ export default function FlowWorkbench({
                     positionsById={positionsById}
                     onPositionsChange={setPositionsById}
                     adjusting={adjusting}
+                    zoomed={zoomed}
                   />
                 </div>
               )}

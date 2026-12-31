@@ -1212,6 +1212,16 @@ def layout_entity(name, attrs):
                 x0=min(xs) - 0.05, x1=max(xs) + 0.05, y0=min(ys) - 0.05, y1=max(ys) + 0.05)
 
 
+def save_interaction_figure(fig, out, image_format, dpi):
+    # At small pixel sizes some SimSun bitmap strikes render as blank glyphs
+    # in Agg. Use Matplotlib's outline renderer on this figure only.
+    if image_format == "png" and FONT_SIZE * dpi / 72 < 24:
+        from matplotlib.backend_bases import RendererBase
+        renderer = fig.canvas.get_renderer()
+        renderer.draw_text = RendererBase.draw_text.__get__(renderer)
+    fig.savefig(out, format=image_format, dpi=dpi, facecolor="white")
+
+
 def _canvas_dimensions(width, height, image_format, ratio):
     render_dpi = DPI
     if ratio is not None:

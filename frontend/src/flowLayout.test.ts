@@ -226,6 +226,96 @@ describe('flow layout geometry', () => {
 })
 
 describe('flow layout batch regression', () => {
+  it('routes a rejected approval around the amount branches and the financial merge', () => {
+    const spec = graph([
+      'start', 'process', 'decision', 'decision', 'process', 'process', 'process', 'process',
+      'process', 'process', 'decision', 'process', 'process', 'process', 'decision', 'process', 'process', 'end',
+    ], [
+      [0, 1], [1, 2], [2, 12, '驳回'], [2, 3, '批准'], [12, 1, '重新提交'],
+      [3, 4, '小额'], [3, 5, '中额'], [3, 6, '大额'], [4, 10], [5, 7], [7, 10],
+      [6, 8], [8, 9], [9, 10], [10, 12, '有误退回'], [10, 11, '正确'], [11, 13],
+      [13, 14], [14, 16, '合格'], [14, 15, '不合格'], [16, 17], [15, 14, '换货后返回质检'],
+    ])
+    const labels = '开始 提交采购单 部门主管审核 按金额分路 财务核对 采购询价 法务审查 财务核对 总经理批准 财务核对 财务核对结果 下单 修改采购单 到货 质检 换货 入库 结束'.split(' ')
+    spec.nodes.forEach((node, i) => { node.label = labels[i] })
+    const layout = layoutFlow(spec, 10.5)
+    const positions = Object.fromEntries(layout.nodes.map(({ id, x, y }) => [id, { x, y }]))
+    for (const result of [layout, layoutFlowFixed(spec, 10.5, positions)]) {
+      expect(result.edges).toHaveLength(spec.edges.length)
+      expect(flowLayoutQuality(result)).toEqual({ crossings: 0, overlaps: 0, labelConflicts: 0, nodePenetrations: 0 })
+    }
+  })
+
+  it('routes early exits outside the shorter refund and evidence retry loops', () => {
+    const spec = graph([
+      'start', 'process', 'decision', 'process', 'decision', 'process', 'decision',
+      'process', 'decision', 'process', 'decision', 'process', 'process', 'end',
+    ], [
+      [0, 1], [1, 2], [2, 3, '超期'], [3, 13], [2, 4, '在期内'], [4, 5, '缺失'],
+      [5, 4, '补交后'], [4, 6, '齐全'], [6, 7, '需退货'], [7, 8], [8, 9, '验货失败'],
+      [9, 13], [8, 10, '验货通过'], [6, 10, '无需退货'], [10, 11, '退款失败'],
+      [11, 10, '核对后'], [10, 12, '退款成功'], [12, 13],
+    ])
+    const labels = '开始 登记申请 是否在售后期内 拒绝申请 审核凭证 通知补交 是否需要退货 收货验货 验货是否通过 退回给客户 退款 重新核对账户 通知客户 结束'.split(' ')
+    spec.nodes.forEach((node, i) => { node.label = labels[i] })
+    const layout = layoutFlow(spec, 10.5)
+    const fixed = Object.fromEntries(layout.nodes.map(({ id, x, y }) => [id, { x, y }]))
+    for (const result of [layout, layoutFlowFixed(spec, 10.5, fixed)]) {
+      expect(result.edges).toHaveLength(spec.edges.length)
+      expect(flowLayoutQuality(result)).toEqual({ crossings: 0, overlaps: 0, labelConflicts: 0, nodePenetrations: 0 })
+    }
+  })
+
+  it('keeps three fulfilment chains vertical when an adjacent branch terminates early', () => {
+    const spec = graph([
+      'start', 'decision', 'process', 'end', ...Array<NodeKind>(8).fill('process'),
+      'decision', 'process', 'process', 'end',
+    ], [
+      [0, 1], [1, 2, '否'], [2, 3], [1, 4, '是'], [4, 5], [4, 6], [4, 7],
+      [5, 8], [6, 9], [7, 10], [8, 11], [9, 11], [10, 11], [11, 12],
+      [12, 13, '是'], [12, 14, '否'], [13, 15], [14, 15],
+    ])
+    const labels = '开始 库存是否充足 通知缺货 结束 备货 物流预约 财务核款 仓库拣货 确认运力 开票 复核 发货 是否签收 归档 退货退款 结束'.split(' ')
+    spec.nodes.forEach((node, i) => { node.label = labels[i] })
+    for (const size of [10.5, 18]) {
+      const result = layoutFlow(spec, size)
+      expect(result.edges).toHaveLength(spec.edges.length)
+      expect(flowLayoutQuality(result)).toEqual({ crossings: 0, overlaps: 0, labelConflicts: 0, nodePenetrations: 0 })
+      for (const index of [7, 8, 9]) {
+        const points = result.edges.find(edge => edge.index === index)!.points
+        expect(points).toHaveLength(2)
+        expect(points[0].x).toBe(points[1].x)
+      }
+    }
+  })
+
+  it('keeps three parallel branches readable across shared steps and returns', () => {
+    const extras: [number, number][][] = [
+      [[5, 10], [2, 6], [8, 3]], [[3, 7], [6, 8]], [[5, 9], [8, 4]], [[5, 10], [2, 6]],
+      [[3, 7], [4, 5], [8, 4]], [[3, 7], [4, 5], [7, 8]],
+      [[3, 7], [5, 10], [2, 7], [4, 5], [8, 4]], [[3, 5], [3, 7], [6, 10]],
+      [[3, 5], [7, 8], [4, 6], [3, 7], [8, 2]], [[3, 5], [5, 10]],
+      [[3, 5], [4, 5], [6, 10], [2, 7], [8, 2]], [[4, 6], [5, 9]],
+    ]
+    let total = 0
+    for (const links of extras) {
+      const spec = graph(['start', 'decision', ...Array<NodeKind>(10).fill('process'), 'end'], [
+        [0, 1], [1, 2], [1, 3], [1, 4], [2, 5], [3, 6], [4, 7], [5, 8], [6, 9], [7, 10],
+        [8, 11], [9, 11], [10, 11], [11, 12], ...links,
+      ])
+      const layout = layoutFlow(spec, 10.5)
+      expect(layout.edges).toHaveLength(spec.edges.length)
+      const quality = flowLayoutQuality(layout)
+      expect(quality.overlaps + quality.nodePenetrations).toBe(0)
+      expect(quality.crossings).toBeLessThanOrEqual(4)
+      const centers = Object.fromEntries(layout.nodes.map(({ id, x, y }) => [id, { x, y }]))
+      const fixed = layoutFlowFixed(spec, 10.5, centers)
+      expect(flowLayoutQuality(fixed)).toEqual(quality)
+      for (const { id, x, y } of fixed.nodes) expect({ x, y }).toEqual(centers[id])
+      total += quality.crossings
+    }
+    expect(total).toBeLessThanOrEqual(12)
+  })
   for (let seed = 1; seed <= 24; seed++) {
     it(`routes seeded branched and cyclic graph ${seed} without losing edges or crossing nodes`, () => {
       let state = seed
@@ -247,9 +337,11 @@ describe('flow layout batch regression', () => {
       expect(quality.labelConflicts).toBe(0)
       if (seed === 24) {
         console.info('maximum dense geometry', quality)
-        // Dense random graphs trade a bit more crossing/overlap for straighter business spines.
-        expect(quality.crossings).toBeLessThanOrEqual(190)
-        expect(quality.overlaps).toBeLessThanOrEqual(100)
+        expect(quality.crossings).toBeLessThanOrEqual(65)
+        expect(quality.overlaps).toBe(0)
+        const fixed = Object.fromEntries(layout.nodes.map(({ id, x, y }) => [id, { x, y }]))
+        const rerouted = layoutFlowFixed(spec, 18, fixed)
+        expect(flowLayoutQuality(rerouted)).toEqual(quality)
       }
       expect(layout.edges).toHaveLength(pairs.length)
       for (const route of layout.edges) for (let i = 1; i < route.points.length; i++) {
