@@ -1,3 +1,5 @@
+import type { BusinessModel } from './compareBusiness'
+import type { Finding, ReviewInput } from './compareReview'
 import { channelHeaders } from './channelSession'
 import { invalidateSession } from './auth'
 import { apiBase, apiUrl } from './apiBase'
@@ -21,7 +23,7 @@ import type { AppCopy } from './locales/appCopy.types'
 
 type ApiErrorKind = 'network' | 'timeout' | 'http' | 'shape' | 'cancelled'
 type RenderVariant = 'er' | 'usecase' | 'sequence'
-type GenerateKind = 'er' | 'usecase' | 'flow' | 'sequence'
+type GenerateKind = 'business' | 'er' | 'usecase' | 'flow' | 'sequence'
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind
@@ -43,6 +45,8 @@ const GENERATE_TIMEOUT_MS = 135_000
 
 function diagramLabel(c: AppCopy['client'], kind: GenerateKind): string {
   switch (kind) {
+    case 'business':
+      return c.businessModel
     case 'usecase':
       return c.diagramUc
     case 'flow':
@@ -56,6 +60,8 @@ function diagramLabel(c: AppCopy['client'], kind: GenerateKind): string {
 
 function specLabel(c: AppCopy['client'], kind: GenerateKind): string {
   switch (kind) {
+    case 'business':
+      return c.businessModel
     case 'usecase':
       return c.specUc
     case 'flow':
@@ -893,12 +899,14 @@ async function postGenerate(
   signal: AbortSignal | undefined,
   opts: {
     kind: GenerateKind
+    business?: BusinessModel
+    review?: ReviewInput
     includeReviewNotes?: boolean
   },
 ): Promise<GenerateResult> {
   const result = await postJson(
     path,
-    { text },
+    { text, business: opts.business, review: opts.review },
     {
       signal,
       token,
@@ -931,14 +939,14 @@ async function postGenerate(
  * POST /api/generate  { "text": "..." }
  * 成功返回 { "spec": {...} }，这里只取出 spec，交给 parseSpec 解析。
  */
-export async function generateSpec(text: string, token: string, signal?: AbortSignal): Promise<{ spec: unknown; acceptance?: Acceptance }> {
-  return postGenerate('/api/generate', text, token, signal, { kind: 'er' })
+export async function generateSpec(text: string, token: string, signal?: AbortSignal, business?: BusinessModel): Promise<{ spec: unknown; acceptance?: Acceptance }> {
+  return postGenerate('/api/generate', text, token, signal, { business, kind: 'er' })
 }
 
 /** POST /api/generate-usecase → { spec } */
-export async function generateUseCaseSpec(text: string, token: string, signal?: AbortSignal): Promise<{ spec: unknown; acceptance?: Acceptance; reviewNotes: string[] }> {
+export async function generateUseCaseSpec(text: string, token: string, signal?: AbortSignal, business?: BusinessModel): Promise<{ spec: unknown; acceptance?: Acceptance; reviewNotes: string[] }> {
   const result = await postGenerate('/api/generate-usecase', text, token, signal, {
-    kind: 'usecase',
+    business, kind: 'usecase',
     includeReviewNotes: true,
   })
   return { spec: result.spec, acceptance: result.acceptance, reviewNotes: result.reviewNotes ?? [] }
@@ -957,12 +965,12 @@ export async function renderUseCaseSpec(
 }
 
 /** POST /api/generate-sequence → { spec } */
-export function generateFlowSpec(text: string, token: string, signal?: AbortSignal) {
-  return postGenerate('/api/generate-flow', text, token, signal, { kind: 'flow' })
+export function generateFlowSpec(text: string, token: string, signal?: AbortSignal, business?: BusinessModel) {
+  return postGenerate('/api/generate-flow', text, token, signal, { business, kind: 'flow' })
 }
 
-export async function generateSequenceSpec(text: string, token: string, signal?: AbortSignal): Promise<{ spec: unknown; acceptance?: Acceptance }> {
-  return postGenerate('/api/generate-sequence', text, token, signal, { kind: 'sequence' })
+export async function generateSequenceSpec(text: string, token: string, signal?: AbortSignal, business?: BusinessModel): Promise<{ spec: unknown; acceptance?: Acceptance }> {
+  return postGenerate('/api/generate-sequence', text, token, signal, { business, kind: 'sequence' })
 }
 
 /** POST /api/render-sequence */
@@ -975,4 +983,22 @@ export async function renderSequenceSpec(
   signal?: AbortSignal,
 ): Promise<RenderResponse> {
   return postRender('/api/render-sequence', payload, format, ratio, token, style, signal, 'sequence')
+}
+
+
+export async function reviewComparison(text: string, review: ReviewInput, token: string, signal: AbortSignal) {
+  const { spec } = await postGenerate('/api/generate-compare-review', text, token, signal, { kind: 'business', review })
+  const findings = (spec as { findings?: Finding[] }).findings
+  if (!Array.isArray(findings)) throw new ApiError(clientCopy().generateEmptySpec(clientCopy().businessModel), 'shape')
+  return findings
+}
+
+export async function generateBusiness(text: string, token: string, signal: AbortSignal): Promise<BusinessModel> {
+  const { spec } = await postGenerate('/api/generate-business', text, token, signal, { kind: 'business' })
+  const data = spec as BusinessModel
+  if (![data.roles, data.objects, data.steps, data.branches].every(group =>
+    Array.isArray(group) && group.every(value => typeof value === 'string' && value.trim()))) {
+    throw new ApiError(clientCopy().generateEmptySpec(clientCopy().businessModel), 'shape')
+  }
+  return data
 }

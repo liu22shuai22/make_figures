@@ -28,8 +28,8 @@ py -3 scripts/audit_code_health.py
 | 前端未使用局部变量 | `npm run build`（`noUnusedLocals`） |
 | 前端未使用导出 | 慎用工具；大改前用 `npx knip`（需自行安装） |
 | 后端疑似死函数 | `pip install vulture` 后 `py -3 scripts/audit_code_health.py` 或 `vulture assistant api.py` |
-| UI 中文硬编码 | 产品文案应进 `frontend/src/locales/`；样例/演示数据可保留在组件里 |
-| 后端提示硬编码 | 助手用户可见句在 `locale_util` / 工具返回；模型 prompt 在对应 `*_generator` 或 `tools/` |
+| UI 中文硬编码 | 产品文案应进 `frontend/src/locales/`；HTTP 客户端错误走 `client` + `apiClientCopy.ts`；样例/演示数据可用 `flowLeaveSample.ts` 等 |
+| 后端提示硬编码 | 助手用户可见句在 `locale_util` / 工具返回；模型 prompt 在对应 `*_generator`、`business_model.py`、`compare_review.py` 或 `tools/` |
 
 ## 3. 不要动的硬编码
 

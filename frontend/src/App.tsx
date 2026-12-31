@@ -1,3 +1,10 @@
+import { draftPreview } from './compareDrafts'
+import { renderSpec, renderSequenceSpec, renderUseCaseSpec } from './api'
+import { toJsonSpec } from './spec'
+import { toSequenceJson } from './sequenceSpec'
+import { toUseCaseJson } from './usecaseSpec'
+import { useImperativeHandle, type Ref } from 'react'
+import type { CompareReader } from './compareDrafts'
 import type { EditDraft } from './assistantEdits'
 import { reportIsCurrent, type SkillReport } from './assistantReview'
 import { type Acceptance, type LayoutQuality } from './generationFeedback'
@@ -69,6 +76,7 @@ interface AppProps {
   /** 欢迎页传来的一次性指令：聚焦描述框，或载入选课样例 */
   command?: WorkbenchCommand | null
   selectedKind?: { kind: DiagramKind; nonce: number }
+  compareReader: Ref<CompareReader>
   onOpenCompare: () => void
   onDiagramKindChange?: (kind: DiagramKind) => void
   onFlow?: () => void
@@ -86,7 +94,7 @@ interface AppProps {
   onPapers?: () => void
 }
 
-export default function App({ command, selectedKind, onOpenCompare, onDiagramKindChange, onFlow, onHome, onUsage, onLogin, username, token, active = true, onOpenApiPlatform, onAssistantDraft, onReview, onPapers }: AppProps) {
+export default function App({ compareReader, command, selectedKind, onOpenCompare, onDiagramKindChange, onFlow, onHome, onUsage, onLogin, username, token, active = true, onOpenApiPlatform, onAssistantDraft, onReview, onPapers }: AppProps) {
   const { app: t } = useLocale()
   const [acceptances, setAcceptances] = useState<Partial<Record<DiagramKind, { acceptance: Acceptance; report: SkillReport }>>>({})
   const [layoutFeedback, setLayoutFeedback] = useState<Partial<Record<DiagramKind, LayoutQuality>>>({})
@@ -288,6 +296,15 @@ export default function App({ command, selectedKind, onOpenCompare, onDiagramKin
     () => signatureOfSequence(seqSpec, savedSeqPositions),
     [seqSpec, savedSeqPositions],
   )
+  useImperativeHandle(compareReader, () => () => ({
+    er: emptyErDraft ? undefined : draftPreview(spec.title, draftSignature, resultByKind.er, erIssues,
+      (key, signal) => renderSpec(toJsonSpec(spec, savedPositions, savedRelationPositions,
+        attributePoints(spec, attributePositionsById)), 'png', ratio, key, renderStyle, signal)),
+    usecase: emptyUcDraft ? undefined : draftPreview(ucSpec.title || ucSpec.system, ucDraftSignature, resultByKind.usecase, ucIssues,
+      (key, signal) => renderUseCaseSpec(toUseCaseJson(ucSpec, savedUcPositions, savedUcLabelPositions), 'png', ratio, key, renderStyle, signal)),
+    sequence: emptySeqDraft ? undefined : draftPreview(seqSpec.title, seqDraftSignature, resultByKind.sequence, seqIssues,
+      (key, signal) => renderSequenceSpec(toSequenceJson(seqSpec, savedSeqPositions), 'png', ratio, key, renderStyle, signal)),
+  }))
   const activeResult = resultByKind[diagramKind]
   const activeAcceptance = acceptances[diagramKind]
   const latestQuality = layoutFeedback[diagramKind]
@@ -720,13 +737,18 @@ export default function App({ command, selectedKind, onOpenCompare, onDiagramKin
     }
     if (command.type === 'adopt-compare' && command.adopt) {
       const adopted = command.adopt
+      for (const kind of ['er', 'sequence', 'usecase'] as const) {
+        if (!adopted[kind]) continue
+        setAcceptances(prev => ({ ...prev, [kind]: undefined }))
+        setLayoutFeedback(prev => ({ ...prev, [kind]: undefined }))
+        setDescribeErrorByKind(prev => ({ ...prev, [kind]: null }))
+      }
       descriptionVersion.current += 1
       setDescribeByKind((current) => ({
         er: adopted.er && adopted.describe.er != null ? adopted.describe.er : current.er,
         usecase: adopted.usecase && adopted.describe.usecase != null ? adopted.describe.usecase : current.usecase,
         sequence: adopted.sequence && adopted.describe.sequence != null ? adopted.describe.sequence : current.sequence,
       }))
-      setDescribeErrorByKind(emptyKindRecord(null))
       setSourceByKind((current) => ({
         er: adopted.er && adopted.describe.er != null ? adopted.describe.er : current.er,
         usecase: adopted.usecase && adopted.describe.usecase != null ? adopted.describe.usecase : current.usecase,

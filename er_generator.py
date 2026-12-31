@@ -804,9 +804,9 @@ def llm_settings(args=None, role=None):
 
 def spec_from_text(text, args=None, retries=2, *, timeout=180, total_timeout=None,
                    validate=None, validate_final=None, retry_disconnect=False, generation_rules="", on_usage=None,
-                   entity_limit=None, relation_limit=None):
+                   entity_limit=None, relation_limit=None, context_suffix=""):
     provider, model, key, base_url = llm_settings(args)
-    user_message = "请为下面的课题设计 E-R 模型：\n\n" + text
+    user_message = "请为下面的课题设计 E-R 模型：\n\n" + text + context_suffix
     messages = [{"role": "user", "content": user_message}]
     system_prompt = SYSTEM_PROMPT + "\n\n" + generation_rules if generation_rules else SYSTEM_PROMPT
     if total_timeout is None:

@@ -1,3 +1,5 @@
+import type { BusinessModel } from './compareBusiness'
+import { firstError } from './compareDrafts'
 import {
   generateFlowSpec,
   generateSequenceSpec,
@@ -40,20 +42,17 @@ function renderResult(signature: string, response: { overview: RenderResult['ove
   }
 }
 
-function firstError(issues: { level: string; message: string }[]) {
-  return issues.find((issue) => issue.level === 'error')?.message
-}
-
 export async function generateCompareKind(
   kind: CompareKind,
   text: string,
   token: string,
   signal: AbortSignal,
+  business: BusinessModel,
   onPhase: (phase: 'generating' | 'rendering') => void,
 ): Promise<CompareOutcome> {
   onPhase('generating')
   if (kind === 'er') {
-    const generated = await generateSpec(text, token, signal)
+    const generated = await generateSpec(text, token, signal, business)
     const parsed = parseSpec(generated.spec)
     if (!parsed.ok) throw new Error(parsed.error)
     const blocked = firstError(validateSpec(parsed.spec))
@@ -63,7 +62,7 @@ export async function generateCompareKind(
     return { kind, spec: parsed.spec, result: renderResult(signatureOf(parsed.spec), rendered) }
   }
   if (kind === 'usecase') {
-    const generated = await generateUseCaseSpec(text, token, signal)
+    const generated = await generateUseCaseSpec(text, token, signal, business)
     const parsed = parseUseCaseSpec(generated.spec)
     if (!parsed.ok) throw new Error(parsed.error)
     const blocked = firstError(validateUseCaseSpec(parsed.spec))
@@ -73,7 +72,7 @@ export async function generateCompareKind(
     return { kind, spec: parsed.spec, result: renderResult(signatureOfUseCase(parsed.spec), rendered) }
   }
   if (kind === 'sequence') {
-    const generated = await generateSequenceSpec(text, token, signal)
+    const generated = await generateSequenceSpec(text, token, signal, business)
     const parsed = parseSequenceSpec(generated.spec)
     if (!parsed.ok) throw new Error(parsed.error)
     const blocked = firstError(validateSequenceSpec(parsed.spec))
@@ -82,7 +81,7 @@ export async function generateCompareKind(
     const rendered = await renderSequenceSpec(toSequenceJson(parsed.spec), 'png', 'auto', token, DEFAULT_RENDER_STYLE, signal)
     return { kind, spec: parsed.spec, result: renderResult(signatureOfSequence(parsed.spec), rendered) }
   }
-  const generated = await generateFlowSpec(text, token, signal)
+  const generated = await generateFlowSpec(text, token, signal, business)
   const spec = asFlowSpec(generated.spec)
   if (!spec) throw new Error('流程图规格无效')
   return { kind: 'flow', spec }

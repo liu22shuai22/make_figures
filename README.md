@@ -66,6 +66,7 @@ UI data comes from a local demo environment; channel and usage numbers vary by a
 ## Features
 
 - Natural-language generation of E-R, UML use-case, sequence, and flowchart drafts
+- **四图对照 (Compare)**: one brief → shared business definition → generate previews for all four kinds side by side → optional cross-diagram consistency review → apply one kind to the workbench ([compare-workbench.md](docs/compare-workbench.md))
 - Visual editing of entities / relations / actors / use cases / include·extend·generalization / participants·messages / flow nodes·links
 - Auto layout with drag fine-tuning on E-R / use-case / sequence; flowcharts use browser-side orthogonal routing (SVG preview)
 - Spec JSON import/export; layout pins can be kept with E-R / use-case / sequence drafts
@@ -83,7 +84,7 @@ The welcome page supports Chinese / English and light / dark themes.
 
 | Area | What you can do |
 | --- | --- |
-| Diagrams | Generate E-R / use-case / sequence / flowchart drafts from text; retry and recover on failure |
+| Diagrams | Generate E-R / use-case / sequence / flowchart drafts from text; **Compare** panel for multi-kind previews; retry and recover on failure |
 | Editing | Form-based specs; drag layout (E-R / use-case / sequence); import/export JSON; flowchart SVG/PNG export in the browser |
 | Model channels | Import OpenAI-compatible / Anthropic channels in the API platform; probe gateways and list models |
 | Usage | Per-account token ledger and breakdowns (retries and continuations counted) |
@@ -199,6 +200,7 @@ Notes:
 | [Assistant Skills](docs/assistant-skills.md) | Review-pack install, SKILL.md import, source binding, and object jump |
 | [Testing feedback](docs/testing-feedback.md) | Issue categories and recommended test scope |
 | [Flowchart workbench](docs/flowchart-workbench.md) | Flow generate / edit / local layout bounds (Chinese) |
+| [Compare / 四图对照](docs/compare-workbench.md) | Shared business model, multi-diagram generate and review (Chinese) |
 | [Fonts](fonts/README.md) | Local fonts vs online drag consistency |
 | [Desktop](desktop/README.md) | Tauri dev shell, Windows installer, app-data directory, and logs |
 

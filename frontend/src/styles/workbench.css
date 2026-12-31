@@ -1972,7 +1972,7 @@ select.input {
 
 .compare-describes {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 10px;
 }
 
@@ -2113,6 +2113,24 @@ select.input {
   font-weight: 600;
 }
 
+.compare-panel > * { flex-shrink: 0; }
+.compare-panel:focus { outline: none; }
+.compare-actions [aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.compare-actions label { display: flex; align-items: center; gap: 5px; font-size: 14px; }
+.compare-actions input { accent-color: var(--accent); }
+.compare-actions > .btn-primary:last-child { margin-left: auto; }
+.compare-cell { min-width: 0; overflow-wrap: anywhere; }
+.compare-cell header button { flex-shrink: 0; }
+.compare-cell footer { padding: 8px 10px; justify-content: flex-end; font-size: 13px; }
+.compare-cell .compare-error { margin: 6px 10px; font-size: 13px; }
+.compare-grid.is-expanded { grid-template-columns: 1fr; }
+.compare-grid.is-expanded :is(img, .compare-flow) { max-height: 76vh; }
+.compare-stage .compare-flow { color: #111; background: white; }
+
 @keyframes compare-in {
   from {
     opacity: 0;
@@ -2130,3 +2148,24 @@ select.input {
   }
 }
 
+
+.compare-brief { width: 100%; font-size: 14px; overflow-wrap: anywhere; }
+.compare-brief summary { color: var(--accent); cursor: pointer; }
+.compare-brief dl { display: grid; gap: 8px; margin: 10px 0 0; padding: 12px; background: var(--panel-soft); border-radius: 8px; }
+.compare-brief dl > div { display: grid; grid-template-columns: minmax(6em, 18%) 1fr; gap: 8px; }
+.compare-brief dt { font-weight: 600; }
+.compare-brief dd { margin: 0; }
+
+.compare-report, .compare-evidence {
+  max-height: 30vh;
+  overflow: auto;
+  padding: 10px 14px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+.compare-report article + article { border-top: 1px solid var(--border-strong); padding-top: 10px; margin-top: 10px; }
+.compare-report p { margin: 5px 0; color: var(--muted); }
+.compare-report button { display: block; text-align: left; margin: 4px 0; }
+.compare-evidence [aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: bold; }

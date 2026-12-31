@@ -10,10 +10,11 @@ Many pages below are still Chinese; translate as needed.
 | --- | --- |
 | [Testing feedback](testing-feedback.md) | Issue categories and recommended test scope |
 | [Flowchart workbench](flowchart-workbench.md) | Flow generate / edit / browser layout bounds |
+| [四图对照](compare-workbench.md) | Shared business brief, multi-diagram generate, cross-diagram review |
 | [Assistant user guide](assistant-user-guide.md) | Rename / attributes / use-case edits, locale replies, acceptance checklist |
 | [Assistant Skills](assistant-skills.md) | Review / general Agent Skills, Claude-minimal SKILL.md, sandbox |
 | [Execution plane](assistant-execution-plane.md) | Routing, tools, permissions, locales, run budgets |
-| [Harness roadmap](assistant-harness-roadmap.md) | Design (not yet built): agent loop, session log, plugins, jobs, MCP, sandboxes |
+| [Harness roadmap](assistant-harness-roadmap.md) | Harness design and landing progress (sessions, jobs, MCP, plugins; see §13 in doc) |
 | [Fonts](../fonts/README.md) | Server Chinese fonts vs local drag consistency |
 | [Desktop](../desktop/README.md) | Windows app: dev shell, installer, app-data directory, logs |
 | [Security](../SECURITY.md) | Private security reporting |

@@ -18,6 +18,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from business_model import BusinessModel, shared_context
+from compare_review import ReviewInput
 from er_web_spec import WEB_MAX_ENTITIES, WEB_MAX_RELATIONS, public_spec, validate_web_spec
 from layout_quality import layout_quality
 from starlette.concurrency import run_in_threadpool
@@ -237,6 +239,10 @@ async def protect_response_headers(request: Request, call_next):
 
 class GenerateRequest(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=DESCRIBE_TEXT_MAX)]
+
+
+class DiagramGenerateRequest(GenerateRequest):
+    business: BusinessModel | None = None
 
 
 class ReviewRequest(BaseModel):
@@ -1443,7 +1449,7 @@ def assistant_review_usecase(body: UseCaseReviewRequest):
 
 
 @app.post("/api/generate", dependencies=[Depends(require_render_account)])
-def generate(request: GenerateRequest):
+def generate(request: DiagramGenerateRequest):
     from er_generator import LLMConfigurationError, LLMError, LLMTimeoutError, spec_from_text
     from llm_providers import apply_active_to_environ
 
@@ -1454,7 +1460,8 @@ def generate(request: GenerateRequest):
                                   validate=validate_generated_spec, retry_disconnect=True,
                                   validate_final=validate_generated_connectivity,
                                   entity_limit=WEB_MAX_ENTITIES, relation_limit=WEB_MAX_RELATIONS,
-                                  generation_rules=WEB_GENERATION_RULES, on_usage=record_usage)
+                                  generation_rules=WEB_GENERATION_RULES, on_usage=record_usage,
+                                  context_suffix=shared_context(request.business, "er"))
     except LLMConfigurationError:
         raise HTTPException(status_code=503, detail="未配置可用的大模型，请到 API 平台接入并启用渠道") from None
     except LLMTimeoutError as error:
@@ -1468,19 +1475,21 @@ def generate(request: GenerateRequest):
     return {"spec": public, "acceptance": accept_spec(request.text, public)}
 
 
-def generate_interaction(request, kind, generator, rules):
+def generate_interaction(request, kind, generator, rules, **options):
     """Shared HTTP contract for interaction diagrams; generators retain their own retries."""
     from er_generator import LLMConfigurationError, LLMError, LLMTimeoutError, SpecError, SpecSizeError
     from llm_providers import apply_active_to_environ
     from spec_acceptance import accept_spec
 
-    label = {"flow": "节点或连线", "usecase": "参与者或用例", "sequence": "参与者或消息"}[kind]
+    label = {"review": "审查范围", "business": "business model", "flow": "节点或连线", "usecase": "参与者或用例", "sequence": "参与者或消息"}[kind]
     apply_active_to_environ()
     try:
         _, public = generator(
             request.text, timeout=MODEL_REQUEST_TIMEOUT,
             total_timeout=MODEL_GENERATION_BUDGET, on_usage=record_usage,
             generation_rules=rules,
+            **options,
+            **({"context_suffix": shared_context(request.business, kind)} if isinstance(request, DiagramGenerateRequest) else {}),
         )
         if len(json.dumps({"spec": public}, ensure_ascii=False).encode("utf-8")) > RENDER_REQUEST_LIMIT:
             raise SpecSizeError(f"JSON 规格太大，请减少{label}")
@@ -1495,25 +1504,41 @@ def generate_interaction(request, kind, generator, rules):
     except LLMError as error:
         logger.warning("%s generation failed: %s", kind, error)
         raise HTTPException(502, str(error)) from None
-    if kind == "flow":
+    if kind in {"flow", "business", "review"}:
         return {"spec": public}
     return {"spec": public, "acceptance": accept_spec(request.text, public, kind)}
 
 
+class CompareReviewRequest(GenerateRequest):
+    review: ReviewInput
+
+
+@app.post("/api/generate-compare-review", dependencies=[Depends(require_render_account)])
+def compare_review(request: CompareReviewRequest):
+    from compare_review import review_from_text
+    return generate_interaction(request, "review", review_from_text, "", review=request.review)
+
+
+@app.post("/api/generate-business", dependencies=[Depends(require_render_account)])
+def generate_business(request: GenerateRequest):
+    from business_model import business_from_text
+    return generate_interaction(request, "business", business_from_text, "")
+
+
 @app.post("/api/generate-flow", dependencies=[Depends(require_render_account)])
-def generate_flow(request: GenerateRequest):
+def generate_flow(request: DiagramGenerateRequest):
     from flow_generator import flow_from_text
     return generate_interaction(request, "flow", flow_from_text, "")
 
 
 @app.post("/api/generate-usecase", dependencies=[Depends(require_render_account)])
-def generate_usecase(request: GenerateRequest):
+def generate_usecase(request: DiagramGenerateRequest):
     from usecase_generator import USECASE_WEB_RULES, usecase_from_text
     return generate_interaction(request, "usecase", usecase_from_text, USECASE_WEB_RULES)
 
 
 @app.post("/api/generate-sequence", dependencies=[Depends(require_render_account)])
-def generate_sequence(request: GenerateRequest):
+def generate_sequence(request: DiagramGenerateRequest):
     from sequence_generator import SEQUENCE_WEB_RULES, sequence_from_text
     return generate_interaction(request, "sequence", sequence_from_text, SEQUENCE_WEB_RULES)
 

@@ -15,8 +15,8 @@ import type { AuthSession } from './auth'
 import { AUTH_CHANGE_EVENT, AUTH_STORAGE_KEY } from './brandStorage'
 import ComparePanel from './components/ComparePanel'
 import type { CompareKind } from './compareGenerate'
-import type { CompareAdoptBundle, DiagramKind, FlowWorkbenchCommand, WorkbenchCommand } from './types'
-import type { FlowSpec } from './flowSpec'
+import { singleAdoption, type CompareReader, type CompareDrafts } from './compareDrafts'
+import type { DiagramKind, FlowWorkbenchCommand, WorkbenchCommand } from './types'
 import { isEmptyWorkbenchSnapshot, loadWorkbenchDraft } from './workbenchDraft'
 
 const TokenUsage = lazy(() => import('./TokenUsage'))
@@ -130,6 +130,13 @@ function Root() {
   const [selectedKind, setSelectedKind] = useState<{ kind: DiagramKind; nonce: number }>()
   const [workbenchKind, setWorkbenchKind] = useState<DiagramKind>('er')
   const [compareOpen, setCompareOpen] = useState(false)
+  const diagrams = useRef<CompareReader>(null)
+  const flowReader = useRef<CompareReader>(null)
+  const [drafts, setDrafts] = useState<CompareDrafts>({})
+  const openCompare = () => {
+    setDrafts({ ...diagrams.current?.(), ...flowReader.current?.() })
+    setCompareOpen(true)
+  }
   const nonce = useRef(0)
   const activeKind: DiagramKind | 'flow' | 'papers' =
     route === FLOW ? 'flow' : route === PAPERS ? 'papers' : workbenchKind
@@ -225,6 +232,8 @@ function Root() {
       return Boolean(snapshot && !isEmptyWorkbenchSnapshot(snapshot))
     })()
 
+    setCompareOpen(false)
+    setDrafts({})
     setPaperFocusId(undefined)
     setReviewRequest(undefined)
     setAssistantTarget(undefined)
@@ -306,9 +315,10 @@ function Root() {
       <div hidden={route !== WORKBENCH}>
         <App
           key={auth?.username ?? 'guest'}
+          compareReader={diagrams}
           command={command}
           selectedKind={selectedKind}
-          onOpenCompare={() => setCompareOpen(true)}
+          onOpenCompare={openCompare}
           onDiagramKindChange={setWorkbenchKind}
           onFlow={() => go(FLOW)}
           onHome={() => go(HOME)}
@@ -361,8 +371,9 @@ function Root() {
             key={auth?.username}
             token={auth?.token}
             username={auth?.username ?? null}
+            compareReader={flowReader}
             command={flowCommand}
-            onOpenCompare={() => setCompareOpen(true)}
+            onOpenCompare={openCompare}
             onKind={(kind) => {
               setSelectedKind({ kind, nonce: ++nonce.current })
               go(WORKBENCH)
@@ -384,7 +395,7 @@ function Root() {
             focusPaperId={paperFocusId}
             focusNonce={paperFocusNonce}
             onHome={() => go(HOME)}
-            onOpenCompare={() => setCompareOpen(true)}
+            onOpenCompare={openCompare}
             onKind={(kind) => {
               setSelectedKind({ kind, nonce: ++nonce.current })
               go(WORKBENCH)
@@ -421,6 +432,8 @@ function Root() {
       </Suspense>
       {(route === WORKBENCH || route === FLOW || route === PAPERS) && (
         <ComparePanel
+          key={authUser ?? "guest"}
+          drafts={drafts}
           open={compareOpen}
           current={activeKind}
           token={auth?.token}
@@ -437,13 +450,14 @@ function Root() {
             setCompareOpen(false)
             go(LOGIN)
           }}
-          onAdopt={(bundle: CompareAdoptBundle, flow?: FlowSpec) => {
-            nonce.current += 1
-            setCommand({ type: 'adopt-compare', nonce: nonce.current, adopt: bundle })
-            if (flow) {
-              nonce.current += 1
-              setFlowCommand({ type: 'adopt', nonce: nonce.current, text: bundle.describe.flow ?? '', spec: flow })
-            }
+          onAdopt={(outcome, text) => {
+            const { bundle, flow } = singleAdoption(outcome, text)
+            const draft = outcome.kind === 'flow'
+              ? { title: outcome.spec.title, flow: outcome.spec, style: drafts.flow?.style }
+              : { title: outcome.spec.title, imageUrl: outcome.result.overview.url }
+            setDrafts(prev => ({ ...prev, [outcome.kind]: draft }))
+            if (flow) setFlowCommand({ type: 'adopt', nonce: ++nonce.current, text, spec: flow })
+            else setCommand({ type: 'adopt-compare', nonce: ++nonce.current, adopt: bundle })
           }}
         />
       )}

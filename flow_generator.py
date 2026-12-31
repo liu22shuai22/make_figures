@@ -65,9 +65,9 @@ def parse_flow(reply):
     return {"title": title[:80], "nodes": nodes, "edges": edges}
 
 
-def flow_from_text(text, *, timeout, total_timeout, on_usage, generation_rules):
+def flow_from_text(text, *, timeout, total_timeout, on_usage, generation_rules, context_suffix=""):
     run = InteractionGeneration(None, "流程图", PROMPT, timeout, total_timeout, on_usage)
-    messages = [{"role": "user", "content": text}]
+    messages = [{"role": "user", "content": text + context_suffix}]
     try:
         spec = run.request(messages, run.initial_deadline, parse_flow)
     except SpecError as error:

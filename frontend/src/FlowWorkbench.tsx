@@ -1,3 +1,6 @@
+import { FONT_CSS } from './flowFonts'
+import { useImperativeHandle, type Ref } from 'react'
+import type { CompareReader } from './compareDrafts'
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { assistantDraftUpload, fetchRenderFonts, generateFlowSpec, safeFontFallback, type RenderFontOption } from './api'
 import { flowDraftKey } from './brandStorage'
@@ -17,14 +20,6 @@ import { DESCRIBE_TEXT_MAX } from './limits'
 import { renderFontSizeOptions } from './renderFontSizes'
 
 const FLOW_LIMITS = { nodes: 32, edges: 64, label: 24, title: 80, describe: DESCRIBE_TEXT_MAX } as const
-
-const FONT_CSS: Record<string, string> = {
-  simsun: 'SimSun, Songti SC, serif',
-  simhei: 'SimHei, Heiti SC, sans-serif',
-  msyh: 'Microsoft YaHei, PingFang SC, sans-serif',
-  simkai: 'KaiTi, Kaiti SC, serif',
-  simfang: 'FangSong, STFangsong, serif',
-}
 
 const EMPTY_FLOW: FlowSpec = { title: '', nodes: [], edges: [] }
 
@@ -338,6 +333,7 @@ interface FlowWorkbenchProps {
   token?: string
   username?: string | null
   command?: FlowWorkbenchCommand | null
+  compareReader: Ref<CompareReader>
   onOpenCompare: () => void
   onKind: (kind: DiagramKind) => void
   onFlow: () => void
@@ -353,6 +349,7 @@ export default function FlowWorkbench({
   token,
   username = null,
   command = null,
+  compareReader,
   onOpenCompare,
   onKind,
   onFlow,
@@ -401,6 +398,11 @@ export default function FlowWorkbench({
     if (token && !isEmptyFlow(flow)) void assistantDraftUpload(token, 'flow', flow).catch(() => undefined)
   }, [username, token, flow, describe, renderStyle, ratio, format, positionsById, locale])
   const emptyDraft = isEmptyFlow(flow)
+  useImperativeHandle(compareReader, () => () => ({
+    flow: emptyDraft ? undefined : flow.nodes.length && asFlowSpec(flow)
+      ? { title: flow.title, flow, positions: positionsById, style: renderStyle }
+      : { title: flow.title, error: t.flow.flowchartSpecIsInvalid },
+  }))
   const cold = emptyDraft && !manualOpen
   const loggedIn = Boolean(token)
   const describeLength = Array.from(describe.trim()).length

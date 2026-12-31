@@ -219,11 +219,11 @@ def _parse_generated_sequence(reply: str):
     return model, public_sequence_spec(model)
 
 
-def sequence_from_text(text, args=None, *, timeout=90, total_timeout=120, on_usage=None, generation_rules=""):
+def sequence_from_text(text, args=None, *, timeout=90, total_timeout=120, on_usage=None, generation_rules="", context_suffix=""):
     prompt = SEQUENCE_SYSTEM_PROMPT
     if generation_rules:
         prompt = prompt + "\n\n" + generation_rules
-    request = {"role": "user", "content": "请为下面的交互生成 UML 时序图规格：\n\n" + text}
+    request = {"role": "user", "content": "请为下面的交互生成 UML 时序图规格：\n\n" + text + context_suffix}
     generation = InteractionGeneration(args, "时序图", prompt, timeout, total_timeout, on_usage)
     try:
         return generation.request([request], generation.initial_deadline, _parse_generated_sequence)

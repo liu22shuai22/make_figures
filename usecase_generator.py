@@ -421,11 +421,11 @@ def _resume_usecase(partial, request_model, messages, prompt, deadline):
     return None
 
 
-def usecase_from_text(text, args=None, *, timeout=90, total_timeout=120, on_usage=None, generation_rules=""):
+def usecase_from_text(text, args=None, *, timeout=90, total_timeout=120, on_usage=None, generation_rules="", context_suffix=""):
     prompt = USECASE_SYSTEM_PROMPT
     if generation_rules:
         prompt = prompt + "\n\n" + generation_rules
-    request = {"role": "user", "content": "请为下面的系统生成 UML 用例图规格：\n\n" + text}
+    request = {"role": "user", "content": "请为下面的系统生成 UML 用例图规格：\n\n" + text + context_suffix}
     generation = InteractionGeneration(args, "用例图", prompt, timeout, total_timeout, on_usage)
     try:
         return generation.request([request], generation.initial_deadline, _parse_generated_usecase, resume=_resume_usecase)

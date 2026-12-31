@@ -529,6 +529,7 @@ export type AppCopy = {
     pageTitle: string
   }
   client: {
+    businessModel: string
     networkHint: string
     requestStopped: string
     assistantTurnTimeout: string
@@ -1148,14 +1149,24 @@ export type AppCopy = {
     language: string
   }
   compare: {
+    review: string
+    reviewing: string
+    conflict: string
+    missing: string
+    uncertain: string
+    absent: string
+    clear: string
+    viewBrief: string
+    extract: string
+    extracting: string
+    roles: string
+    objects: string
+    steps: string
+    branches: string
     open: string
     title: string
     lead: string
     describe: string
-    placeholderEr: string
-    placeholderUsecase: string
-    placeholderSequence: string
-    placeholderFlow: string
     generate: string
     generating: string
     close: string
@@ -1166,5 +1177,20 @@ export type AppCopy = {
     openEditor: string
     failed: string
     stop: string
+    draftLead: string
+    drafts: string
+    create: string
+    placeholder: string
+    noDraft: string
+    pending: string
+    layout: string
+    retry: string
+    regenerate: string
+    single: string
+    apply: string
+    applied: string
+    expand: string
+    collapse: string
+    stale: string
   }
 }
