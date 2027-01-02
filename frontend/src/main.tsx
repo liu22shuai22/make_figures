@@ -436,6 +436,7 @@ function Root() {
           drafts={drafts}
           open={compareOpen}
           current={activeKind}
+          username={authUser}
           token={auth?.token}
           onClose={() => setCompareOpen(false)}
           onKind={(kind: CompareKind) => {
@@ -451,12 +452,12 @@ function Root() {
             go(LOGIN)
           }}
           onAdopt={(outcome, text) => {
-            const { bundle, flow } = singleAdoption(outcome, text)
+            const { bundle } = singleAdoption(outcome, text)
             const draft = outcome.kind === 'flow'
-              ? { title: outcome.spec.title, flow: outcome.spec, style: drafts.flow?.style }
+              ? { title: outcome.spec.title, flow: outcome.spec, positions: outcome.positions, style: outcome.style ?? drafts.flow?.style }
               : { title: outcome.spec.title, imageUrl: outcome.result.overview.url }
             setDrafts(prev => ({ ...prev, [outcome.kind]: draft }))
-            if (flow) setFlowCommand({ type: 'adopt', nonce: ++nonce.current, text, spec: flow })
+            if (outcome.kind === 'flow') setFlowCommand({ type: 'adopt', nonce: ++nonce.current, text, spec: outcome.spec, positions: outcome.positions, style: outcome.style })
             else setCommand({ type: 'adopt-compare', nonce: ++nonce.current, adopt: bundle })
           }}
         />

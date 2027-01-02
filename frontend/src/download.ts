@@ -42,7 +42,7 @@ export async function downloadBytes(filename: string, bytes: Uint8Array, mime: s
   return true
 }
 
-function dataUrlToBytes(url: string): { bytes: Uint8Array; mime: string } {
+export function dataUrlToBytes(url: string): { bytes: Uint8Array; mime: string } {
   const comma = url.indexOf(',')
   const header = comma >= 0 ? url.slice(0, comma) : ''
   const body = comma >= 0 ? url.slice(comma + 1) : url

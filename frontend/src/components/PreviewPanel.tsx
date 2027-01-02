@@ -292,8 +292,8 @@ export default function PreviewPanel({
           )
         ) : (
           <div className={`empty${emptyDraft ? ' is-cold' : ''}`} data-testid="preview-empty">
-            {/* 无预览时三种图都给线稿示意；冷启动额外用 is-cold 强调「载入样例」 */}
-            {!isUseCase && !isSequence && (
+            {/* 线稿仅在冷启动（尚无规格）时出现，避免载入选课等样例后仍衬另一题目的图 */}
+            {emptyDraft && !isUseCase && !isSequence && (
               <svg className="empty-sketch" viewBox="0 0 360 132" aria-hidden="true">
                 <line className="sketch-line" x1="78" y1="28" x2="78" y2="52" />
                 <line className="sketch-line" x1="118" y1="78" x2="156" y2="78" />
@@ -322,7 +322,7 @@ export default function PreviewPanel({
                 </text>
               </svg>
             )}
-            {isUseCase && (
+            {emptyDraft && isUseCase && (
               <svg className="empty-sketch" viewBox="0 0 360 132" aria-hidden="true">
                 <ellipse cx="56" cy="66" rx="18" ry="12" />
                 <line x1="56" y1="78" x2="56" y2="102" />
@@ -344,7 +344,7 @@ export default function PreviewPanel({
                 </text>
               </svg>
             )}
-            {isSequence && (
+            {emptyDraft && isSequence && (
               <svg className="empty-sketch" viewBox="0 0 360 132" aria-hidden="true">
                 <defs>
                   <marker id="seq-empty-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">

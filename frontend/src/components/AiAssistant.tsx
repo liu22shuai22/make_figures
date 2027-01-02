@@ -341,6 +341,7 @@ export default function AiAssistant({
   const a = app.assistant
   const panelId = useId()
   const [view, setView] = useState<'chat' | 'review' | 'records' | 'skills'>('chat')
+  const [menuOpen, setMenuOpen] = useState(false)
   const [records, setRecords] = useState<AssistantRecord[]>([])
   const [recordState, setRecordState] = useState<'loading' | 'ready' | 'error'>('ready')
   const [sessionRecords, setSessionRecords] = useState<AssistantRecord[]>([])
@@ -618,7 +619,7 @@ export default function AiAssistant({
     return () => controller.abort()
   }, [token, variant, workbench?.diagramKind, sessionKey])
   const listRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const dragRef = useRef<{
     pointerId: number
     startX: number
@@ -630,11 +631,7 @@ export default function AiAssistant({
   const [pos, setPos] = useState<AssistPos | null>(() =>
     typeof window === 'undefined' ? null : readAssistPos(),
   )
-  const [quickOpen, setQuickOpen] = useState(true)
   const fabRef = useDownloadClearance(variant === 'workbench', pos, open)
-  useEffect(() => {
-    if (messages.length > 2) setQuickOpen(false)
-  }, [messages.length])
 
   useEffect(() => {
     const onResize = () => setPos((current) => (current ? clampAssistPos(current.right, current.bottom) : current))
@@ -646,7 +643,7 @@ export default function AiAssistant({
     ? { right: pos.right, bottom: pos.bottom }
     : undefined
 
-  const onFabPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+  const onDragPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0) return
     const node = event.currentTarget.closest('.ai-assist') as HTMLElement | null
     if (!node) return
@@ -664,7 +661,7 @@ export default function AiAssistant({
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
-  const onFabPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+  const onDragPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current
     if (!drag || drag.pointerId !== event.pointerId) return
     const dx = event.clientX - drag.startX
@@ -675,7 +672,7 @@ export default function AiAssistant({
     setPos(next)
   }
 
-  const finishFabPointer = (event: ReactPointerEvent<HTMLButtonElement>) => {
+  const finishDragPointer = (event: ReactPointerEvent<HTMLElement>, toggleOnClick: boolean) => {
     const drag = dragRef.current
     if (!drag || drag.pointerId !== event.pointerId) return
     dragRef.current = null
@@ -683,7 +680,7 @@ export default function AiAssistant({
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
     if (!drag.moved) {
-      onOpenChange(!open)
+      if (toggleOnClick) onOpenChange(!open)
       return
     }
     setPos((current) => {
@@ -1246,6 +1243,19 @@ export default function AiAssistant({
     return a.bandLabel[band]
   }
 
+  const startNewChat = () => {
+    setSessionId(undefined)
+    try { sessionStorage.removeItem(sessionKey) } catch { /* ignore */ }
+    setMessages([{ id: nextId(), role: 'bot', text: a.greeting }])
+    pendingChangeset.current = null
+    setChangeset(undefined)
+    setPlanItems([])
+    setView('chat')
+    setMenuOpen(false)
+  }
+
+  const chatIdle = !busy && messages.length === 1 && messages[0]?.role === 'bot' && messages[0].text === a.greeting
+
   return (
     <div
       className={
@@ -1257,63 +1267,142 @@ export default function AiAssistant({
       style={shellStyle}
     >
       <div hidden={!open}>
-        <section className="ai-assist-panel" id={panelId} aria-label={a.panelAria}>
-          <header className="ai-assist-head">
-            <div className="ai-assist-title">
-              <BrandMark size={30} className="ai-assist-brand" />
-              <div>
-                <strong>{a.brand}</strong>
-                <p>{a.subtitle}</p>
-              </div>
-            </div>
+        <section
+          className={'ai-assist-panel' + (view === 'chat' && chatIdle ? ' is-idle' : '')}
+          id={panelId}
+          aria-label={a.panelAria}
+        >
+          <header
+            className="ai-assist-head"
+            onPointerDown={(event) => {
+              if ((event.target as HTMLElement).closest('button')) return
+              onDragPointerDown(event)
+            }}
+            onPointerMove={onDragPointerMove}
+            onPointerUp={(event) => finishDragPointer(event, false)}
+            onPointerCancel={(event) => finishDragPointer(event, false)}
+          >
             <button
               type="button"
-              className="ai-assist-close"
-              aria-label={a.closeAria}
-              onClick={() => onOpenChange(false)}
+              className="ai-assist-icon-btn"
+              aria-label={a.menuAria}
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((value) => !value)}
             >
-              ×
+              <span className="ai-assist-menu-icon" aria-hidden="true" />
             </button>
+            <strong className="ai-assist-head-title" hidden={view === 'chat' && chatIdle}>{a.brand}</strong>
+            <div className="ai-assist-head-actions">
+              <button
+                type="button"
+                className="ai-assist-icon-btn"
+                aria-label={a.sessionNew}
+                title={a.sessionNew}
+                disabled={busy}
+                onClick={startNewChat}
+              >
+                <span className="ai-assist-plus-icon" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="ai-assist-close"
+                aria-label={a.closeAria}
+                onClick={() => { setMenuOpen(false); onOpenChange(false) }}
+              >
+                ×
+              </button>
+            </div>
           </header>
 
-          <div className="ai-assist-tabs" role="tablist" aria-label={a.tabsAria}>
-            <button
-              type="button"
-              role="tab"
-              className="ai-assist-tab"
-              aria-selected={view === 'chat'}
-              onClick={() => setView('chat')}
-            >
-              {a.tabChat}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              className="ai-assist-tab"
-              aria-selected={view === 'review'}
-              onClick={() => setView('review')}
-            >
-              {a.tabReview}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              className="ai-assist-tab"
-              aria-selected={view === 'records'}
-              onClick={() => setView('records')}
-            >
-              {a.tabRecords}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              className="ai-assist-tab"
-              aria-selected={view === 'skills'}
-              onClick={() => setView('skills')}
-            >
-              {a.tabSkills}
-            </button>
-          </div>
+          {menuOpen ? (
+            <div className="ai-assist-drawer" role="dialog" aria-label={a.tabsAria}>
+              <button type="button" className="ai-assist-drawer-backdrop" aria-label={a.menuClose} onClick={() => setMenuOpen(false)} />
+              <div className="ai-assist-drawer-panel">
+                <button type="button" className="ai-assist-drawer-new" disabled={busy} onClick={startNewChat}>
+                  {a.sessionNew}
+                </button>
+                <nav className="ai-assist-drawer-nav" aria-label={a.tabsAria}>
+                  {([
+                    ['chat', a.tabChat],
+                    ['review', a.tabReview],
+                    ['records', a.tabRecords],
+                    ['skills', a.tabSkills],
+                  ] as const).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={'ai-assist-drawer-link' + (view === id ? ' is-on' : '')}
+                      onClick={() => { setView(id); setMenuOpen(false) }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </nav>
+                {token ? (
+                  <div className="ai-assist-drawer-sessions">
+                    <p>{a.sessionList}</p>
+                    {sessions.length === 0 ? (
+                      <span className="ai-assist-drawer-empty">{a.sessionNew}</span>
+                    ) : sessions.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={'ai-assist-drawer-session' + (item.id === sessionId ? ' is-on' : '')}
+                        disabled={busy}
+                        title={item.title}
+                        onClick={() => {
+                          void assistantSession(token, item.id).then((loaded) => {
+                            applySessionView(loaded.view, loaded.session.id)
+                            setView('chat')
+                            setMenuOpen(false)
+                          }).catch(() => undefined)
+                        }}
+                      >
+                        {item.title}
+                      </button>
+                    ))}
+                    {sessionId ? (
+                      <button
+                        type="button"
+                        className="ai-assist-drawer-link"
+                        disabled={busy}
+                        onClick={() => {
+                          void assistantSessionDelete(token, sessionId).then(() => {
+                            setSessions((items) => items.filter((item) => item.id !== sessionId))
+                            startNewChat()
+                          }).catch(() => undefined)
+                        }}
+                      >
+                        {a.sessionDelete}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+                <div className="ai-assist-drawer-foot">
+                  {variant === 'welcome' ? (
+                    <>
+                      <button type="button" className="ai-assist-link is-accent" onClick={() => { setMenuOpen(false); onStart() }}>{a.startDrawing}</button>
+                      <button type="button" className="ai-assist-link" onClick={() => { setMenuOpen(false); onSample() }}>{a.trySample}</button>
+                      <button type="button" className="ai-assist-link" onClick={() => { setMenuOpen(false); onOpen() }}>{a.workbench}</button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" className="ai-assist-link is-accent" onClick={() => { setMenuOpen(false); onStart() }}>{a.goDescribe}</button>
+                      <button type="button" className="ai-assist-link" onClick={() => { setMenuOpen(false); onSample() }}>{a.loadSample}</button>
+                      <button type="button" className="ai-assist-link" onClick={() => { setMenuOpen(false); onOpen() }}>{a.backHome}</button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {view !== 'chat' ? (
+            <div className="ai-assist-subhead">
+              <button type="button" className="ai-assist-link" onClick={() => setView('chat')}>{a.backToChat}</button>
+              <strong>{view === 'review' ? a.tabReview : view === 'records' ? a.tabRecords : a.tabSkills}</strong>
+            </div>
+          ) : null}
 
           {view === 'skills' && <div className="ai-assist-body">
             <AssistantSkills key={token ?? 'guest'} token={token} kind={variant === 'workbench' ? workbench?.diagramKind ?? 'er' : undefined}
@@ -1581,53 +1670,17 @@ export default function AiAssistant({
                 ))}
               </div>
             ) : null}
-            {token ? (
-              <div className="ai-assist-sessions">
-                <select
-                  aria-label={a.sessionList}
-                  value={sessionId ?? ''}
-                  disabled={busy}
-                  onChange={(event) => {
-                    const id = event.target.value
-                    if (!id) {
-                      setSessionId(undefined)
-                      try { sessionStorage.removeItem(sessionKey) } catch { /* ignore */ }
-                      setMessages([{ id: nextId(), role: 'bot', text: a.greeting }])
-                      pendingChangeset.current = null
-                      setChangeset(undefined)
-                      setPlanItems([])
-                      return
-                    }
-                    void assistantSession(token, id).then(loaded => applySessionView(loaded.view, loaded.session.id)).catch(() => undefined)
-                  }}
-                >
-                  <option value="">{a.sessionNew}</option>
-                  {sessions.map(item => (
-                    <option key={item.id} value={item.id}>{item.title}</option>
-                  ))}
-                </select>
-                {sessionId ? (
-                  <button
-                    type="button"
-                    className="ai-assist-link"
-                    disabled={busy}
-                    onClick={() => {
-                      void assistantSessionDelete(token, sessionId).then(() => {
-                        setSessions(items => items.filter(item => item.id !== sessionId))
-                        setSessionId(undefined)
-                        try { sessionStorage.removeItem(sessionKey) } catch { /* ignore */ }
-                        setMessages([{ id: nextId(), role: 'bot', text: a.greeting }])
-                        setChangeset(undefined)
-                      }).catch(() => undefined)
-                    }}
-                  >
-                    {a.sessionDelete}
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-            <div className="ai-assist-messages" ref={listRef}>
-              {messages.map((message) => (
+            <div className={'ai-assist-messages' + (chatIdle ? ' is-empty' : '')} ref={listRef}>
+              {chatIdle ? (
+                <div className="ai-assist-empty">
+                  <div className="ai-assist-empty-hero">
+                    <BrandMark size={28} className="ai-assist-brand" />
+                    <strong>{variant === 'welcome' ? a.emptyTitleWelcome : a.emptyTitle}</strong>
+                  </div>
+                  {variant === 'workbench' ? <p>{a.emptyHint}</p> : null}
+                </div>
+              ) : null}
+              {messages.filter((message, index) => !(index === 0 && message.role === 'bot' && message.text === a.greeting)).map((message) => (
                 <div key={message.id} className={'ai-assist-bubble is-' + message.role}>
                   {message.role === 'bot' && message.band && message.band !== 'model' && (
                     <span className={'ai-assist-band is-' + message.band}>{bandLabel(message.band)}</span>
@@ -1979,17 +2032,83 @@ export default function AiAssistant({
               </div>}
             </div>
 
-            <div className="ai-assist-quick-bar">
-              <button
-                type="button"
-                className={'ai-assist-quick-toggle' + (quickOpen ? ' is-open' : '')}
-                aria-expanded={quickOpen}
-                onClick={() => setQuickOpen((open) => !open)}
-              >
-                {quickOpen ? a.hideQuick : a.showQuick}
-              </button>
-              {quickOpen ? (
-                <div className="ai-assist-quick" aria-label={a.quickAria}>
+            <div className="ai-assist-composer">
+              <form className="ai-assist-dock" onSubmit={onSubmit}>
+                <textarea
+                  ref={inputRef}
+                  className="ai-assist-dock-input"
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !event.shiftKey) {
+                      event.preventDefault()
+                      event.currentTarget.form?.requestSubmit()
+                    }
+                  }}
+                  placeholder={a.placeholder}
+                  aria-label={a.askAria}
+                  maxLength={ASSISTANT_MESSAGE_MAX}
+                  disabled={busy}
+                  rows={1}
+                />
+                <div className="ai-assist-dock-bar">
+                  {thinkSupport ? (
+                    <button
+                      type="button"
+                      className={'ai-assist-mode' + (thinkOn ? ' is-on' : '')}
+                      aria-pressed={thinkOn}
+                      aria-label={a.deepThinkAria}
+                      disabled={busy}
+                      onClick={() => {
+                        const next = !thinkOn
+                        setThinkOn(next)
+                        try { sessionStorage.setItem('semantic-sand-assist-think', next ? '1' : '0') } catch { /* ignore */ }
+                      }}
+                    >
+                      {a.deepThink}
+                    </button>
+                  ) : null}
+                  {thinkSupport && thinkOn ? (
+                    <select
+                      className="ai-assist-budget"
+                      aria-label={a.thinkBudget}
+                      value={thinkBudget}
+                      disabled={busy}
+                      onChange={(event) => {
+                        const next = event.target.value === 'low' || event.target.value === 'high' ? event.target.value : 'medium'
+                        setThinkBudget(next)
+                        try { sessionStorage.setItem('semantic-sand-assist-think-budget', next) } catch { /* ignore */ }
+                      }}
+                    >
+                      <option value="low">{a.thinkLow}</option>
+                      <option value="medium">{a.thinkMedium}</option>
+                      <option value="high">{a.thinkHigh}</option>
+                    </select>
+                  ) : null}
+                  {busy && turnRequest.current ? (
+                    <button
+                      type="button"
+                      className="ai-assist-send is-stop"
+                      aria-label={a.stop}
+                      onClick={() => {
+                        const jobId = activeJob.current
+                        if (token && jobId) void assistantJobStop(token, jobId).catch(() => undefined)
+                        turnRequest.current?.abort()
+                      }}
+                    >
+                      <span className="ai-assist-stop-icon" aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <button type="submit" className="ai-assist-send" disabled={busy || !draft.trim()} aria-label={a.send}>
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M8 12.4V3.6M8 3.6 4.4 7.2M8 3.6l3.6 3.6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+              </form>
+              {chatIdle ? (
+                <div className="ai-assist-quick is-idle" aria-label={a.quickAria}>
                   {a.quick.map((item) => (
                     <button
                       key={item}
@@ -2004,103 +2123,6 @@ export default function AiAssistant({
                 </div>
               ) : null}
             </div>
-
-            <div className="ai-assist-composer">
-              {thinkSupport ? (
-                <div className="ai-assist-think">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={thinkOn}
-                      disabled={busy}
-                      aria-label={a.deepThinkAria}
-                      onChange={(event) => {
-                        const next = event.target.checked
-                        setThinkOn(next)
-                        try { sessionStorage.setItem('semantic-sand-assist-think', next ? '1' : '0') } catch { /* ignore */ }
-                      }}
-                    />
-                    {a.deepThink}
-                  </label>
-                  {thinkOn ? (
-                    <label>
-                      {a.thinkBudget}
-                      <select
-                        className="input"
-                        value={thinkBudget}
-                        disabled={busy}
-                        onChange={(event) => {
-                          const next = event.target.value === 'low' || event.target.value === 'high' ? event.target.value : 'medium'
-                          setThinkBudget(next)
-                          try { sessionStorage.setItem('semantic-sand-assist-think-budget', next) } catch { /* ignore */ }
-                        }}
-                      >
-                        <option value="low">{a.thinkLow}</option>
-                        <option value="medium">{a.thinkMedium}</option>
-                        <option value="high">{a.thinkHigh}</option>
-                      </select>
-                    </label>
-                  ) : null}
-                </div>
-              ) : null}
-              <form className="ai-assist-form" onSubmit={onSubmit}>
-                <input
-                  ref={inputRef}
-                  className="input"
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  placeholder={a.placeholder}
-                  aria-label={a.askAria}
-                  maxLength={ASSISTANT_MESSAGE_MAX}
-                  disabled={busy}
-                />
-                {busy && turnRequest.current ? (
-                  <button type="button" className="btn" onClick={() => {
-                    const jobId = activeJob.current
-                    if (token && jobId) void assistantJobStop(token, jobId).catch(() => undefined)
-                    turnRequest.current?.abort()
-                  }}>
-                    {a.stop}
-                  </button>
-                ) : (
-                  <button type="submit" className="btn btn-primary" disabled={busy || !draft.trim()}>
-                    {a.send}
-                  </button>
-                )}
-              </form>
-              {variant === 'welcome' ? (
-                <div className="ai-assist-links">
-                  <button type="button" className="ai-assist-link is-accent" onClick={onStart}>
-                    {a.startDrawing}
-                  </button>
-                  <span className="ai-assist-dot" aria-hidden="true" />
-                  <button type="button" className="ai-assist-link" onClick={onSample}>
-                    {a.trySample}
-                  </button>
-                  <span className="ai-assist-dot" aria-hidden="true" />
-                  <button type="button" className="ai-assist-link" onClick={onOpen}>
-                    {a.workbench}
-                  </button>
-                </div>
-              ) : (
-                <details className="ai-assist-more">
-                  <summary>{a.moreActions}</summary>
-                  <div className="ai-assist-links">
-                    <button type="button" className="ai-assist-link is-accent" onClick={onStart}>
-                      {a.goDescribe}
-                    </button>
-                    <span className="ai-assist-dot" aria-hidden="true" />
-                    <button type="button" className="ai-assist-link" onClick={onSample}>
-                      {a.loadSample}
-                    </button>
-                    <span className="ai-assist-dot" aria-hidden="true" />
-                    <button type="button" className="ai-assist-link" onClick={onOpen}>
-                      {a.backHome}
-                    </button>
-                  </div>
-                </details>
-              )}
-            </div>
           </div>
         </section>
       </div>
@@ -2111,25 +2133,20 @@ export default function AiAssistant({
         type="button"
         className="ai-assist-fab"
         ref={fabRef}
+        hidden={open}
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={open ? a.closeAria : a.openAria}
+        aria-label={a.openAria}
         title={a.dragHint}
-        onPointerDown={onFabPointerDown}
-        onPointerMove={onFabPointerMove}
-        onPointerUp={finishFabPointer}
-        onPointerCancel={finishFabPointer}
+        onPointerDown={onDragPointerDown}
+        onPointerMove={onDragPointerMove}
+        onPointerUp={(event) => finishDragPointer(event, true)}
+        onPointerCancel={(event) => finishDragPointer(event, true)}
         data-testid="ai-assistant"
       >
         <span className="ai-assist-fab-glow" aria-hidden="true" />
-        {open ? (
-          <span className="ai-assist-fab-icon is-close" aria-hidden="true">
-            ×
-          </span>
-        ) : (
-          <BrandMark size={28} className="ai-assist-fab-brand" />
-        )}
-        <span className="ai-assist-fab-label">{open ? a.close : a.brand}</span>
+        <BrandMark size={28} className="ai-assist-fab-brand" />
+        <span className="ai-assist-fab-label">{a.brand}</span>
       </button>
     </div>
   )

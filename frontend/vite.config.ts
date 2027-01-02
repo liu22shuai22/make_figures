@@ -7,6 +7,8 @@ import { closeTruncatedResponse } from './devProxy'
 // 开发时把 /api 代理到 127.0.0.1:8000，业务代码一律使用相对路径。
 export default defineConfig({
   plugins: [react()],
+  // Avoid a first-export page reload when Vite discovers the lazy ZIP dependencies.
+  optimizeDeps: { include: ['fflate', 'react-dom/server'] },
   server: {
     host: '127.0.0.1',
     port: 5173,

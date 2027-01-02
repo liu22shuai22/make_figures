@@ -400,7 +400,8 @@ export default function FlowWorkbench({
   const emptyDraft = isEmptyFlow(flow)
   useImperativeHandle(compareReader, () => () => ({
     flow: emptyDraft ? undefined : flow.nodes.length && asFlowSpec(flow)
-      ? { title: flow.title, flow, positions: positionsById, style: renderStyle }
+      ? { title: flow.title, flow, positions: positionsById, style: renderStyle,
+          capture: async () => ({ kind: 'flow', spec: flow, positions: positionsById, style: renderStyle }) }
       : { title: flow.title, error: t.flow.flowchartSpecIsInvalid },
   }))
   const cold = emptyDraft && !manualOpen
@@ -506,7 +507,8 @@ export default function FlowWorkbench({
     if (command.type === 'adopt' && command.spec) {
       setFlow(command.spec)
       if (typeof command.text === 'string') setDescribe(command.text.slice(0, FLOW_LIMITS.describe))
-      setPositionsById(undefined)
+      setPositionsById(command.positions)
+      if (command.style) setRenderStyle(command.style)
       setAdjusting(false)
       setManualOpen(true)
       setError(null)

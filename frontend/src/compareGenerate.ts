@@ -11,7 +11,7 @@ import {
 } from './api'
 import { asFlowSpec, type FlowSpec } from './flowSpec'
 import { parseSequenceSpec, signatureOfSequence, toSequenceJson, validateSequenceSpec } from './sequenceSpec'
-import { parseSpec, signatureOf, toJsonSpec, validateSpec } from './spec'
+import { parseSpec, positionsByName, signatureOf, toJsonSpec, validateSpec } from './spec'
 import {
   DEFAULT_RENDER_STYLE,
   type RenderResult,
@@ -23,13 +23,14 @@ import { parseUseCaseSpec, signatureOfUseCase, toUseCaseJson, validateUseCaseSpe
 
 export type CompareKind = 'er' | 'usecase' | 'sequence' | 'flow'
 
-export type CompareOutcome =
+export type CompareOutcome = (
   | { kind: 'er'; spec: SpecDraft; result: RenderResult }
   | { kind: 'usecase'; spec: UseCaseSpecDraft; result: RenderResult }
   | { kind: 'sequence'; spec: SequenceSpecDraft; result: RenderResult }
-  | { kind: 'flow'; spec: FlowSpec }
+  | { kind: 'flow'; spec: FlowSpec; positions?: import('./flowLayout').FlowPositions; style?: import('./types').RenderStyle }
+) & { manual?: NonNullable<import('./types').CompareAdoptBundle['manual']>[import('./types').DiagramKind] }
 
-function renderResult(signature: string, response: { overview: RenderResult['overview']; entities: RenderResult['entities']; layout?: RenderResult['layout'] }): RenderResult {
+export function renderResult(signature: string, response: { overview: RenderResult['overview']; entities: RenderResult['entities']; layout?: RenderResult['layout'] }): RenderResult {
   return {
     style: { ...DEFAULT_RENDER_STYLE },
     format: 'png',
@@ -40,6 +41,17 @@ function renderResult(signature: string, response: { overview: RenderResult['ove
     entities: response.entities,
     layout: response.layout,
   }
+}
+
+export async function renderCompareSequence(spec: SequenceSpecDraft, token: string, signal: AbortSignal,
+  original?: CompareOutcome): Promise<CompareOutcome> {
+  const previous = original?.kind === 'sequence' ? original : undefined
+  const positions = positionsByName(spec.participants, previous?.manual?.nodes)
+  const style = previous?.result.style ?? DEFAULT_RENDER_STYLE
+  const ratio = previous?.result.ratio ?? 'auto'
+  const rendered = await renderSequenceSpec(toSequenceJson(spec, positions), 'png', ratio, token, style, signal)
+  const result = renderResult(signatureOfSequence(spec, positions), rendered)
+  return { kind: 'sequence', spec, result: { ...result, style, ratio }, manual: previous?.manual }
 }
 
 export async function generateCompareKind(
@@ -78,8 +90,7 @@ export async function generateCompareKind(
     const blocked = firstError(validateSequenceSpec(parsed.spec))
     if (blocked) throw new Error(blocked)
     onPhase('rendering')
-    const rendered = await renderSequenceSpec(toSequenceJson(parsed.spec), 'png', 'auto', token, DEFAULT_RENDER_STYLE, signal)
-    return { kind, spec: parsed.spec, result: renderResult(signatureOfSequence(parsed.spec), rendered) }
+    return renderCompareSequence(parsed.spec, token, signal)
   }
   const generated = await generateFlowSpec(text, token, signal, business)
   const spec = asFlowSpec(generated.spec)

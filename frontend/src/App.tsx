@@ -1,4 +1,5 @@
 import { draftPreview } from './compareDrafts'
+import { renderResult } from './compareGenerate'
 import { renderSpec, renderSequenceSpec, renderUseCaseSpec } from './api'
 import { toJsonSpec } from './spec'
 import { toSequenceJson } from './sequenceSpec'
@@ -297,13 +298,35 @@ export default function App({ compareReader, command, selectedKind, onOpenCompar
     [seqSpec, savedSeqPositions],
   )
   useImperativeHandle(compareReader, () => () => ({
-    er: emptyErDraft ? undefined : draftPreview(spec.title, draftSignature, resultByKind.er, erIssues,
-      (key, signal) => renderSpec(toJsonSpec(spec, savedPositions, savedRelationPositions,
-        attributePoints(spec, attributePositionsById)), 'png', ratio, key, renderStyle, signal)),
-    usecase: emptyUcDraft ? undefined : draftPreview(ucSpec.title || ucSpec.system, ucDraftSignature, resultByKind.usecase, ucIssues,
-      (key, signal) => renderUseCaseSpec(toUseCaseJson(ucSpec, savedUcPositions, savedUcLabelPositions), 'png', ratio, key, renderStyle, signal)),
-    sequence: emptySeqDraft ? undefined : draftPreview(seqSpec.title, seqDraftSignature, resultByKind.sequence, seqIssues,
-      (key, signal) => renderSequenceSpec(toSequenceJson(seqSpec, savedSeqPositions), 'png', ratio, key, renderStyle, signal)),
+    er: emptyErDraft ? undefined : {
+      ...draftPreview(spec.title, draftSignature, resultByKind.er, erIssues,
+        (key, signal) => renderSpec(toJsonSpec(spec, savedPositions, savedRelationPositions,
+          attributePoints(spec, attributePositionsById)), 'png', ratio, key, renderStyle, signal)),
+      capture: async (key, signal) => {
+        const response = await renderSpec(toJsonSpec(spec, savedPositions, savedRelationPositions,
+          attributePoints(spec, attributePositionsById)), 'png', ratio, key, renderStyle, signal)
+        return { kind: 'er', spec, result: { ...renderResult(draftSignature, response), ratio, style: renderStyle },
+          manual: { nodes: positionsById, relations: relationPositionsById, attributes: attributePositionsById } }
+      },
+    },
+    usecase: emptyUcDraft ? undefined : {
+      ...draftPreview(ucSpec.title || ucSpec.system, ucDraftSignature, resultByKind.usecase, ucIssues,
+        (key, signal) => renderUseCaseSpec(toUseCaseJson(ucSpec, savedUcPositions, savedUcLabelPositions), 'png', ratio, key, renderStyle, signal)),
+      capture: async (key, signal) => {
+        const response = await renderUseCaseSpec(toUseCaseJson(ucSpec, savedUcPositions, savedUcLabelPositions), 'png', ratio, key, renderStyle, signal)
+        return { kind: 'usecase', spec: ucSpec, result: { ...renderResult(ucDraftSignature, response), ratio, style: renderStyle },
+          manual: { nodes: ucPositionsById, relations: ucLabelPositionsById } }
+      },
+    },
+    sequence: emptySeqDraft ? undefined : {
+      ...draftPreview(seqSpec.title, seqDraftSignature, resultByKind.sequence, seqIssues,
+        (key, signal) => renderSequenceSpec(toSequenceJson(seqSpec, savedSeqPositions), 'png', ratio, key, renderStyle, signal)),
+      capture: async (key, signal) => {
+        const response = await renderSequenceSpec(toSequenceJson(seqSpec, savedSeqPositions), 'png', ratio, key, renderStyle, signal)
+        return { kind: 'sequence', spec: seqSpec, result: { ...renderResult(seqDraftSignature, response), ratio, style: renderStyle },
+          manual: { nodes: seqPositionsById } }
+      },
+    },
   }))
   const activeResult = resultByKind[diagramKind]
   const activeAcceptance = acceptances[diagramKind]
@@ -757,17 +780,17 @@ export default function App({ compareReader, command, selectedKind, onOpenCompar
       if (adopted.er) {
         setSpec(adopted.er.spec)
         lastGeneratedSpec.current = adopted.er.spec
-        setPositionsById(undefined)
-        setRelationPositionsById(undefined)
-        setAttributePositionsById(undefined)
+        setPositionsById(adopted.manual?.er?.nodes)
+        setRelationPositionsById(adopted.manual?.er?.relations)
+        setAttributePositionsById(adopted.manual?.er?.attributes)
         originalByKind.current.er = adopted.er.result
         setResultByKind((current) => ({ ...current, er: adopted.er!.result }))
       }
       if (adopted.usecase) {
         setUcSpec(adopted.usecase.spec)
         lastGeneratedUcSpec.current = adopted.usecase.spec
-        setUcPositionsById(undefined)
-        setUcLabelPositionsById(undefined)
+        setUcPositionsById(adopted.manual?.usecase?.nodes)
+        setUcLabelPositionsById(adopted.manual?.usecase?.relations)
         setUcReview(null)
         originalByKind.current.usecase = adopted.usecase.result
         setResultByKind((current) => ({ ...current, usecase: adopted.usecase!.result }))
@@ -775,7 +798,7 @@ export default function App({ compareReader, command, selectedKind, onOpenCompar
       if (adopted.sequence) {
         setSeqSpec(adopted.sequence.spec)
         lastGeneratedSeqSpec.current = adopted.sequence.spec
-        setSeqPositionsById(undefined)
+        setSeqPositionsById(adopted.manual?.sequence?.nodes)
         originalByKind.current.sequence = adopted.sequence.result
         setResultByKind((current) => ({ ...current, sequence: adopted.sequence!.result }))
       }

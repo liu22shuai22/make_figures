@@ -1,30 +1,36 @@
-import { evidenceRows, type Finding, type ReviewInput } from '../compareReview'
+import { evidenceRows, insertedPositions, proposeEdit, updateReport, type CompareReport, type Proposal, type Finding, type ReviewInput } from '../compareReview'
 import { generateBusiness, reviewComparison } from '../api'
 import { resolveBrief, type SharedBrief } from '../compareBusiness'
 import { useEffect, useRef, useState } from 'react'
 import type { CompareDrafts } from '../compareDrafts'
-import { generateCompareKind, type CompareKind, type CompareOutcome } from '../compareGenerate'
+import { generateCompareKind, renderCompareSequence, type CompareKind, type CompareOutcome } from '../compareGenerate'
 import { useLocale } from '../LocaleContext'
-import type { DiagramKind } from '../types'
-import FlowCompareSvg from './FlowCompareSvg'
+import { DEFAULT_RENDER_STYLE, type DiagramKind } from '../types'
+import FlowCompareSvg, { prepareFlowPreview } from './FlowCompareSvg'
+import VersionComparison from './VersionComparison'
 import { DESCRIBE_TEXT_MAX } from '../limits'
+import { downloadBytes, downloadText } from '../download'
+import { encodeBackup, readBackup } from '../compareBackup'
+import { availableName, backupProject, importProject, type ProjectBackup } from '../compareProjects'
+import { listVersions, loadVersion, saveVersion, type ProjectVersion, type ProjectSnapshot } from '../compareProjects'
 
 const KINDS: CompareKind[] = ['er', 'usecase', 'sequence', 'flow']
 
 type Cell = {
   phase?: 'generating' | 'rendering'
   error?: string
-  preview?: { outcome: CompareOutcome; brief: SharedBrief }
+  preview?: { outcome: CompareOutcome; brief: SharedBrief; layout?: Awaited<ReturnType<typeof prepareFlowPreview>> }
   applied?: boolean
 }
 
 export default function ComparePanel({
-  open, current, drafts, token, onClose, onKind, onLogin, onAdopt,
+  open, current, drafts, token, username, onClose, onKind, onLogin, onAdopt,
 }: {
   open: boolean
   current: DiagramKind | 'flow' | 'papers'
   drafts: CompareDrafts
   token?: string
+  username: string | null
   onClose: () => void
   onKind: (kind: CompareKind) => void
   onLogin: () => void
@@ -38,25 +44,54 @@ export default function ComparePanel({
   const [showDrafts, setShowDrafts] = useState(false)
   const [layouts, setLayouts] = useState<Partial<Record<CompareKind, { url?: string; error?: string }>>>({})
   const [expanded, setExpanded] = useState<CompareKind>()
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
   const controller = useRef<AbortController | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   const hasDrafts = KINDS.some(kind => drafts[kind])
   const prompt = text.trim()
   const [brief, setBrief] = useState<SharedBrief>()
   const [briefError, setBriefError] = useState('')
-  const [report, setReport] = useState<{ findings: Finding[]; diagrams: ReviewInput['diagrams'] }>()
+  const [report, setReport] = useState<CompareReport>()
+  const [dismissed, setDismissed] = useState<Finding[]>([])
+  const [history, setHistory] = useState<{ kind: CompareKind; cell: Cell; report: CompareReport; dismissed: Finding[] }[]>([])
+  const undo = history[history.length - 1]
   const [reviewError, setReviewError] = useState('')
+  const [exportError, setExportError] = useState('')
+  const [exporting, setExporting] = useState(false)
   const [reviewing, setReviewing] = useState(false)
+  const [versions, setVersions] = useState<ProjectVersion[]>([])
+  const [projectName, setProjectName] = useState('')
+  const [project, setProject] = useState<ProjectVersion>()
+  const [comparing, setComparing] = useState(false)
+  const [projectError, setProjectError] = useState('')
+  const [backup, setBackup] = useState<ProjectBackup>()
+  const [imported, setImported] = useState<ProjectVersion>()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [saving, setSaving] = useState(false)
+  const busy = working || saving
+  const [saved, setSaved] = useState<ProjectSnapshot>()
   const [location, setLocation] = useState<{ kind: CompareKind; row: number | null }>()
   const previewRef = useRef<HTMLElement>(null)
   const currentBrief = brief?.text === prompt ? brief : undefined
 
   useEffect(() => {
+    if (!open || !username || saving) return
+    let active = true
+    listVersions(username).then(rows => {
+      if (active) setVersions(rows)
+    }).catch(() => { if (active) setProjectError(c.projectFailed) })
+    return () => { active = false }
+  }, [open, username, c.projectFailed, saving])
+
+  useEffect(() => {
     if (!open) return
     setReviewing(false)
+    setExporting(false)
+    setComparing(false)
+    setBackup(undefined)
+    setExportError('')
     setLocation(undefined)
-    setShowDrafts(hasDrafts)
+    setShowDrafts(hasDrafts && !project)
     setExpanded(undefined)
     setLayouts({})
     setCells(prev => Object.fromEntries(Object.entries(prev).map(([kind, cell]) =>
@@ -77,12 +112,66 @@ export default function ComparePanel({
   }
 
   function invalidateReview() {
+    setExportError('')
+    setHistory([])
+    setDismissed([])
     setReport(undefined)
     setReviewError('')
     setLocation(undefined)
   }
 
+  async function confirmEdit(finding: Finding, proposal: Proposal) {
+    const kind = proposal.kind
+    const previous = cells[kind]
+    if (!report || !token || !currentBrief || !previous?.preview || controller.current) return
+    const task = new AbortController()
+    controller.current = task
+    setBusy(true)
+    setReviewError('')
+    try {
+      const original = previous.preview.outcome
+      const outcome: CompareOutcome = proposal.kind === 'sequence'
+        ? await renderCompareSequence(proposal.spec, token, task.signal, original)
+        : { kind: 'flow', spec: proposal.spec, style: original.kind === 'flow' ? original.style : undefined }
+      if (outcome.kind === 'flow' && original.kind === 'flow' && original.positions) {
+        const old = previous.preview.layout ?? await prepareFlowPreview(original.spec, task.signal, original.style?.fontSize, original.positions)
+        outcome.positions = insertedPositions(outcome.spec, old, original.style?.fontSize ?? DEFAULT_RENDER_STYLE.fontSize)
+      }
+      const layout = outcome.kind === 'flow'
+        ? await prepareFlowPreview(outcome.spec, task.signal, outcome.style?.fontSize, outcome.positions)
+        : undefined
+      if (task.signal.aborted) return
+      const next = updateReport(report, finding, outcome)
+      setHistory(prev => [...prev, { kind, cell: previous, report, dismissed }].slice(-12))
+      setReport(next)
+      const remaining = report.findings.filter(item => item !== finding)
+      setDismissed(next.findings.filter((_, index) => dismissed.includes(remaining[index])))
+      setLocation(undefined)
+      patch(kind, { preview: { outcome, brief: currentBrief, layout }, applied: false, error: undefined })
+      setExpanded(next.findings.length ? undefined : kind)
+    } catch (error) {
+      if (!task.signal.aborted) setReviewError(kind === 'flow' ? c.editFailed : error instanceof Error ? error.message : c.failed)
+    } finally {
+      if (controller.current === task) {
+        controller.current = null
+        setBusy(false)
+      }
+    }
+  }
+
+  function undoEdit() {
+    if (!undo || controller.current) return
+    setCells(prev => ({ ...prev, [undo.kind]: undo.cell }))
+    setReport(undo.report)
+    setReviewError('')
+    setDismissed(undo.dismissed)
+    setHistory(prev => prev.slice(0, -1))
+    setExpanded(undefined)
+    setLocation(undefined)
+  }
+
   function stop() {
+    setExporting(false)
     setReviewing(false)
     controller.current?.abort()
     controller.current = null
@@ -139,8 +228,167 @@ export default function ComparePanel({
   }
 
   const currentKinds = KINDS.filter(kind => currentBrief && cells[kind]?.preview?.brief === currentBrief)
+  const previews = currentKinds.map(kind => cells[kind]!.preview!)
+  const dirty = !saved || saved.brief !== currentBrief || saved.report !== report ||
+    saved.selected.length !== selected.length || saved.selected.some(kind => !selected.includes(kind)) ||
+    saved.previews.length !== previews.length || saved.previews.some((item, i) => item.outcome !== previews[i].outcome)
+  const projectLabel = project && project.name + ' · v' + project.version
+  const importName = backup && availableName(backup.name, new Set(versions.map(row => row.name)), c.importSuffix)
 
-  async function review() {
+  async function downloadBackup() {
+    if (!username || !project || busy) return
+    setSaving(true)
+    setProjectError('')
+    try {
+      const data = await backupProject(username, project.name)
+      const name = project.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
+      await downloadText(name + '.sand.json', encodeBackup(data))
+    } catch {
+      setProjectError(c.backupFailed)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function inspectBackup(file: File) {
+    setSaving(true)
+    setProjectError('')
+    setImported(undefined)
+    setBackup(undefined)
+    try {
+      setBackup(await readBackup(file))
+    } catch {
+      setProjectError(c.invalidBackup)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function confirmImport() {
+    if (!username || !backup || busy) return
+    setSaving(true)
+    setProjectError('')
+    try {
+      const latest = await importProject(username, backup, c.importSuffix)
+      setBackup(undefined)
+      setImported(latest)
+    } catch {
+      setProjectError(c.projectFailed)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function saveProject() {
+    const name = projectName.trim()
+    if (!username || !name || !currentBrief || !previews.length || busy || saving) return
+    const snapshot: ProjectSnapshot = {
+      brief: currentBrief,
+      previews: previews.map(({ outcome, layout }) => ({ outcome, layout })),
+      report,
+      selected,
+    }
+    setProjectError('')
+    setSaving(true)
+    try {
+      const version = await saveVersion(username, name, snapshot)
+      setProject(version)
+      setSaved(snapshot)
+    } catch {
+      setProjectError(c.projectFailed)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function restoreProject(version: ProjectVersion) {
+    if (!username || busy || saving || (dirty && (prompt || previews.length) && !window.confirm(c.replacePreview))) return
+    setSaving(true)
+    setProjectError('')
+    try {
+      const snapshot = await loadVersion(username, version)
+      const restored: Partial<Record<CompareKind, Cell>> = {}
+      for (const preview of snapshot.previews) {
+        restored[preview.outcome.kind] = { preview: { ...preview, brief: snapshot.brief } }
+      }
+      invalidateReview()
+      setText(snapshot.brief.text)
+      setBrief(snapshot.brief)
+      setBriefError('')
+      setCells(restored)
+      setSelected(snapshot.selected)
+      setReport(snapshot.report)
+      setProjectName(version.name)
+      setImported(undefined)
+      setBackup(undefined)
+      setProject(version)
+      setSaved(snapshot)
+      setExpanded(undefined)
+      setShowDrafts(false)
+      panel.current?.scrollTo({ top: 0 })
+    } catch {
+      setProjectError(c.projectFailed)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function captureDraft(kind: CompareKind) {
+    const draft = drafts[kind]
+    if (!draft?.capture || !currentBrief || !token || busy || controller.current) return
+    if (!window.confirm(label(kind) + ' · ' + c.confirmCapture)) return
+    const task = new AbortController()
+    controller.current = task
+    setBusy(true)
+    setProjectError('')
+    try {
+      const outcome = await draft.capture(token, task.signal)
+      const layout = outcome.kind === 'flow'
+        ? await prepareFlowPreview(outcome.spec, task.signal, outcome.style?.fontSize, outcome.positions)
+        : undefined
+      if (task.signal.aborted) return
+      const old = cells[kind]?.preview?.outcome
+      if (!old || JSON.stringify(evidenceRows(old)) !== JSON.stringify(evidenceRows(outcome))) invalidateReview()
+      else setHistory([])
+      patch(kind, { preview: { outcome, layout, brief: currentBrief }, applied: false, error: undefined })
+    } catch {
+      if (!task.signal.aborted) setProjectError(c.captureFailed)
+    } finally {
+      if (controller.current === task) {
+        controller.current = null
+        setBusy(false)
+      }
+    }
+  }
+  const exportKinds = currentKinds.filter(kind => selected.includes(kind))
+  const missing = selected.filter(kind => !currentKinds.includes(kind))
+
+  async function exportArchive() {
+    if (controller.current || !exportKinds.length) return
+    const task = new AbortController()
+    controller.current = task
+    setBusy(true)
+    setExporting(true)
+    setExportError('')
+    try {
+      const { buildArchive, reportText } = await import('../compareExport')
+      const chosen = exportKinds.map(kind => cells[kind]!.preview!)
+      const version = project && !dirty ? projectLabel : undefined
+      const bytes = await buildArchive(chosen, prompt, report && reportText(report, c, label, version), task.signal)
+      const filename = version ? 'Semantic-Sand-v' + project!.version + '.zip' : 'Semantic-Sand.zip'
+      if (!task.signal.aborted) await downloadBytes(filename, bytes, 'application/zip')
+    } catch {
+      if (!task.signal.aborted) setExportError(c.exportFailed)
+    } finally {
+      if (controller.current === task) {
+        controller.current = null
+        setBusy(false)
+        setExporting(false)
+      }
+    }
+  }
+
+  async function review(focus?: Finding) {
     if (!token || !currentBrief || controller.current || currentKinds.length < 2) return
     const diagrams: ReviewInput['diagrams'] = {}
     for (const kind of currentKinds) diagrams[kind] = evidenceRows(cells[kind]!.preview!.outcome)
@@ -150,8 +398,17 @@ export default function ComparePanel({
     setReviewing(true)
     setReviewError('')
     try {
-      const findings = await reviewComparison(prompt, { business: currentBrief.business, diagrams }, token, task.signal)
-      if (!task.signal.aborted) setReport({ findings, diagrams })
+      const input: ReviewInput = { business: currentBrief.business, diagrams }
+      if (focus) input.focus = { source: focus.source, reason: focus.reason }
+      const findings = await reviewComparison(prompt, input, token, task.signal)
+      if (!task.signal.aborted) {
+        if (focus && report) {
+          setReport({ ...report, findings: report.findings.flatMap(item => item === focus ? findings : [item]) })
+        } else {
+          setDismissed([])
+          setReport({ findings, diagrams })
+        }
+      }
     } catch (error) {
       if (!task.signal.aborted) setReviewError(error instanceof Error ? error.message : c.failed)
     } finally {
@@ -175,6 +432,7 @@ export default function ComparePanel({
     const preview = cells[kind]?.preview
     if (!preview || preview.brief !== currentBrief || busy || !window.confirm(label(kind) + ' · ' + c.confirmReplace)) return
     onAdopt(preview.outcome, preview.brief.text)
+    setHistory(prev => prev.filter(entry => entry.kind !== kind))
     patch(kind, { applied: true })
     setLayouts(prev => ({ ...prev, [kind]: undefined }))
   }
@@ -183,12 +441,13 @@ export default function ComparePanel({
     if (!open) return
     function escape(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
-      if (expanded) setExpanded(undefined)
+      if (comparing) setComparing(false)
+      else if (expanded) setExpanded(undefined)
       else onClose()
     }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
-  }, [open, expanded, onClose])
+  }, [open, expanded, comparing, onClose])
 
   if (!open) return null
   return (
@@ -198,11 +457,15 @@ export default function ComparePanel({
         aria-labelledby="compare-title" data-testid="compare-panel">
         <div className="compare-head">
           <div>
-            <h2 id="compare-title">{c.title}</h2>
-            <p>{showDrafts ? c.draftLead : c.lead}</p>
+            <h2 id="compare-title">{comparing ? c.compareVersions : c.title}</h2>
+            <p>{comparing ? c.savedOnly : showDrafts ? c.draftLead : c.lead}</p>
           </div>
           <button type="button" className="btn" onClick={onClose} data-testid="compare-close">{c.close}</button>
         </div>
+        {comparing && username && project ? (
+          <VersionComparison owner={username} project={project} versions={versions} label={label}
+            onBack={() => setComparing(false)} />
+        ) : <>
         <div className="compare-actions">
           {[true, false].map(mode => (
             <button type="button" key={String(mode)} className="btn btn-small" disabled={busy}
@@ -210,8 +473,60 @@ export default function ComparePanel({
               {mode ? c.drafts : c.create}
             </button>
           ))}
-          {busy && <button className="btn" onClick={stop} data-testid="compare-stop">{c.stop}</button>}
+          {working && <button className="btn" onClick={stop} data-testid="compare-stop">{c.stop}</button>}
         </div>
+        {username && (
+          <div className="compare-actions compare-projects">
+            <select aria-label={c.openVersion} disabled={busy || saving} value=""
+              onChange={event => { const entry = versions[Number(event.target.value)]; if (entry) void restoreProject(entry) }}>
+              <option value="" disabled>{c.openVersion}</option>
+              {versions.map((entry, index) => (
+                <option key={JSON.stringify([entry.name, entry.version])} value={index}>
+                  {entry.name} · v{entry.version} · {new Date(entry.savedAt).toLocaleString()}
+                </option>
+              ))}
+            </select>
+            {!showDrafts && <>
+              <input aria-label={c.projectName} placeholder={c.projectName} maxLength={60} value={projectName}
+                disabled={busy || saving} onChange={event => setProjectName(event.target.value)} />
+              <button className="btn btn-small" disabled={busy || saving || !projectName.trim() || !previews.length}
+                onClick={() => void saveProject()}>{c.saveVersion}</button>
+            </>}
+            {project && !showDrafts && <span role="status">{projectLabel}{dirty ? ' · ' + c.dirty : ''}</span>}
+            {project && versions.filter(entry => entry.name === project.name).length > 1 &&
+              <button className="btn btn-small" disabled={busy} onClick={() => {
+                setComparing(true)
+                panel.current?.scrollTo({ top: 0 })
+              }}>{c.compareVersions}</button>}
+            {project && <button className="btn btn-small" disabled={busy} onClick={() => void downloadBackup()}>
+              {c.backupProject}
+            </button>}
+            <input hidden type="file" accept=".json,application/json" ref={fileInput} onChange={event => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void inspectBackup(file)
+            }} />
+            <button className="btn btn-small" disabled={busy} onClick={() => fileInput.current?.click()}>{c.importProject}</button>
+            {projectError && <span role="alert" className="compare-error">{projectError}</span>}
+            {imported && <button className="link-btn" disabled={busy} onClick={() => void restoreProject(imported)}>
+              {c.openImported} · {imported.name} · v{imported.version}
+            </button>}
+          </div>
+        )}
+        {backup && (
+          <section className="compare-report" aria-label={c.importProject}>
+            <strong>{backup.name} · {backup.versions.length} {c.versionCount}</strong>
+            {importName !== backup.name && <p>{c.importAs} · {importName}</p>}
+            {backup.versions.map(({ version, savedAt, snapshot }) => (
+              <p key={version}>v{version} · {new Date(savedAt).toLocaleString()} · {snapshot.previews.map(item =>
+                label(item.outcome.kind)).join(' · ')}{snapshot.report ? ' · ' + c.review : ''}</p>
+            ))}
+            <div className="compare-actions">
+              <button className="btn btn-primary btn-small" disabled={busy} onClick={() => void confirmImport()}>{c.confirmImport}</button>
+              <button className="btn btn-small" disabled={busy} onClick={() => setBackup(undefined)}>{c.cancelImport}</button>
+            </div>
+          </section>
+        )}
         {!showDrafts && <>
           <label className="compare-describes compare-describe-card">
             <span>{c.describe} · {text.length} / {DESCRIBE_TEXT_MAX}</span>
@@ -248,6 +563,19 @@ export default function ComparePanel({
               {busy ? c.generating : c.generate}
             </button> : <button className="btn btn-primary" onClick={onLogin} data-testid="compare-login">{c.goLogin}</button>}
           </div>
+          {currentKinds.length > 0 && (
+            <div className="compare-actions">
+              <button className="btn btn-small" disabled={busy || !exportKinds.length} onClick={() => void exportArchive()}>
+                {exporting ? c.exporting : c.exportZip}
+              </button>
+              {exportKinds.length > 0 && <span>{[
+                ...exportKinds.map(kind => label(kind) + (kind === 'flow' ? '.svg' : '.png')),
+                c.describe, ...(report ? [c.review] : []),
+              ].join(' · ')}</span>}
+              {missing.length > 0 && <span className="muted">{c.skipped} · {missing.map(label).join(' · ')}</span>}
+            </div>
+          )}
+          {exportError && <p role="alert" className="compare-error">{exportError}</p>}
           {token && currentKinds.length >= 2 && (
             <div className="compare-actions">
               <button className="btn btn-small" disabled={busy} onClick={() => { setExpanded(undefined); void review() }}>
@@ -257,13 +585,27 @@ export default function ComparePanel({
             </div>
           )}
           {reviewError && <p role="alert" className="compare-error">{reviewError}</p>}
+          {undo && (
+            <div className="compare-actions" role="status">
+              <span>{label(undo.kind)} · {c.updated}</span>
+              <button className="btn btn-small" disabled={busy} onClick={undoEdit}>{c.undo}</button>
+            </div>
+          )}
           {report && !expanded && (
             <div className="compare-report" role="region" aria-label={c.review}>
-              {!report.findings.length && <p role="status">{c.clear}</p>}
-              {report.findings.map((finding, index) => (
-                <article key={index}>
-                  <strong>{c[finding.category]} · {finding.reason}</strong>
+              {report.partial && <p role="status">{c.partial}</p>}
+              {!report.partial && !report.findings.length && <p role="status">{c.clear}</p>}
+              {report.findings.map((finding, index) => {
+                const target = finding.edit?.action === 'sender' ? 'sequence' : 'flow'
+                const proposal = proposeEdit(finding, cells[target]?.preview?.outcome)
+                return <article key={index}>
+                  <strong>{finding.needsReview ? c.needsReview : c[finding.category]} · {finding.reason}</strong>
                   <p>“{finding.source}”</p>
+                  {finding.needsReview && (
+                    <button className="btn btn-small" disabled={busy} onClick={() => void review(finding)}>
+                      {reviewing ? c.reviewing : c.recheck}
+                    </button>
+                  )}
                   {finding.evidence.map((item, position) => (
                     <button className="link-btn" key={position} onClick={() => {
                       setLocation(item)
@@ -272,8 +614,28 @@ export default function ComparePanel({
                       {label(item.kind)} · {item.row === null ? c.absent : report.diagrams[item.kind]?.[item.row - 1]}
                     </button>
                   ))}
+                  {proposal && dismissed.includes(finding) && (
+                    <button className="link-btn" disabled={busy}
+                      onClick={() => setDismissed(prev => prev.filter(item => item !== finding))}>
+                      {c.restoreSuggestion}
+                    </button>
+                  )}
+                  {proposal && !dismissed.includes(finding) && (
+                    <div className="compare-edit">
+                      <p>{c.before} · {proposal.before}</p>
+                      <p>{c.after} · {proposal.after.join(' / ')}</p>
+                      <div className="compare-actions">
+                        <button className="btn btn-primary btn-small" disabled={busy} onClick={() => void confirmEdit(finding, proposal)}>
+                          {c.confirmEdit}
+                        </button>
+                        <button className="btn btn-small" disabled={busy} onClick={() => setDismissed(prev => [...prev, finding])}>
+                          {c.cancelSuggestion}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </article>
-              ))}
+              })}
             </div>
           )}
         </>}
@@ -308,8 +670,9 @@ export default function ComparePanel({
                 <div className={'compare-stage' + (ready ? '' : ' is-empty')}>
                   {cell?.phase ? <p role="status">{cell.phase === 'rendering' ? t.busyLayoutEllipsis : t.busyGenerateEllipsis}</p>
                     : image ? <img src={image} alt={label(kind)} />
-                    : flow ? <FlowCompareSvg flow={flow} positions={showDrafts ? draft?.positions : undefined}
-                      style={showDrafts ? draft?.style : undefined} />
+                    : flow ? <FlowCompareSvg flow={flow} prepared={showDrafts ? undefined : preview?.layout}
+                      positions={showDrafts ? draft?.positions : outcome?.kind === 'flow' ? outcome.positions : undefined}
+                      style={showDrafts ? draft?.style : outcome?.kind === 'flow' ? outcome.style : undefined} />
                     : <p>{showDrafts ? draft ? draft.error || c.pending : c.noDraft : c.empty}</p>}
                 </div>
                 {error && !cell?.phase && (!showDrafts || !draft?.error) && <p role="alert" className="compare-error">{error}</p>}
@@ -325,6 +688,8 @@ export default function ComparePanel({
                       onClick={() => { onKind(kind); onClose() }}>{c.openEditor}</button>
                   </> : preview && <button className="btn btn-primary btn-small" disabled={busy || stale}
                     data-testid={`compare-apply-${kind}`} onClick={() => apply(kind)}>{c.apply}</button>}
+                  {!showDrafts && currentBrief && token && draft?.capture && !draft.error &&
+                    <button className="link-btn" disabled={busy} onClick={() => void captureDraft(kind)}>{c.capture}</button>}
                   {!showDrafts && token && <button className="link-btn" disabled={busy || !prompt}
                     onClick={() => void run([kind])} data-testid={`compare-retry-${kind}`}>
                     {error ? c.retry : preview ? c.regenerate : c.single}
@@ -334,6 +699,7 @@ export default function ComparePanel({
             )
           })}
         </div>
+        </>}
       </div>
     </div>
   )

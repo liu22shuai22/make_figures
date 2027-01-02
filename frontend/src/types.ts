@@ -215,6 +215,11 @@ export interface SequenceJsonSpec {
 
 /** 对照框一次生成后写回草稿。描述按图种分开。 */
 export interface CompareAdoptBundle {
+  manual?: Partial<Record<DiagramKind, {
+    nodes?: DiagramPositions
+    relations?: DiagramPositions
+    attributes?: DiagramPositions
+  }>>
   describe: {
     er?: string
     usecase?: string
@@ -238,6 +243,8 @@ export interface WorkbenchCommand {
 
 /** 欢迎页跳到流程图工作台时携带的一次性指令 */
 export interface FlowWorkbenchCommand {
+  positions?: import('./flowLayout').FlowPositions
+  style?: RenderStyle
   type: 'sample' | 'describe' | 'adopt'
   nonce: number
   text?: string

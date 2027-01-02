@@ -785,6 +785,13 @@ export type AppCopy = {
     tabChat: string
     tabReview: string
     tabRecords: string
+    menuAria: string
+    menuClose: string
+    emptyTitle: string
+    emptyHint: string
+    emptyTitleWelcome: string
+    emptyHintWelcome: string
+    backToChat: string
     sessionList: string
     sessionNew: string
     sessionDelete: string
@@ -1149,6 +1156,51 @@ export type AppCopy = {
     language: string
   }
   compare: {
+    compareVersions: string
+    backToProject: string
+    savedOnly: string
+    loadingVersions: string
+    changes: string
+    noChanges: string
+    added: string
+    removed: string
+    modified: string
+    moved: string
+    autoPosition: string
+    backupProject: string
+    importProject: string
+    importAs: string
+    importSuffix: string
+    versionCount: string
+    confirmImport: string
+    cancelImport: string
+    openImported: string
+    backupFailed: string
+    invalidBackup: string
+    openVersion: string
+    projectName: string
+    saveVersion: string
+    dirty: string
+    projectFailed: string
+    replacePreview: string
+    capture: string
+    confirmCapture: string
+    captureFailed: string
+    exportZip: string
+    exporting: string
+    skipped: string
+    exportFailed: string
+    partial: string
+    needsReview: string
+    recheck: string
+    editFailed: string
+    cancelSuggestion: string
+    restoreSuggestion: string
+    before: string
+    after: string
+    confirmEdit: string
+    updated: string
+    undo: string
     review: string
     reviewing: string
     conflict: string

@@ -46,7 +46,7 @@ function isPoint(value: unknown): value is [number, number] {
     && value.every((coordinate) => typeof coordinate === 'number' && Number.isFinite(coordinate))
 }
 
-function parsePositions(value: unknown): DiagramPositions | undefined {
+export function parsePositions(value: unknown): DiagramPositions | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
   const entries = Object.entries(value as Record<string, unknown>)
   if (!entries.length) return undefined
@@ -66,7 +66,7 @@ function isAttr(value: unknown): boolean {
     && typeof (value as { pk?: unknown }).pk === 'boolean'
 }
 
-function parseErSpec(value: unknown): SpecDraft | null {
+export function parseErSpec(value: unknown): SpecDraft | null {
   if (!value || typeof value !== 'object') return null
   const title = (value as { title?: unknown }).title
   const entities = (value as { entities?: unknown }).entities
@@ -95,7 +95,7 @@ function parseErSpec(value: unknown): SpecDraft | null {
   return value as SpecDraft
 }
 
-function parseUcSpec(value: unknown): UseCaseSpecDraft | null {
+export function parseUcSpec(value: unknown): UseCaseSpecDraft | null {
   if (!value || typeof value !== 'object') return null
   const draft = value as UseCaseSpecDraft
   if (typeof draft.title !== 'string' || typeof draft.system !== 'string') return null
@@ -122,7 +122,7 @@ function parseUcSpec(value: unknown): UseCaseSpecDraft | null {
   return draft
 }
 
-function parseSeqSpec(value: unknown): SequenceSpecDraft | null {
+export function parseSeqSpec(value: unknown): SequenceSpecDraft | null {
   if (!value || typeof value !== 'object') return null
   const draft = value as SequenceSpecDraft
   if (typeof draft.title !== 'string') return null

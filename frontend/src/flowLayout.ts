@@ -269,7 +269,7 @@ function wrapText(text: string, fontSize: number, limit: number) {
   return lines
 }
 
-function measureNode(node: FlowSpec['nodes'][number], fontSize: number) {
+export function measureNode(node: FlowSpec['nodes'][number], fontSize: number) {
   const lines = wrapText(node.label, fontSize, node.type === 'decision' ? 9 : 12)
   const width = Math.max(...lines.map(line => textWidth(line, fontSize)))
   const height = lines.length * fontSize * 1.25
