@@ -774,7 +774,6 @@ export type AppCopy = {
   pageTitleRegister: string
   assistant: {
     brand: string
-    subtitle: string
     panelAria: string
     close: string
     closeAria: string
@@ -790,7 +789,6 @@ export type AppCopy = {
     emptyTitle: string
     emptyHint: string
     emptyTitleWelcome: string
-    emptyHintWelcome: string
     backToChat: string
     sessionList: string
     sessionNew: string
@@ -890,9 +888,6 @@ export type AppCopy = {
     thinking: (seconds: number) => string
     thought: (seconds: number) => string
     quickAria: string
-    showQuick: string
-    hideQuick: string
-    moreActions: string
     placeholder: string
     askAria: string
     send: string

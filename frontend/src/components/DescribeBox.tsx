@@ -3,9 +3,9 @@ import type { CanvasRatio, DiagramKind } from '../types'
 import CanvasRatioSelect from './CanvasRatioSelect'
 import { useLocale } from '../LocaleContext'
 import { errorSuggestsLogin } from '../loginErrorHint'
-import { DESCRIBE_LIMIT, DESCRIBE_TEXT_MAX } from '../limits'
+import { DESCRIBE_LIMIT } from '../limits'
 
-export { DESCRIBE_LIMIT, DESCRIBE_TEXT_MAX }
+export { DESCRIBE_LIMIT }
 
 interface DescribeBoxProps {
   text: string
