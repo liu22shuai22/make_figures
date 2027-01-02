@@ -29,6 +29,7 @@ from matplotlib.patches import Circle, Ellipse, Polygon, Rectangle
 import er_generator as er
 from interaction_generation import InteractionGeneration
 from usecase_anneal import arrange
+from usecase_reroute import column_order, find_path
 from er_generator import (
     LLMConnectionClosedError,
     LLMStreamInterruptedError,
@@ -882,6 +883,117 @@ def _layout_crossing_usecase(model):
     return None
 
 
+def _actor_name_box(box):
+    """The caption under a stick figure, where a line would strike through the text."""
+    _, x, y, w, h = box
+    return x, y + (h / 2 + 0.3) / 2, w - 0.1, h / 2 - 0.3
+
+
+def _lead_usecase_link(model, scene, index, pending=()):
+    """Draw one link through free space; None when every corridor is closed."""
+    link = model["links"][index]
+    lines, near = [], []
+    for i, path in enumerate(scene["paths"]):
+        if i != index and i not in pending:
+            shared = model["links"][i]["actor"] == link["actor"]
+            (near if shared else lines).extend(er._path_segments(path))
+    for dep in scene["dep_paths"]:
+        lines.extend(er._path_segments(dep["points"]))
+    rects = [box[1:] for box in scene["actors"] if box[0] != link["actor"]]
+    own = next(box for box in scene["actors"] if box[0] == link["actor"])
+    rects += [_actor_name_box(own), (own[1], own[2], 0.3, own[4])]
+    target = scene["use_cases"][link["use_case"]]
+    shapes = [box for i, box in enumerate(scene["use_cases"]) if i != link["use_case"]]
+    boxes = [*scene["use_cases"], *(box[1:] for box in scene["actors"])]
+    region = (min(x - w / 2 for x, _, w, _ in boxes) - 1.2, min(y - h / 2 for _, y, _, h in boxes) - 1.2,
+              max(x + w / 2 for x, _, w, _ in boxes) + 1.2, max(y + h / 2 for _, y, _, h in boxes) + 1.2)
+    path = find_path(scene["paths"][index][0], target, lines, near, shapes, rects, region)
+    if path is None:
+        return None
+    path[-1] = _ellipse_edge(*target, *path[-2])
+    paths = list(scene["paths"])
+    paths[index] = path
+    return dict(scene, paths=paths, dep_paths=[dict(dep) for dep in scene["dep_paths"]])
+
+
+def _lead_conflicting_links(model, scene, positions):
+    """Keep dragged diagrams renderable: lines that went around a node must do so again."""
+    if not any(scene["useCaseQuality"][key] for key in ("boxHits", "lineConflicts")):
+        return scene
+    rank = _finish_usecase_scene(model, scene)
+    straight = _usecase_candidate(model, positions, route=False)
+    for start in (straight, dict(straight, dep_paths=[dict(dep) for dep in scene["dep_paths"]])):
+        routes = [er._path_segments(path) for path in
+                  [*start["paths"], *(dep["points"] for dep in start["dep_paths"])]]
+        links = len(model["links"])
+        clash = {i: {j for j, other in enumerate(routes) if j != i and er._routes_conflict(routes[i], other)}
+                 for i in range(links)}
+        pending = []
+        while any(clash.values()) and len(pending) < 6:
+            worst = max(clash, key=lambda i: (len(clash[i]), math.dist(start["paths"][i][0], start["paths"][i][-1])))
+            pending.append(worst)
+            clash[worst] = set()
+            for others in clash.values():
+                others.discard(worst)
+        if any(clash.values()):
+            continue
+        trial = start
+        while pending and trial is not None:
+            index, *pending = sorted(pending, key=lambda i: math.dist(start["paths"][i][0], start["paths"][i][-1]))
+            trial = _lead_usecase_link(model, trial, index, pending)
+        if trial is not None:
+            led = _finish_usecase_scene(model, trial, short_labels_first=True)
+            if led < rank:
+                scene, rank = trial, led
+    return scene
+
+
+def _layout_usecase_column(model):
+    """One column of use cases between two rows of actors; None unless it is conflict-free."""
+    cases, actors = model["use_cases"], model["actors"]
+    links = [(link["actor"], link["use_case"]) for link in model["links"]]
+    deps = [(dep["from"], dep["to"]) for dep in model["dependencies"]]
+    if len(actors) < 2 or len(cases) < 3:
+        return None
+    half = max(_use_case_size(case["name"])[0] for case in cases) / 2
+    for seed in range(3):
+        order, sides, around = column_order(len(cases), len(actors), links, deps, seed=seed)
+        if len(around) > 4:
+            continue
+        for pitch, gap in ((1.3, 2.0), (1.5, 2.8), (1.7, 3.8)):
+            if _layout_deadline_reached():
+                return None
+            positions = {cases[index]["name"]: (0.0, row * pitch) for row, index in enumerate(order)}
+            for side in (-1, 1):
+                group = []
+                for index, actor in enumerate(actors):
+                    rows = sorted(order.index(c) for i, (a, c) in enumerate(links) if a == index and i not in around)
+                    if sides[index] == side:
+                        group.append((sum(rows) / len(rows) * pitch if rows else 0.0, index, actor["name"]))
+                previous = None
+                for y, _, name in sorted(group):
+                    width, height = _actor_size(name)
+                    if previous is not None:
+                        y = max(y, previous + height + 0.35)
+                    previous = y
+                    positions[name] = (side * (half + 0.45 + gap + width / 2), y)
+            scene = _usecase_candidate(model, positions, route=False)
+            if any(abs(order.index(a) - order.index(b)) > 1 for a, b in deps):
+                # Leave the unplaced links out so dependencies may use the corridors they will avoid.
+                kept = [i for i in range(len(links)) if i not in around]
+                partial = dict(model, links=[model["links"][i] for i in kept])
+                routed = _route_usecase_dependencies(
+                    dict(scene, paths=[scene["paths"][i] for i in kept]), partial)
+                scene = dict(scene, dep_paths=routed["dep_paths"])
+            remaining = sorted(around, key=lambda i: math.dist(scene["paths"][i][0], scene["paths"][i][-1]))
+            while remaining and scene is not None:
+                scene = _lead_usecase_link(model, scene, remaining[0], remaining[1:])
+                remaining = remaining[1:]
+            if scene is not None and not any(_finish_usecase_scene(model, scene, short_labels_first=True)[:4]):
+                return scene
+    return None
+
+
 def _finish_usecase_scene(model, scene, label_positions=None, *, short_labels_first=False):
     system_x0, system_y0, system_w, system_h = scene["system"]
     actor_boxes, uc_boxes, paths, dep_paths = (scene[key] for key in ("actors", "use_cases", "paths", "dep_paths"))
@@ -905,6 +1017,10 @@ def _finish_usecase_scene(model, scene, label_positions=None, *, short_labels_fi
         own = model["links"][i]["actor"] if i < len(actor_routes) else None
         actor_hits += sum(any(er._line_hits_shape(line, box) for line in lines)
                           for box in actor_shapes if box[-1] != own)
+        if own is not None:
+            # A line leaving the hand straight down would strike through the actor's own name.
+            caption = next(_actor_name_box(box) for box in actor_boxes if box[0] == own)
+            hits += any(er._seg_hits_rect(*line, *caption) for line in lines)
     hits += actor_hits
     scene["actorHits"] = actor_hits
     conflicts = sum(er._route_crosses_itself(lines) for lines in routes)
@@ -1021,7 +1137,8 @@ def _layout_usecase_candidate_search(model, positions=None):
             if _accept_unavoidable_crossings(model, straight):
                 return straight
         routed = _route_usecase_dependencies(baseline, model)
-        return routed if _finish_usecase_scene(model, routed) < _finish_usecase_scene(model, baseline) else baseline
+        scene = routed if _finish_usecase_scene(model, routed) < _finish_usecase_scene(model, baseline) else baseline
+        return _lead_conflicting_links(model, scene, positions)
 
     count = len(model["use_cases"])
     order = list(range(count))
@@ -1272,8 +1389,9 @@ def _layout_usecase_components(model, components):
         scene = _layout_two_actor_group(local_model) or _usecase_candidate(local_model, route=False)
         if any(_finish_usecase_scene(local_model, scene, short_labels_first=True)[:4]):
             tree = _layout_tree_component(local_model)
-            if tree is not None:
-                scene = tree
+            column = None if tree is not None else _layout_usecase_column(local_model)
+            if tree is not None or column is not None:
+                scene = tree or column
             else:
                 # Shared actors make a component cyclic even when straight drawing is possible.
                 scene = _layout_usecase_candidate_search(local_model)
@@ -1984,6 +2102,13 @@ def _compact_usecase_scene(model, scene):
 
 
 def _layout_automatic_usecase(model):
+    components = _usecase_components(model)
+    if len(components) > 1 and len(model["links"]) + len(model["dependencies"]) > 40:
+        # Separate workflows are far easier one at a time; a joint search spends most of
+        # the budget on lines that never need to meet.
+        candidate = _layout_usecase_components(model, components)
+        if candidate and not any(_finish_usecase_scene(model, candidate, short_labels_first=True)[:4]):
+            return candidate
     best = _layout_usecase_candidate_search(model)
     if _layout_deadline_reached():
         return best
@@ -1992,7 +2117,6 @@ def _layout_automatic_usecase(model):
     bends += sum(er._path_bends(dep["points"]) for dep in best["dep_paths"])
     if not conflicts and not bends:
         return best
-    components = _usecase_components(model)
     if len(components) > 1:
         candidate = _layout_usecase_components(model, components)
     else:
@@ -2001,6 +2125,10 @@ def _layout_automatic_usecase(model):
         rank = _finish_usecase_scene(model, candidate, short_labels_first=True)
         if not any(rank[:4]) and (conflicts or rank[4] < bends):
             return candidate
+    if conflicts and len(components) == 1:
+        column = _layout_usecase_column(model)
+        if column:
+            return column
     if len(model["links"]) + len(model["dependencies"]) <= 40:
         candidate = _improve_straight_usecase(model, best)
         if _finish_usecase_scene(model, candidate, short_labels_first=True) < _finish_usecase_scene(model, best):

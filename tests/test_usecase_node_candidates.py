@@ -133,7 +133,10 @@ class NodeCandidateTests(unittest.TestCase):
         planar = uc.normalize_usecase_spec({'actors': ['甲', '乙'], 'useCases': ['借书', '还书'],
             'links': [{'actor': '甲', 'useCase': '还书'}, {'actor': '乙', 'useCase': '借书'}], 'dependencies': []})
         crossed = {'甲': (-4, 0), '乙': (-4, 3), '借书': (0, 0), '还书': (0, 3)}
-        with patch.object(uc, '_route_usecase_paths', lambda paths, *args, **kwargs: list(paths)):
+        self.assertEqual(len(uc.render_usecase_spec(planar, positions=crossed)), 1)
+        # With both routers disabled the crossing stays, and the gate itself must refuse it.
+        with patch.object(uc, '_route_usecase_paths', lambda paths, *args, **kwargs: list(paths)), \
+                patch.object(uc, '_lead_conflicting_links', lambda model, scene, positions: scene):
             with self.assertRaises(er.SpecError):
                 uc.render_usecase_spec(planar, positions=crossed)
         model = self.fixture('shared-nonplanar')
@@ -144,6 +147,39 @@ class NodeCandidateTests(unittest.TestCase):
         with self.assertRaises(er.SpecError) as caught:
             uc.render_usecase_spec(model, positions=stacked)
         self.assertGreater(caught.exception.layout_quality['overlaps'], 0)
+
+    def test_planar_clusters_are_clean_and_survive_dragging(self):
+        from benchmarks.usecase_generalization_fixtures import fixtures as held_out
+        er.init_font(None)
+        models = [self.fixture('hotel-shared-cases'),
+                  uc.normalize_usecase_spec(next(raw for _, name, raw in held_out() if name == 'clusters'))]
+        for model in models:
+            self.assertFalse(uc.usecase_needs_crossings(model))
+            scene = uc.layout_usecase(model)
+            self.assertFalse(any(scene['useCaseQuality'].values()), scene['useCaseQuality'])
+            positions = uc._usecase_positions_from_scene(model, scene)
+            name = model['actors'][0]['name']
+            x, y = positions[name]
+            for moved in (positions, dict(positions, **{name: (x, y + 0.3)})):
+                redrawn = uc.layout_usecase(model, moved)
+                self.assertFalse(any(redrawn['useCaseQuality'].values()), redrawn['useCaseQuality'])
+
+    def test_line_through_its_own_actor_name_is_a_hit(self):
+        er.init_font(None)
+        model = uc.normalize_usecase_spec({'actors': ['支付网关'], 'useCases': ['退款'],
+            'links': [{'actor': '支付网关', 'useCase': '退款'}], 'dependencies': []})
+        scene = uc._usecase_candidate(model, {'支付网关': (-3, 0), '退款': (0, 3)}, route=False)
+        x, y = scene['paths'][0][0]
+        scene['paths'][0] = [(x, y), (x, 3), (-0.68, 3)]
+        uc._finish_usecase_scene(model, scene)
+        self.assertEqual(scene['useCaseQuality']['boxHits'], 1)
+
+    def test_path_search_goes_around_and_reports_closed_areas(self):
+        from usecase_reroute import find_path
+        region, target = (-5, -5, 5, 5), (3, 0, 1, 0.6)
+        path = find_path((-3, 0), target, [(0, -2, 0, 2)], [], [], [], region)
+        self.assertTrue(any(abs(y) > 2 for _, y in path))
+        self.assertIsNone(find_path((-3, 0), target, [(0, -6, 0, 6)], [], [], [], region))
 
 
 if __name__ == '__main__':

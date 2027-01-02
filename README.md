@@ -295,6 +295,7 @@ Layout, acceptance, and **ER Motifs (stages 1–6)** are landed, with later auto
 ├── er_skeleton.py         # Balanced-skeleton experiment (off by default)
 ├── usecase_generator.py   # Use-case generation and layout
 ├── usecase_anneal.py      # Straight-line layout for non-planar use-case graphs
+├── usecase_reroute.py     # Column layout and path search for planar shared use cases
 ├── sequence_generator.py  # Sequence generation and layout
 ├── flow_generator.py      # Flowchart generation from text
 ├── layout_budget.py       # Web/E-R layout budget tiers
