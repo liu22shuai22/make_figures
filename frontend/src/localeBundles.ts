@@ -7,7 +7,7 @@ import jaWelcome from './locales/ja/welcome.json'
 import { deepMerge, mapLocaleStrings, toHant } from './localeStrings'
 
 const welcomeZhHant = mapLocaleStrings(welcomeCopy.zh, toHant) as WelcomeCopy
-// 日文是覆盖层：locales/ja/*.json 里没写的条目回退到英文
+// 日文与英文同键；若个别条目缺失，仍回退到英文
 const welcomeJa = deepMerge(
   welcomeCopy.en as Record<string, unknown>,
   jaWelcome as Record<string, unknown>,

@@ -62,6 +62,83 @@ def compact_reference_leaves(model, scene, deadline, ratio=None):
     return best
 
 
+def compact_chain_nodes(model, scene, deadline, ratio=None):
+    """Shorten degree-2 chain segments without moving reference leaves.
+
+    Long entity-relation chains stay readable only when interior nodes sit near
+    the segment between their neighbors. Every accepted move keeps zero conflicts.
+    """
+    import er_generator as er
+    best = scene
+    for _ in range(3):
+        _, edges = er._overview_edges(best)
+        adjacency = {}
+        for index, (_, _, source, target, _) in enumerate(edges):
+            adjacency.setdefault(source[:2], []).append((index, target))
+            adjacency.setdefault(target[:2], []).append((index, source))
+        nodes = []
+        for box in best['boxes']:
+            if box[4] == 'a':
+                continue
+            if box[4] == 'e' and 'reference_to' in model['ents'][box[5]]:
+                continue
+            if len(adjacency.get(box[:2], [])) != 2:
+                continue
+            nodes.append(box)
+        nodes.sort(key=lambda b: -sum(math.dist(a, c) for i, _ in adjacency.get(b[:2], [])
+                                      for a, c in zip(best['paths'][i], best['paths'][i][1:])))
+        changed = False
+        for box in nodes:
+            if time.monotonic() >= deadline:
+                return best
+            origin = tuple(box[:2])
+            neighbors = [target[:2] for _, target in adjacency.get(origin, [])]
+            if len(neighbors) != 2:
+                continue
+            mid = ((neighbors[0][0] + neighbors[1][0]) / 2, (neighbors[0][1] + neighbors[1][1]) / 2)
+            before = frame_metrics(best, ratio or 1)
+            old_bends = sum(map(er._path_bends, best['paths']))
+            group = [box] + ([b for b in best['boxes'] if b[4] == 'a' and b[5] == box[5]] if box[4] == 'd' else [])
+            for fraction in (0.35, 0.55, 0.75, 1.0):
+                if time.monotonic() >= deadline:
+                    return best
+                point = (origin[0] + (mid[0] - origin[0]) * fraction,
+                         origin[1] + (mid[1] - origin[1]) * fraction)
+                dx, dy = point[0] - origin[0], point[1] - origin[1]
+                moves = {tuple(item[:2]): (item[0] + dx, item[1] + dy) for item in group}
+                trial = er._transform_overview(best, lambda p: moves.get(tuple(p), tuple(p)))
+                _, old_edges = er._overview_edges(best)
+                _, new_edges = er._overview_edges(trial)
+                paths = []
+                moved = set(moves)
+                for path, old, new in zip(best['paths'], old_edges, new_edges):
+                    source, target = new[2], new[3]
+                    sm, tm = tuple(old[2][:2]) in moved, tuple(old[3][:2]) in moved
+                    if sm == tm:
+                        paths.append(tuple((x + dx, y + dy) for x, y in path) if sm else path)
+                    elif len(path) == 2:
+                        paths.append(er._visible_path((source[:2], target[:2]), source, target))
+                    else:
+                        start = (path[0][0] + dx, path[0][1] + dy) if sm else path[0]
+                        end = (path[-1][0] + dx, path[-1][1] + dy) if tm else path[-1]
+                        paths.append((start, *path[1:-1], end))
+                trial['paths'] = paths
+                if not er._clear_planar_geometry(trial):
+                    continue
+                trial['labels'] = er.layout_cardinality_labels(model, trial, trial['paths'])
+                if er._cardinality_conflicts(trial['boxes'], trial['paths'], trial['labels']):
+                    continue
+                after = frame_metrics(trial, ratio or 1)
+                if (after[2] < before[2] - 1e-6 and after[1] <= before[1] + 1e-6
+                        and (ratio is None or after[0] <= before[0] + 1e-6)
+                        and sum(map(er._path_bends, trial['paths'])) <= old_bends):
+                    best, changed = trial, True
+                    break
+        if not changed:
+            break
+    return best
+
+
 def frame_metrics(scene, ratio):
     import er_generator as er
     x0,x1,y0,y1 = er._diagram_extents(scene['boxes'], scene['paths'], scene['labels'])

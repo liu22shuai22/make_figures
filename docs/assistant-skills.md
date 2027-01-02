@@ -11,7 +11,7 @@
 ## 页面使用
 
 1. 登录并接通模型渠道。
-2. 助手 →「技能」：安装内置审查包，或导入 `.md` / `.zip`。
+2. 助手 →「技能」：安装内置审查包（E-R / 用例 / 时序 / 流程图），或导入 `.md` / `.zip`。流程图审查检查开始、结束、判断分支和悬空连线，只读不改草稿。
 3. 点「使用」或输入 `/skill <id>` / 触发词。
 4. 通用 Agent 在欢迎页也可运行；改图仅在工作台有草稿时生效，并可一步撤销。
 5. 脚本在沙箱中执行：有 Docker 时用 Docker，否则用本机沙箱。默认禁网。可选科研镜像见下文。
@@ -34,7 +34,7 @@ You are a concise study coach. Ask one clarifying question if needed, then give 
 | 字段 | 说明 |
 |------|------|
 | `id` / `version` / `triggers` | 可选；`id` 可从 `name` 生成 |
-| `diagram_kind` | `er` / `usecase` / `sequence`；缺省或 `any` = 通用 |
+| `diagram_kind` | `er` / `usecase` / `sequence` / `flow`；缺省或 `any` = 通用 |
 | `mode` | `review` 或 `agent`；无图种时默认 `agent` |
 | `tools` | 可选白名单；空列表时由运行时按上下文放开 |
 | `permissions.exec` | 沙箱脚本 |

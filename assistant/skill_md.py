@@ -15,7 +15,7 @@ _KNOWN = frozenset({
     'mode', 'tools', 'permissions', 'permissions.exec', 'permissions.network',
     'entrypoints', 'has_scripts',
 })
-_DIAGRAM = {'er', 'usecase', 'sequence'}
+_DIAGRAM = {'er', 'usecase', 'sequence', 'flow'}
 _GENERAL_KIND = {'any', '*', 'general', 'all', 'none'}
 _ID_RE = re.compile(r'^[a-z][a-z0-9-]{2,63}$')
 _MAX_ZIP_BYTES = SKILL_ZIP_BYTES_MAX
@@ -263,7 +263,7 @@ def _parse_skill_md_raw(
     if mode not in {'review', 'agent'}:
         raise ValueError('mode 须为 review 或 agent')
     if mode == 'review' and diagram is None:
-        raise ValueError('review 模式必须指定 diagram_kind（er / usecase / sequence）')
+        raise ValueError('review 模式必须指定 diagram_kind（er / usecase / sequence / flow）')
     schema = fields.get('schema_version', fields.get('schema-version', 2 if mode == 'agent' else 1))
     if schema not in (1, 2, '1', '2'):
         raise ValueError('schema_version 只能为 1 或 2')
@@ -302,7 +302,7 @@ def _as_diagram_kind(fields: dict[str, Any]) -> str | None:
     if key in _GENERAL_KIND:
         return None
     if key not in _DIAGRAM:
-        raise ValueError('diagram_kind 须为 er、usecase、sequence，或留空/any 表示通用')
+        raise ValueError('diagram_kind 须为 er、usecase、sequence、flow，或留空/any 表示通用')
     return key
 
 

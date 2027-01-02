@@ -1593,9 +1593,13 @@ def _anneal_task(args):
     return anneal(*args)
 
 
+def _layout_workers():
+    return max(1, min(16, int(os.getenv("SEMANTIC_SAND_LAYOUT_WORKERS", "1"))))
+
+
 def _run_anneals(tasks, parallel=True):
     """多进程并行跑退火；失败（如受限环境）则退回串行"""
-    workers = max(1, min(16, int(os.getenv("SEMANTIC_SAND_LAYOUT_WORKERS", "1"))))
+    workers = _layout_workers()
     if parallel and len(tasks) > 1 and workers > 1 and (os.cpu_count() or 1) > 1:
         try:
             with concurrent.futures.ProcessPoolExecutor(max_workers=min(len(tasks), workers, os.cpu_count() or 1)) as ex:
@@ -1683,7 +1687,10 @@ def layout_er(model, page_width=None, effort=1.5, seed=0, time_limit=45.0, paral
             # 不让第一种网格耗尽预算，给其他网格和局部精修留时间。
             share = max(0, search_deadline - now) * 0.75 / len(tasks)
             tasks = [(*task[:-1], now + (i + 1) * share) for i, task in enumerate(tasks)]
-        cands = _run_anneals(tasks, parallel=parallel)
+        # Web keeps parallel=False so the shared deadline stays in force. Large
+        # graphs may still fan annealing out when extra layout workers are configured.
+        anneal_parallel = parallel or (n >= 13 and _layout_workers() > 1)
+        cands = _run_anneals(tasks, parallel=anneal_parallel)
         for _, asg in sorted(cands, key=lambda t: t[0])[:1 if heavy else max(3, nseed)]:
             cur = None
             for f in (1.0,) if heavy else (1.0, 1.1, 1.2, 1.32, 1.46):
@@ -4112,7 +4119,7 @@ def render_spec(model, output_dir=None, *, image_format="png", font=None, dpi=30
                                            render_deadline=render_deadline, relation_positions=relation_positions,
                                            attribute_positions=attribute_positions)
             if positions is None and page_width is None:
-                from er_aspect import fit_overview_ratio, reinsert_nodes, compact_reference_leaves
+                from er_aspect import fit_overview_ratio, reinsert_nodes, compact_reference_leaves, compact_chain_nodes
                 ratio = canvas_ratio[0]/canvas_ratio[1] if canvas_ratio else None
                 display = scene.get('display_model', model)
                 if ratio:
@@ -4122,6 +4129,8 @@ def render_spec(model, output_dir=None, *, image_format="png", font=None, dpi=30
                                        min(render_deadline, time.monotonic()+1.0))
                 scene = compact_reference_leaves(display, scene,
                     min(render_deadline, time.monotonic()+1.0), ratio)
+                scene = compact_chain_nodes(display, scene,
+                    min(render_deadline, time.monotonic()+0.8), ratio)
             filename = f"图{chapter}-{len(model['ents']) + 1}_整体ER图.{image_format}"
             draw(filename, None, draw_er, model, scene, page_width=page_width, manual=positions is not None,
                  canvas_ratio=canvas_ratio)

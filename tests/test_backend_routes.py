@@ -92,7 +92,7 @@ class BackendRouteTests(unittest.TestCase):
                             subprocess.CompletedProcess([], 1, b'', b'controlled worker failure'),
                             subprocess.CompletedProcess([], 0, b'[]', b'')]:
                 options = {'side_effect': failure} if isinstance(failure, Exception) else {'return_value': failure}
-                with patch('api.subprocess.run', **options):
+                with patch('api.run_render_worker', **options):
                     response = self.client.post(path, headers=self.headers, json=spec)
                 self.assertEqual(response.status_code, 504 if isinstance(failure, Exception) else 500)
             retry = self.client.post(path, headers=self.headers, json=spec)

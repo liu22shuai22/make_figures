@@ -3,7 +3,7 @@
 ## 开始使用
 
 1. 登录账号，在 API 平台导入并接通自己的模型渠道。
-2. 打开工作台，选择 E-R、用例图或时序图，载入样例或生成草稿。（流程图有独立工作台，见 [流程图说明](flowchart-workbench.md)；当前助手不编辑流程图草稿。）
+2. 打开工作台，选择 E-R、用例图、时序图或流程图，载入样例或生成草稿。流程图编辑见 [流程图说明](flowchart-workbench.md)；助手改流程图时先给出可勾选确认卡。
 3. 打开右下角语义沙，输入一项修改要求。
 4. 核对建议卡中的对象、修改前后信息和关联；同名目标先选择，再确认。
 5. 等待排版成功，检查表单、预览与导出的 JSON 是否一致。
@@ -54,7 +54,7 @@
 
 ## 页面验收清单
 
-可安装的 Skill 见 [助手 Skills](assistant-skills.md)：支持内置审查包、自家 Agent、Claude 最小 SKILL.md，以及学术 zip（含 `agents/` / `references/`）。工作台有草稿时可自动改图（可撤销）；论文类 Skill 写入文稿工作台（Markdown / Word）；沙箱脚本产物可下载；声明 network 的 Skill 可用白名单文献检索。脚本依赖 Docker；科研镜像见 `docker/assistant-sandbox`。不支持本机 MATLAB / PowerPoint COM / 任意爬虫。
+可安装的 Skill 见 [助手 Skills](assistant-skills.md)：支持内置审查包（含只读流程图审查）、自家 Agent、Claude 最小 SKILL.md，以及学术 zip（含 `agents/` / `references/`）。工作台有草稿时可自动改图（可撤销）；论文类 Skill 写入文稿工作台（Markdown / Word）；沙箱脚本产物可下载；声明 network 的 Skill 可用白名单文献检索。脚本依赖 Docker；科研镜像见 `docker/assistant-sandbox`。不支持本机 MATLAB / PowerPoint COM / 任意爬虫。
 
 助手正在回复时可以点「停止」，然后继续提问。停止当前请求后，已有草稿和图片保留。切换账号、图种或离开页面也会取消该次助手请求。网络操作可能需要等到检查点或超时才结束；已经确认提交的排版操作不由这个按钮取消。
 

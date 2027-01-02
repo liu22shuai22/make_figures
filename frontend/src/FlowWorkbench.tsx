@@ -11,6 +11,7 @@ import { fetchProviders, type ProviderPublic } from './providersApi'
 import { CANVAS_RATIOS, DEFAULT_RENDER_STYLE, type CanvasRatio, type DiagramKind, type FlowWorkbenchCommand, type ImageFormat, type RenderStyle } from './types'
 
 import { layoutFlowFixed, textWidth, type FlowLayout, type FlowPositions } from './flowLayout'
+import { canvasToJpeg, jpegToPdf } from './flowPdf'
 import { asFlowSpec, type FlowSpec, type FlowNode, type FlowEdge, type NodeKind } from './flowSpec'
 import { sameNodeIds } from './assistantChangeset'
 import type { AssistantDraft } from './components/ModelAssistant'
@@ -645,7 +646,7 @@ export default function FlowWorkbench({
     }
   }
 
-  async function download(target: ImageFormat = format) {
+  async function download(target: ImageFormat | 'pdf' = format) {
     if (!svgRef.current || emptyDraft || svgRef.current.dataset.layoutReady !== 'true') return
     const name = (flow.title.trim() || (t.flow.flowchart)).replace(/[\\/:*?"<>|]+/g, '_')
     // Preview styles live in the page stylesheet. Export the original stroke
@@ -681,7 +682,14 @@ export default function FlowWorkbench({
       canvas.height = pixelHeight
       const context = canvas.getContext('2d')
       if (!context) throw new Error('canvas')
+      context.fillStyle = '#ffffff'
+      context.fillRect(0, 0, canvas.width, canvas.height)
       context.drawImage(image, 0, 0, canvas.width, canvas.height)
+      if (target === 'pdf') {
+        const jpeg = await canvasToJpeg(canvas)
+        await saveBlob(jpegToPdf(jpeg, pixelWidth, pixelHeight), `${name}.pdf`)
+        return
+      }
       await new Promise<void>((resolve, reject) => {
         canvas.toBlob((png) => {
           if (!png) {
@@ -692,7 +700,7 @@ export default function FlowWorkbench({
         }, 'image/png')
       })
     } catch {
-      setError(t.flow.pngExportFailed)
+      setError(target === 'pdf' ? t.flow.pdfExportFailed : t.flow.pngExportFailed)
     } finally {
       URL.revokeObjectURL(url)
     }
@@ -1314,6 +1322,15 @@ export default function FlowWorkbench({
                         data-testid="download-current"
                       >
                         {t.preview.downloadCurrent}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={busy || layoutPending}
+                        onClick={() => void download('pdf')}
+                        data-testid="download-pdf"
+                      >
+                        {t.previewPanel.exportCurrentPdf}
                       </button>
                     </div>
                   ) : null}

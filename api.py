@@ -70,7 +70,11 @@ async def lifespan(app):
     await run_in_threadpool(mark_interrupted)
     from assistant.scheduler import start as start_schedules
     start_schedules()
-    yield
+    try:
+        yield
+    finally:
+        from render_pool import close_pool
+        close_pool()
 
 
 app = FastAPI(title="Semantic Sand", lifespan=lifespan)
@@ -100,22 +104,32 @@ RENDER_WORKER_TIMEOUT = 55
 
 
 def render_worker_command() -> list[str]:
-    """Spawn a one-shot render worker. Frozen desktop builds must not re-enter uvicorn."""
+    """Spawn a render worker. Frozen desktop builds must not re-enter uvicorn."""
     if getattr(sys, "frozen", False):
         return [sys.executable, "--render-worker"]
     return [sys.executable, "-B", "-X", "utf8", str(worker_script)]
 
 
 def run_render_worker(request: bytes):
-    """Run the render worker subprocess with Windows-safe no-console flags."""
+    """Render through a resident worker pool, with a one-shot fallback."""
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+    from render_pool import pool_enabled, run_resident
+    if pool_enabled():
+        try:
+            return run_resident(render_worker_command(), request, RENDER_WORKER_TIMEOUT,
+                                RENDER_CAPACITY, creationflags)
+        except subprocess.TimeoutExpired:
+            raise
+        except Exception:
+            logger.exception("Resident render worker failed; falling back to a one-shot process")
     kwargs = {
         "input": request,
         "capture_output": True,
         "timeout": RENDER_WORKER_TIMEOUT,
     }
-    if sys.platform == "win32":
+    if creationflags:
         # Avoid flashing a console when the frozen sidecar spawns itself as worker.
-        kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        kwargs["creationflags"] = creationflags
     return subprocess.run(render_worker_command(), **kwargs)
 MODEL_REQUEST_TIMEOUT = 90
 MODEL_GENERATION_BUDGET = 120
@@ -1961,19 +1975,33 @@ def render_sequence_in_worker(request):
             "layoutQuality": layout_quality((layout or {}).get('sequenceQuality'))}
 
 
+def render_worker_payload(inbound):
+    if inbound.get("kind") == "usecase":
+        return render_usecase_in_worker(inbound)
+    if inbound.get("kind") == "sequence":
+        return render_sequence_in_worker(inbound)
+    return render_in_worker(inbound)
+
+
 def run_render_worker_main() -> None:
-    """One-shot stdin/stdout render worker used by subprocess and frozen sidecars."""
+    """stdin/stdout render worker used by the resident pool, one-shot fallback, and frozen sidecars."""
     os.environ.setdefault("MPLBACKEND", "Agg")
     # Frozen Windows builds read pipes with the ANSI code page unless told otherwise.
     # The API always sends UTF-8 JSON, including Chinese entity names.
+    if os.environ.get("SEMANTIC_SAND_RENDER_WORKER") == "resident":
+        from render_pool import read_frame, write_frame
+        while True:
+            frame = read_frame(sys.stdin.buffer)
+            if frame is None:
+                return
+            inbound = json.loads(frame.decode("utf-8"))
+            with redirect_stdout(sys.stderr):
+                payload = render_worker_payload(inbound)
+            write_frame(sys.stdout.buffer, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+        return
     inbound = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     with redirect_stdout(sys.stderr):
-        if inbound.get("kind") == "usecase":
-            payload = render_usecase_in_worker(inbound)
-        elif inbound.get("kind") == "sequence":
-            payload = render_sequence_in_worker(inbound)
-        else:
-            payload = render_in_worker(inbound)
+        payload = render_worker_payload(inbound)
     sys.stdout.buffer.write(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
 
 

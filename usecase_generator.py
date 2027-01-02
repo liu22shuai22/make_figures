@@ -1409,6 +1409,13 @@ def _finalize_automatic_usecase(model, scene):
                     trial = (_compress_usecase_candidate(model, routed, deadline=deadline)
                              if USECASE_SAFE_COMPRESSION else routed)
                 scene = trial
+        if any(scene.get("useCaseQuality", {}).values()) and time.monotonic() + 0.6 < deadline:
+            routed = _refine_usecase_routes(scene, model, deadline=deadline)
+            routed_rank = _finish_usecase_scene(model, routed, short_labels_first=True)
+            current = _finish_usecase_scene(model, scene, short_labels_first=True)
+            if (routed_rank[1] <= current[1]
+                    and routed_rank[1] + routed_rank[2] <= current[1] + current[2]):
+                scene = routed
     scene = _shorten_usecase_routes(model, scene, deadline)
     if not model["dependencies"] or time.monotonic() >= deadline:
         return scene
@@ -1942,7 +1949,14 @@ def _route_usecase_paths(paths, endpoints, shapes, obstacles, *, refine=False, d
         best_rank = (*best, math.inf)
         # Bound geometry work independently of machine speed. The worker enforces the wall-clock limit.
         workload = len(routes) + len(obstacles)
-        limit = 360 if workload <= 20 else max(24, 5400 // (workload * workload))
+        # Dense graphs previously collapsed to 24 detours, which left box hits
+        # that a slightly wider search can still remove inside the same deadline.
+        if workload <= 20:
+            limit = 360
+        elif workload <= 40:
+            limit = max(48, 5400 // (workload * workload))
+        else:
+            limit = 72
         candidates = er._detour_candidates(start, end, shapes)
         if limit < 68:
             # Sample short offsets and obstacle corners even when the budget is small.

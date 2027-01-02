@@ -1,0 +1,140 @@
+{
+  "profile": "render-phases-v1",
+  "environment": {
+    "system": "Windows",
+    "python": "3.14.7"
+  },
+  "cases": [
+    {
+      "id": "er-small",
+      "kind": "er",
+      "fontSeconds": 0.056,
+      "inprocessSeconds": 0.3284,
+      "layoutSeconds": 0.0143,
+      "encodeSeconds": 0.3141,
+      "collisionSeconds": 0.0,
+      "pathCrossSeconds": 0.0002,
+      "overviewQualitySeconds": 0.0,
+      "scoringShareOfLayout": 0.0205,
+      "layoutQuality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "pngBytes": 34998,
+      "spawnSeconds": 0.0129,
+      "subprocessSeconds": 2.7849,
+      "workerExit": 0,
+      "workerError": null,
+      "stderrTail": "",
+      "processOverheadSeconds": 2.4565
+    },
+    {
+      "id": "er-chain",
+      "kind": "er",
+      "fontSeconds": 0.0334,
+      "inprocessSeconds": 2.7881,
+      "layoutSeconds": 1.9071,
+      "encodeSeconds": 0.881,
+      "collisionSeconds": 1.1726,
+      "pathCrossSeconds": 0.0057,
+      "overviewQualitySeconds": 0.0038,
+      "scoringShareOfLayout": 0.6942,
+      "layoutQuality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "pngBytes": 175806,
+      "spawnSeconds": 0.0121,
+      "subprocessSeconds": 7.8375,
+      "workerExit": 0,
+      "workerError": null,
+      "stderrTail": "",
+      "processOverheadSeconds": 5.0494
+    },
+    {
+      "id": "er-stress",
+      "kind": "er",
+      "fontSeconds": 0.0629,
+      "inprocessSeconds": 27.6474,
+      "layoutSeconds": 24.2207,
+      "encodeSeconds": 3.4267,
+      "collisionSeconds": 4.374,
+      "pathCrossSeconds": 2.3542,
+      "overviewQualitySeconds": 0.0738,
+      "scoringShareOfLayout": 0.2599,
+      "layoutQuality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "pngBytes": 1753370,
+      "spawnSeconds": 0.0175,
+      "subprocessSeconds": 31.1556,
+      "workerExit": 0,
+      "workerError": null,
+      "stderrTail": "",
+      "processOverheadSeconds": 3.5082
+    },
+    {
+      "id": "usecase-small",
+      "kind": "usecase",
+      "fontSeconds": 0.0227,
+      "inprocessSeconds": 0.4746,
+      "layoutSeconds": 0.242,
+      "encodeSeconds": 0.2326,
+      "collisionSeconds": 0.0,
+      "pathCrossSeconds": 0.021,
+      "overviewQualitySeconds": 0.0,
+      "scoringShareOfLayout": 0.1182,
+      "layoutQuality": {
+        "overlaps": 0,
+        "hits": 0,
+        "crossings": 0,
+        "pen": null,
+        "labelConflicts": 0
+      },
+      "pngBytes": 276362,
+      "spawnSeconds": 0.0088,
+      "subprocessSeconds": 2.196,
+      "workerExit": 0,
+      "workerError": null,
+      "stderrTail": "",
+      "processOverheadSeconds": 1.7214
+    },
+    {
+      "id": "usecase-dense",
+      "kind": "usecase",
+      "fontSeconds": 0.0207,
+      "inprocessSeconds": 30.9709,
+      "layoutSeconds": 30.9674,
+      "encodeSeconds": 0.0035,
+      "collisionSeconds": 0.0,
+      "pathCrossSeconds": 4.1407,
+      "overviewQualitySeconds": 0.0,
+      "scoringShareOfLayout": 0.1335,
+      "layoutQuality": {
+        "overlaps": 0,
+        "hits": 13,
+        "crossings": 106,
+        "pen": null,
+        "labelConflicts": 4
+      },
+      "error": "当前布局仍有连线或标注冲突，请调整规格、位置或重新排版；未输出冲突图片",
+      "spawnSeconds": 0.0083,
+      "subprocessSeconds": 35.4658,
+      "workerExit": 0,
+      "workerError": "当前布局仍有连线或标注冲突，请调整规格、位置或重新排版；未输出冲突图片",
+      "stderrTail": "",
+      "processOverheadSeconds": 4.4949
+    }
+  ],
+  "reportOnly": true
+}

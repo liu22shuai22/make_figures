@@ -1046,6 +1046,7 @@ export type AppCopy = {
     invalidFlowchartSpec: string
     flowchartSpecGenerated: string
     pngExportFailed: string
+    pdfExportFailed: string
     generationFailed: string
     describeTheProcess: string
     eGEmployeeSubmitsARequest: string

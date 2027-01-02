@@ -24,7 +24,7 @@ Many pages below are still Chinese; translate as needed.
 | Doc | Contents |
 | --- | --- |
 | [Motif layout](er-motifs.md) | Four E-R motif templates, fallback bounds, measurements |
-| [E-R auto-layout follow-ups](er-auto-layout.md) | Aspect, reinsert, leaf compaction, experimental skeleton |
+| [E-R auto-layout follow-ups](er-auto-layout.md) | Aspect, reinsert, leaf and chain compaction, experimental skeleton |
 | [Layout benchmarks](er-layout-benchmark.md) | E-R baseline metrics and `layoutQuality` |
 | [Spec acceptance](spec-acceptance.md) | Post-generate `acceptance` fields and capability bounds |
 

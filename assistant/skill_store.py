@@ -39,6 +39,12 @@ def builtin_packages():
             triggers=['UML 时序审查', '时序图审查', '时序设计审查'],
             instructions='检查参与者命名、消息方向与标签是否与业务原文一致。没有原文支持的判断标为待确认；不要凭常识补造交互步骤。',
         ),
+        SkillPackage(
+            id='flow-design-review', name='流程图审查', version='1.0.0',
+            description='只读检查开始/结束、判断分支、连线端点与步骤命名。', diagram_kind='flow',
+            triggers=['流程图审查', '流程设计审查'],
+            instructions='检查节点类型、判断是否有分支、连线是否指向现有节点，以及步骤名称是否与业务原文一致。没有原文支持的判断标为待确认；不要凭常识补造步骤。',
+        ),
     ]
 
 

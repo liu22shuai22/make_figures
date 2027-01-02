@@ -1,6 +1,6 @@
 # E-R 自动排版后续（阶段六之后）
 
-Motif 落地后的自动整体图候选与实验记录。生产默认路径：**比例候选 → 局部再插入 → 引用/属性叶节点收紧**；分支平移与均衡骨架**未默认启用**。
+Motif 落地后的自动整体图候选与实验记录。生产默认路径：**比例候选 → 局部再插入 → 引用/属性叶节点收紧 → 长链节点收紧**；分支平移与均衡骨架**未默认启用**。
 
 相关 Motif 说明见 [er-motifs.md](er-motifs.md)；工作台浏览器验收见 [workbench-phase2.md](archive/workbench-phase2.md)。
 
@@ -12,6 +12,7 @@ Motif 落地后的自动整体图候选与实验记录。生产默认路径：**
 | 局部分支平移/方位 | `er_aspect.compact_branches` | 否（实验保留） | `er_branches*.json` |
 | 局部节点再插入 | `reinsert_nodes` | 是（自动整体图） | `benchmarks/er_reinsert.json` |
 | 引用叶节点收紧 | `compact_reference_leaves` | 是（自动整体图） | `benchmarks/er_reference_leaves.json` |
+| 长链节点收紧 | `compact_chain_nodes` | 是（自动整体图） | 见下文「长链节点收紧」 |
 | 未见规格集 | `benchmark_er_unseen.py` | 回归脚本 | `benchmarks/er_unseen.json` + `benchmarks/unseen/` |
 | 均衡骨架 | `er_skeleton.py` | 否（实验保留） | `er_skeleton*.json` |
 
@@ -97,4 +98,8 @@ choose_balanced_skeleton仅考虑已经使用引用框的自动场景，要求�
 决定：停止将本轮均衡骨架推进为默认算法。保留实验实现、语义检查和报告，render_spec继续使用此前已验证的局部节点重排及引用/属性收紧，不增加均衡骨架的运行耗时。前述“进一步完整对照”已完成，不再作为待办循环重复。本轮未新增浏览器验收；长链等美观限制仍记录为已知问题，不能宣称已修复。
 
 后续转入总体计划第二阶段：E-R工作台完整流程、各导出格式、草稿保存及失败恢复验收。除发现明确阻断缺陷外，暂缓新增排版候选。
+
+## 长链节点收紧
+
+自动整体图在引用叶节点收紧之后，再运行 `compact_chain_nodes`：只移动度为 2 的实体或联系菱形，把它们拉向两个邻居的中点。接受条件与叶节点收紧相同：几何和标签仍为零冲突，折点不增加，总线长严格下降。手动坐标和页宽路径不调用。均衡骨架仍不默认启用。
 

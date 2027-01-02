@@ -47,7 +47,7 @@ class SkillTests(unittest.TestCase):
         import subprocess
         draft = json.loads((Path(__file__).resolve().parents[1] / 'examples/login-sequence.json').read_text(encoding='utf8'))
         payload = json.dumps(draft, ensure_ascii=False, sort_keys=True)
-        with patch('api.subprocess.run', side_effect=subprocess.TimeoutExpired('controlled worker timeout', 55)):
+        with patch('api.run_render_worker', side_effect=subprocess.TimeoutExpired('controlled worker timeout', 55)):
             response = self.client.post('/api/render-sequence?format=svg', headers=self.headers, json=draft)
         self.assertEqual(response.status_code, 504, response.text)
         self.assertEqual(json.dumps(draft, ensure_ascii=False, sort_keys=True), payload)

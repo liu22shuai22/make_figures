@@ -109,8 +109,13 @@ describe('welcome copy files', () => {
   })
 })
 
-describe('ja overlay', () => {
-  it('only overrides keys that exist in en, with the same kind of value', () => {
+describe('ja copy files', () => {
+  it('ja and en define exactly the same keys', () => {
+    expect([...leaves(jaApp as Json).keys()].sort()).toEqual([...leaves(enApp as Json).keys()].sort())
+    expect([...leaves(jaWelcome as Json).keys()].sort()).toEqual([...leaves(enWelcome as Json).keys()].sort())
+  })
+
+  it('ja values keep the same kind as en', () => {
     for (const [name, overlay, base] of [
       ['app', jaApp, enApp],
       ['welcome', jaWelcome, enWelcome],
@@ -123,7 +128,7 @@ describe('ja overlay', () => {
     }
   })
 
-  it('templated overrides only use declared parameters', () => {
+  it('templated ja entries only use declared parameters', () => {
     for (const [path, value] of leaves(jaApp as Json)) {
       const params = appSchema.fns[path]
       if (!params || typeof value !== 'string') continue

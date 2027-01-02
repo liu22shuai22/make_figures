@@ -22,7 +22,7 @@ AGENT_REF_TOOLS = frozenset(name for name in _RUNTIME if name.startswith('skill.
 AGENT_LIT_TOOLS = frozenset(name for name in _RUNTIME if name == 'lit.fetch')
 AGENT_RUNTIME_TOOLS = frozenset({'finish'}) | _RUNTIME
 ALLOWED_AGENT_TOOLS = AGENT_PRODUCT_TOOLS | AGENT_RUNTIME_TOOLS
-DIAGRAM_KINDS = frozenset({'er', 'usecase', 'sequence'})
+DIAGRAM_KINDS = frozenset({'er', 'usecase', 'sequence', 'flow'})
 _SCRIPT_SUFFIXES = ('.py', '.js', '.mjs', '.sh')
 
 
@@ -74,7 +74,7 @@ class SkillPackage(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     version: str = Field(pattern=r'^\d+\.\d+\.\d+$')
     description: str = Field(min_length=1, max_length=1024)
-    diagram_kind: Literal['er', 'usecase', 'sequence'] | None = None
+    diagram_kind: Literal['er', 'usecase', 'sequence', 'flow'] | None = None
     triggers: list[str] = Field(min_length=1, max_length=8)
     instructions: str = Field(min_length=1, max_length=48000)
     tool: Literal['draft.review_skill'] = 'draft.review_skill'

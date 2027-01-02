@@ -60,6 +60,7 @@ npm run build
 ## Notes
 
 - CI typechecks the frontend and runs `cargo check` for the shell. It does not build the NSIS installer.
+- `desktop/scripts/build_sidecar.py` and `sidecar_entry.py` remain for self-hosted packaging only. The published installer does not ship a local Python sidecar.
 - The assistant Docker sandbox is optional and runs on the server, not on the desktop machine.
 - Model keys in the desktop window use the same browser storage helpers as the website. On a shared computer, prefer this-tab-only or do-not-save in **API 平台**.
 - `src-tauri/target/` is a build output.

@@ -23,19 +23,45 @@ class ReviewReport(BaseModel):
 def structural_findings(spec, kind):
     """Checks provable from draft data alone, without guessing business semantics."""
     findings = []
-    groups = {'sequence': ('participants',), 'usecase': ('actors', 'useCases')}.get(kind, ('entities',))
+    groups = {'sequence': ('participants',), 'usecase': ('actors', 'useCases'), 'flow': ('nodes',)}.get(kind, ('entities',))
     for group in groups:
         seen = set()
         for item in spec.get(group, []):
             if not isinstance(item, dict):
                 continue
-            name = item.get('name')
+            name = item.get('name') if kind != 'flow' else item.get('label')
             if not isinstance(name, str):
                 continue
             if name in seen:
                 findings.append(ReviewFinding(disposition='issue', object=name,
                     message='同一类对象存在重复名称。', evidence=f'{group} 中名称「{name}」重复。'))
             seen.add(name)
+    if kind == 'flow':
+        ids = {item.get('id') for item in spec.get('nodes', []) if isinstance(item, dict)}
+        labels = {item.get('label') for item in spec.get('nodes', []) if isinstance(item, dict)}
+        starts = [item for item in spec.get('nodes', []) if isinstance(item, dict) and item.get('type') == 'start']
+        ends = [item for item in spec.get('nodes', []) if isinstance(item, dict) and item.get('type') == 'end']
+        if len(starts) != 1:
+            findings.append(ReviewFinding(disposition='issue', object='开始',
+                message='流程图应恰好有一个开始节点。', evidence=f'开始节点数量为 {len(starts)}。'))
+        if not ends:
+            findings.append(ReviewFinding(disposition='issue', object='结束',
+                message='流程图缺少结束节点。', evidence='nodes 中没有 type=end 的节点。'))
+        for edge in spec.get('edges', []):
+            if not isinstance(edge, dict):
+                continue
+            source, target = edge.get('from'), edge.get('to')
+            if (source not in ids and source not in labels) or (target not in ids and target not in labels):
+                findings.append(ReviewFinding(disposition='issue', object=str(edge.get('label') or '连线')[:120],
+                    message='连线引用了不存在的节点。', evidence=f'连线 {source} → {target} 的端点不在节点列表中。'))
+        for node in spec.get('nodes', []):
+            if not isinstance(node, dict) or node.get('type') != 'decision':
+                continue
+            outgoing = [edge for edge in spec.get('edges', []) if isinstance(edge, dict)
+                        and edge.get('from') in {node.get('id'), node.get('label')}]
+            if len(outgoing) < 2:
+                findings.append(ReviewFinding(disposition='issue', object=str(node.get('label') or '判断')[:120],
+                    message='判断节点至少需要两条出边。', evidence=f'判断「{node.get("label")}」当前有 {len(outgoing)} 条出边。'))
     if kind == 'er':
         entities = {item.get('name') for item in spec.get('entities', []) if isinstance(item, dict)}
         for relation in spec.get('relations', []):
@@ -54,6 +80,7 @@ def parse_review(reply, spec, kind, source_text=''):
     verified = structural_findings(spec, kind) + declared_omissions(spec, kind, source_text)
     names = {node.get('name') for group in ('entities', 'relations', 'actors', 'useCases', 'participants')
              for node in spec.get(group, []) if isinstance(node, dict)}
+    names.update(node.get('label') for node in spec.get('nodes', []) if isinstance(node, dict) and isinstance(node.get('label'), str))
     for message in spec.get('messages', []):
         if isinstance(message, dict) and isinstance(message.get('label'), str):
             names.add(message['label'])

@@ -72,11 +72,11 @@ UI data comes from a local demo environment; channel and usage numbers vary by a
 - Spec JSON import/export; layout pins can be kept with E-R / use-case / sequence drafts
 - Multi-provider channels (SiliconFlow, DeepSeek, TokenMore, New API, Ollama, and more); the API platform can open vendor sites to obtain keys
 - Account login and email verification codes; per-account token usage
-- Semantic Sand assistant: rename, attribute add/remove, cardinality suggestions, use-case links and nodes (changes apply only after confirm; flowchart drafts are not edited by the assistant yet)
-- Installable Skills: read-only E-R / use-case / sequence review packs, per-account install and toggle; findings show as issue cards with jump-to-object
+- Semantic Sand assistant: rename, attribute add/remove, cardinality suggestions, use-case links and nodes, and confirmed multi-step flowchart edits
+- Installable Skills: read-only E-R / use-case / sequence / flowchart review packs, per-account install and toggle; findings show as issue cards with jump-to-object
 - After login, workbench drafts auto-save in the browser (`localStorage`); refresh restores the spec and layout, then re-renders the preview (flowchart drafts use a separate key)
 
-The welcome page supports Chinese / English and light / dark themes.
+The welcome page supports Chinese / English / Japanese and light / dark themes.
 
 ---
 
@@ -85,7 +85,7 @@ The welcome page supports Chinese / English and light / dark themes.
 | Area | What you can do |
 | --- | --- |
 | Diagrams | Generate E-R / use-case / sequence / flowchart drafts from text; **Compare** panel for multi-kind previews; retry and recover on failure |
-| Editing | Form-based specs; drag layout (E-R / use-case / sequence); import/export JSON; flowchart SVG/PNG export in the browser |
+| Editing | Form-based specs; drag layout (E-R / use-case / sequence); import/export JSON; flowchart SVG/PNG/PDF export in the browser |
 | Model channels | Import OpenAI-compatible / Anthropic channels in the API platform; probe gateways and list models |
 | Usage | Per-account token ledger and breakdowns (retries and continuations counted) |
 | Assistant | FAQ, review entry points, guarded knowledge; confirmable rename / attributes / cardinality / use-case links and nodes; installable read-only review Skills |
@@ -240,7 +240,7 @@ cp smtp.local.example.json smtp.local.json
 
 **Egress:** Public HTTPS:443 with certificate verification. If system DNS returns a `198.18/15` proxy virtual address, resolution falls back through Cloudflare HTTPS DNS.
 
-**Concurrency:** `start_backend.py` and the Docker image default to 2 API processes (`SEMANTIC_SAND_WORKERS`, max 4). Defaults are 8 model jobs and 4 render jobs globally across those processes, and 4 concurrent model or render jobs per account so the four diagram kinds can generate together. Probe stays at 1 concurrent job per account. When those slots are full, the request waits up to `SEMANTIC_SAND_BUSY_WAIT` seconds (default 8) for a free slot. Rate limits include model 30/min, render 60/min, assistant 60/min; still-busy or over-limit responses return 429. Assistant model routing may fall back to rules when busy; confirm-style edit tools still return 429 when busy. Desktop sidecar stays on 1 process.
+**Concurrency:** `start_backend.py` and the Docker image default to 2 API processes (`SEMANTIC_SAND_WORKERS`, max 4). Defaults are 8 model jobs and 4 render jobs globally across those processes, and 4 concurrent model or render jobs per account so the four diagram kinds can generate together. Probe stays at 1 concurrent job per account. When those slots are full, the request waits up to `SEMANTIC_SAND_BUSY_WAIT` seconds (default 8) for a free slot. Rate limits include model 30/min, render 60/min, assistant 60/min; still-busy or over-limit responses return 429. Assistant model routing may fall back to rules when busy; confirm-style edit tools still return 429 when busy. The published desktop app talks to the hosted server and does not start a local sidecar.
 
 **Use-case diagrams:** Cyclic `extend` is unsupported (product limit); ordinary multi-level extend chains work.
 
@@ -261,6 +261,7 @@ E-R / use-case layout benchmarks (run from the repo root):
 ```bash
 python -X utf8 benchmark_usecase.py --baseline benchmarks/usecase_baseline.json --output usecase_report.json
 python -X utf8 benchmark_er.py --baseline benchmarks/er_baseline.json --output er_report.json
+python -X utf8 benchmark_render_phases.py
 ```
 
 E-R baseline metrics and report-only policy: [Layout benchmarks](docs/er-layout-benchmark.md).  
