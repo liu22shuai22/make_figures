@@ -157,6 +157,9 @@ class NodeCandidateTests(unittest.TestCase):
             self.assertFalse(uc.usecase_needs_crossings(model))
             scene = uc.layout_usecase(model)
             self.assertFalse(any(scene['useCaseQuality'].values()), scene['useCaseQuality'])
+            # Rows without a dependency and gaps between workflows stay tight enough for a page.
+            x0, y0, x1, y1 = scene['bounds']
+            self.assertLess((y1 - y0) / len(model['use_cases']), 1.2)
             positions = uc._usecase_positions_from_scene(model, scene)
             name = model['actors'][0]['name']
             x, y = positions[name]

@@ -960,21 +960,27 @@ def _layout_usecase_column(model):
         order, sides, around = column_order(len(cases), len(actors), links, deps, seed=seed)
         if len(around) > 4:
             continue
-        for pitch, gap in ((1.3, 2.0), (1.5, 2.8), (1.7, 3.8)):
+        # Only rows joined by a dependency need room for an arrow and its label.
+        joined = {frozenset(pair) for pair in deps}
+        height = max(_use_case_size(case["name"])[1] for case in cases)
+        for stretch, gap in ((1.0, 2.0), (1.0, 2.8), (1.0, 3.6), (1.2, 2.8), (1.5, 2.8), (1.7, 3.8)):
             if _layout_deadline_reached():
                 return None
-            positions = {cases[index]["name"]: (0.0, row * pitch) for row, index in enumerate(order)}
+            tops = [0.0]
+            for pair in zip(order, order[1:]):
+                tops.append(tops[-1] + (height + (0.5 if frozenset(pair) in joined else 0.22)) * stretch)
+            positions = {cases[index]["name"]: (0.0, y) for index, y in zip(order, tops)}
             for side in (-1, 1):
                 group = []
                 for index, actor in enumerate(actors):
                     rows = sorted(order.index(c) for i, (a, c) in enumerate(links) if a == index and i not in around)
                     if sides[index] == side:
-                        group.append((sum(rows) / len(rows) * pitch if rows else 0.0, index, actor["name"]))
+                        group.append((sum(tops[row] for row in rows) / len(rows) if rows else 0.0, index, actor["name"]))
                 previous = None
                 for y, _, name in sorted(group):
-                    width, height = _actor_size(name)
+                    width, actor_height = _actor_size(name)
                     if previous is not None:
-                        y = max(y, previous + height + 0.35)
+                        y = max(y, previous + actor_height + 0.35)
                     previous = y
                     positions[name] = (side * (half + 0.45 + gap + width / 2), y)
             scene = _usecase_candidate(model, positions, route=False)
@@ -1371,7 +1377,7 @@ def _layout_usecase_components(model, components):
         "dep_paths": [None] * len(model["dependencies"]),
     }
     width = er.tw(model["system"]) + 0.8
-    bottom = 0.0
+    title_bottom = bottom = 0.45
     for component in components:
         actors = sorted(index for kind, index in component if kind == "actor")
         cases = sorted(index for kind, index in component if kind == "case")
@@ -1399,10 +1405,15 @@ def _layout_usecase_components(model, components):
                 if any(_finish_usecase_scene(local_model, scene, short_labels_first=True)[:4]):
                     return None
         sx, sy, sw, sh = scene["system"]
-        _, top, _, local_bottom = scene["bounds"]
-        dx, dy = -sx - sw / 2, bottom - min(top, sy)
+        # Pack by what is drawn. Each component's own title strip and margins would
+        # otherwise be repeated as an empty band between workflows.
+        boxes = [*scene["use_cases"], *(box[1:] for box in scene["actors"]),
+                 *(dep["label"] for dep in scene["dep_paths"] if "label" in dep)]
+        ys = [y for path in [*scene["paths"], *(dep["points"] for dep in scene["dep_paths"])] for _, y in path]
+        top = min([y - h / 2 for _, y, _, h in boxes] + ys)
+        dx, dy = -sx - sw / 2, bottom + 0.3 - top
         width = max(width, sw)
-        bottom = max(local_bottom, sy + sh) + dy + 0.25
+        bottom = max([y + h / 2 for _, y, _, h in boxes] + ys) + dy
         combined["actors"].extend((actors[index], x + dx, y + dy, w, h) for index, x, y, w, h in scene["actors"])
         for index, (x, y, w, h) in zip(cases, scene["use_cases"]):
             combined["use_cases"][index] = (x + dx, y + dy, w, h)
@@ -1417,7 +1428,7 @@ def _layout_usecase_components(model, components):
             distance = max(abs(x), width / 2 + w / 2 + 1.05)
             positions[model["actors"][index]["name"]] = (math.copysign(distance, x), y)
         return _usecase_candidate(model, positions, route=False)
-    combined["system"] = (-width / 2, 0.0, width, bottom)
+    combined["system"] = (-width / 2, 0.0, width, max(bottom, title_bottom) + 0.3)
     return combined
 
 
