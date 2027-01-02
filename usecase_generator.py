@@ -28,6 +28,7 @@ from matplotlib.patches import Circle, Ellipse, Polygon, Rectangle
 
 import er_generator as er
 from interaction_generation import InteractionGeneration
+from usecase_anneal import arrange
 from er_generator import (
     LLMConnectionClosedError,
     LLMStreamInterruptedError,
@@ -756,6 +757,131 @@ def _usecase_candidate(model, positions=None, *, order=None, columns=None, group
     }
 
 
+def _step_actors_aside(model, scene):
+    """Separate an actor from another actor's line that passes through it.
+
+    Either the blocking actor shifts sideways or the line's owner moves outwards together
+    with the vertical lane beside it; the measured rank decides which one is kept.
+    """
+    left, _, width, _ = scene["system"]
+
+    def shifted(index, offset):
+        boxes = [(i, x + offset if i == index else x, y, w, h) for i, x, y, w, h in scene["actors"]]
+        paths = list(scene["paths"])
+        for i, link in enumerate(model["links"]):
+            if link["actor"] == index:
+                lane = paths[i][0][0]
+                # The last point is the port on the use case and must stay attached.
+                moving = next((k for k, point in enumerate(paths[i][:-1]) if abs(point[0] - lane) > 1e-6),
+                              len(paths[i]) - 1)
+                paths[i] = [(x + offset, y) if k < moving else (x, y) for k, (x, y) in enumerate(paths[i])]
+        return dict(scene, actors=boxes, paths=paths, dep_paths=[dict(dep) for dep in scene["dep_paths"]])
+
+    for _ in scene["actors"]:
+        blocked = [(index, link["actor"])
+                   for index, *box in scene["actors"] for link, path in zip(model["links"], scene["paths"])
+                   if link["actor"] != index
+                   and any(er._line_hits_shape(line, (*box, "e", index)) for line in er._path_segments(path))]
+        if not blocked:
+            break
+        best, best_rank = None, _finish_usecase_scene(model, scene)
+        for index, owner in blocked:
+            for actor, steps in ((index, (0.25, 0.5, 0.75, 1.0, -0.25, -0.5)), (owner, (0.5, 0.8, 1.1, 1.4))):
+                x, w = next((x, w) for i, x, _, w, _ in scene["actors"] if i == actor)
+                outward = -1 if x < left else 1
+                for step in steps:
+                    near = x + outward * step - outward * w / 2
+                    if near > left - 0.3 if outward < 0 else near < left + width + 0.3:
+                        continue
+                    trial = shifted(actor, outward * step)
+                    rank = _finish_usecase_scene(model, trial)
+                    if rank < best_rank:
+                        best, best_rank = trial, rank
+        if best is None:
+            break
+        scene = best
+    return scene
+
+
+def usecase_needs_crossings(model):
+    """True only when the graph itself is non-planar, so no layout can avoid a crossing."""
+    graph = nx.Graph()
+    graph.add_edges_from((("actor", link["actor"]), ("case", link["use_case"])) for link in model["links"])
+    graph.add_edges_from((("case", dep["from"]), ("case", dep["to"])) for dep in model["dependencies"])
+    return not nx.check_planarity(graph)[0]
+
+
+def _clean_usecase_crossings(model, scene):
+    """Count crossings that stay readable; None when any line conflict is not a plain crossing.
+
+    Coincident, touching, nearly parallel or self-crossing lines remain errors: a reader
+    cannot tell which node they belong to, whereas a crossing at a clear angle is unambiguous.
+    """
+    routes = [er._path_segments(path) for path in
+              [*scene["paths"], *(dep["points"] for dep in scene["dep_paths"])]]
+    if any(er._route_crosses_itself(lines) for lines in routes):
+        return None
+    links = len(model["links"])
+    crossings = 0
+    for i, first in enumerate(routes):
+        for j, second in enumerate(routes[:i]):
+            if i < links and j < links and model["links"][i]["actor"] == model["links"][j]["actor"]:
+                if er._routes_conflict(first, second):
+                    return None
+                continue
+            if _near_dependency(first, second) or _near_dependency(second, first):
+                return None
+            if not er._routes_conflict(first, second):
+                continue
+            if (any(er._waypoint_near_line(a[2:], b) for a in first[:-1] for b in second)
+                    or any(er._waypoint_near_line(b[2:], a) for b in second[:-1] for a in first)):
+                return None
+            for a in first:
+                for b in second:
+                    if not er._path_crosses(a, b):
+                        continue
+                    ax, ay, bx, by = a[2] - a[0], a[3] - a[1], b[2] - b[0], b[3] - b[1]
+                    if (not er._seg_cross(a, b)
+                            or abs(ax * by - ay * bx) < 0.17 * math.hypot(ax, ay) * math.hypot(bx, by)):
+                        return None
+                    crossings += 1
+    return crossings
+
+
+def _accept_unavoidable_crossings(model, scene):
+    """Mark a scene whose only remaining conflicts are clean crossings in a non-planar graph."""
+    scene.pop("unavoidableCrossings", None)
+    quality = scene["useCaseQuality"]
+    if (not quality["lineConflicts"] or quality["overlaps"] or quality["boxHits"] or quality["labelConflicts"]
+            or not usecase_needs_crossings(model)):
+        return False
+    crossings = _clean_usecase_crossings(model, scene)
+    if not crossings:
+        return False
+    scene["unavoidableCrossings"] = crossings
+    return True
+
+
+def _layout_crossing_usecase(model):
+    """Straight-line layout for non-planar graphs; None when a hard conflict remains."""
+    sizes = [_use_case_size(case["name"]) for case in model["use_cases"]]
+    actor_sizes = [_actor_size(actor["name"]) for actor in model["actors"]]
+    links = [(link["actor"], link["use_case"]) for link in model["links"]]
+    deps = [(dep["from"], dep["to"]) for dep in model["dependencies"]]
+    for seed, spacing in enumerate((0.45, 0.65, 0.9)):
+        if _layout_deadline_reached():
+            break
+        cases, actors = arrange(sizes, actor_sizes, links, deps, seed=seed, spacing=spacing,
+                                deadline=_USECASE_DEADLINE.get())
+        positions = {case["name"]: point for case, point in zip(model["use_cases"], cases)}
+        positions.update((actor["name"], point) for actor, point in zip(model["actors"], actors))
+        scene = _usecase_candidate(model, positions, route=False)
+        _finish_usecase_scene(model, scene, short_labels_first=True)
+        if _accept_unavoidable_crossings(model, scene):
+            return scene
+    return None
+
+
 def _finish_usecase_scene(model, scene, label_positions=None, *, short_labels_first=False):
     system_x0, system_y0, system_w, system_h = scene["system"]
     actor_boxes, uc_boxes, paths, dep_paths = (scene[key] for key in ("actors", "use_cases", "paths", "dep_paths"))
@@ -769,6 +895,18 @@ def _finish_usecase_scene(model, scene, label_positions=None, *, short_labels_fi
                for lines, link in zip(actor_routes, model["links"]))
     hits += sum(er._route_box_hits(lines, shapes, shapes[rel["from"]], shapes[rel["to"]], exact=True)
                 for lines, rel in zip(dependency_routes, model["dependencies"]))
+    # Actors are drawn nodes too: stacked actors or a line through another actor
+    # hide information even when every use-case ellipse is clear.
+    actor_shapes = [(*box, "e", index) for index, *box in actor_boxes]
+    overlaps += sum(er.boxes_overlap(box, other, gap=0.04)
+                    for i, box in enumerate(actor_shapes) for other in [*shapes, *actor_shapes[:i]])
+    actor_hits = 0
+    for i, lines in enumerate(routes):
+        own = model["links"][i]["actor"] if i < len(actor_routes) else None
+        actor_hits += sum(any(er._line_hits_shape(line, box) for line in lines)
+                          for box in actor_shapes if box[-1] != own)
+    hits += actor_hits
+    scene["actorHits"] = actor_hits
     conflicts = sum(er._route_crosses_itself(lines) for lines in routes)
     conflicts += sum(er._routes_conflict(lines, other) for i, lines in enumerate(routes) for other in routes[:i])
     conflicts += sum(_near_dependency(lines, dependency) and not er._routes_conflict(lines, dependency)
@@ -779,7 +917,7 @@ def _finish_usecase_scene(model, scene, label_positions=None, *, short_labels_fi
         for i, point in (label_positions or {}).items()
     }
     labels = []
-    label_obstacles = shapes + [(*box, "e", index) for index, *box in actor_boxes]
+    label_obstacles = shapes + actor_shapes
     for label in pinned_labels.values():
         if _dependency_label_score(label, occupied, label_obstacles, labels):
             raise SpecError("标签与图形、连线或其他标签重叠，请拖到附近空白处")
@@ -876,6 +1014,12 @@ def _usecase_actor_partitions(actors, participation):
 def _layout_usecase_candidate_search(model, positions=None):
     baseline = _usecase_candidate(model, positions)
     if positions:
+        if usecase_needs_crossings(model):
+            # Detours cannot remove every crossing here, but can make lines ambiguous.
+            straight = _usecase_candidate(model, positions, route=False)
+            _finish_usecase_scene(model, straight, short_labels_first=True)
+            if _accept_unavoidable_crossings(model, straight):
+                return straight
         routed = _route_usecase_dependencies(baseline, model)
         return routed if _finish_usecase_scene(model, routed) < _finish_usecase_scene(model, baseline) else baseline
 
@@ -934,7 +1078,7 @@ def _layout_usecase_candidate_search(model, positions=None):
                 extra_options.extend({"order": related, "columns": columns, "group_actors": True} for columns in (2, 3))
                 for right in partitions[-1:] + alternative_partitions:
                     extra_options.append({"order": related, "group_actors": True, "right_actors": right, "actor_gap": 1.85})
-    candidates, extra_candidates = [], []
+    candidates, extra_candidates, passable = [], [], []
     best = baseline
     best_rank = _finish_usecase_scene(model, best)
     for choices, scored in ((options, candidates), (extra_options, extra_candidates)):
@@ -944,6 +1088,10 @@ def _layout_usecase_candidate_search(model, positions=None):
             trial = _usecase_candidate(model, route=False, **option)
             rank = _finish_usecase_scene(model, trial)
             scored.append((rank, option))
+            # An actor standing in a lane can step aside later, so it must not
+            # exclude an otherwise better option from the routed finalists.
+            if trial["actorHits"]:
+                passable.append(((rank[0], rank[1] - trial["actorHits"], *rank[2:]), option))
             if rank < best_rank:
                 best, best_rank = trial, rank
     if any(best_rank[:5]):
@@ -953,6 +1101,8 @@ def _layout_usecase_candidate_search(model, positions=None):
             best, best_rank = routed_baseline, rank
         shortlisted = sorted(candidates, key=lambda candidate: candidate[0])[:2]
         shortlisted += sorted(extra_candidates, key=lambda candidate: candidate[0])[:2]
+        shortlisted += [item for item in sorted(passable, key=lambda candidate: candidate[0])[:1]
+                        if all(item[1] is not option for _, option in shortlisted)]
         for _, option in shortlisted:
             if _layout_deadline_reached():
                 break
@@ -961,6 +1111,12 @@ def _layout_usecase_candidate_search(model, positions=None):
             rank = _finish_usecase_scene(model, trial)
             if rank < best_rank:
                 best, best_rank = trial, rank
+            # Clear except for an actor standing in the lane: judge it after the actor moves.
+            if trial["actorHits"] and not rank[0] and rank[1] == trial["actorHits"] and not rank[2]:
+                aside = _step_actors_aside(model, trial)
+                rank = _finish_usecase_scene(model, aside)
+                if rank < best_rank:
+                    best, best_rank = aside, rank
         if any(best_rank[1:3]):
             refined = _refine_usecase_routes(best, model)
             rank = _finish_usecase_scene(model, refined)
@@ -1363,17 +1519,19 @@ def _layout_usecase_impl(model, positions=None):
     initial_budget = _USECASE_DEADLINE.set(max(time.monotonic(), _USECASE_DEADLINE.get() -
                                              (6.0 if USECASE_SAFE_COMPRESSION else 0.0)))
     try:
-        scene = _compact_usecase_scene(ordered, _layout_automatic_usecase(ordered))
+        accepted = _layout_crossing_usecase(ordered) if usecase_needs_crossings(ordered) else None
+        scene = accepted or _compact_usecase_scene(ordered, _layout_automatic_usecase(ordered))
     finally:
         _USECASE_DEADLINE.reset(initial_budget)
-    scene = _finalize_automatic_usecase(ordered, scene)
+    if not accepted:
+        scene = _finalize_automatic_usecase(ordered, scene)
     # The editor and pinned dependency labels address records in their original order.
     scene["actors"] = sorted((actor_order[i], *box) for i, *box in scene["actors"])
     for key, order in (("use_cases", case_order), ("paths", link_order), ("dep_paths", dep_order)):
         values = scene[key].copy()
         for i, original in enumerate(order):
             scene[key][original] = values[i]
-    if not _USECASE_REPAIRING.get() and any(scene.get("useCaseQuality", {}).values()):
+    if not accepted and not _USECASE_REPAIRING.get() and any(scene.get("useCaseQuality", {}).values()):
         marker = _USECASE_REPAIRING.set(True)
         try:
             scene = _repair_usecase_layout(model, scene)
@@ -2052,9 +2210,15 @@ def _choose_dependency_label(kind, path, occupied, shapes, placed, *, wider=Fals
         nx, ny = -dy / length, dx / length
         clearance = (abs(nx) * width + abs(ny) * height) / 2
         candidates.append((x0, y0, dx, dy, nx, ny, clearance))
-    for gap in ((0.045, 0.12, 0.24, 0.40, 0.56, 0.72) if wider else (0.045, 0.12, 0.24, 0.40)):
+    gaps = (0.045, 0.12, 0.24, 0.40, 0.56, 0.72) if wider else (0.045, 0.12, 0.24, 0.40)
+    searches = [(gap, fractions) for gap in gaps]
+    if wider:
+        # Crowded diagrams may only have a narrow opening between the usual stops.
+        fine = tuple(step / 40 for step in range(3, 38))
+        searches += [(gap, fine) for gap in (0.045, 0.08, 0.12, 0.18, 0.24)]
+    for gap, stops in searches:
         for x0, y0, dx, dy, nx, ny, clearance in candidates:
-            for fraction in fractions:
+            for fraction in stops:
                 for offset in (-clearance - gap, clearance + gap):
                     box = (x0 + dx * fraction + nx * offset, y0 + dy * fraction + ny * offset, width, height)
                     score = _dependency_label_score(box, occupied, shapes, placed)
@@ -2182,6 +2346,7 @@ def draw_usecase(model, scene, out, image_format="png", canvas_ratio=None):
         "height": Hd,
         "contentFrame": content_frame,
         "useCaseQuality": scene["useCaseQuality"],
+        "unavoidableCrossings": scene.get("unavoidableCrossings", 0),
         "entities": entities,
         "dependencyLabels": [
             {"index": index, "name": f"«{dep['kind']}»", "x": x, "y": y, "width": w, "height": h}
@@ -2222,8 +2387,9 @@ def render_usecase_spec(model, output_dir=None, *, image_format="png", font=None
             os.makedirs(output_dir, exist_ok=True)
         scene = layout_usecase(model, positions=positions)
         if label_positions:
-            _finish_usecase_scene(model, scene, label_positions)
-        if any(scene['useCaseQuality'].values()):
+            _finish_usecase_scene(model, scene, label_positions,
+                                  short_labels_first=usecase_needs_crossings(model))
+        if any(scene['useCaseQuality'].values()) and not _accept_unavoidable_crossings(model, scene):
             error = SpecError('当前布局仍有连线或标注冲突，请调整规格、位置或重新排版；未输出冲突图片')
             error.layout_quality = dict(scene['useCaseQuality'])
             raise error

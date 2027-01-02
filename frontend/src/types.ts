@@ -188,6 +188,8 @@ export interface DiagramLayout extends ImageFrame {
   /** 时序图消息行命中区；顺序由规格编辑器调整，不随拖拽微调改写 */
   messages?: DiagramLayout['relations']
   referenceCount?: number
+  /** 图本身非平面时保留的清晰交叉数；其他排版冲突仍会拒绝出图 */
+  unavoidableCrossings?: number
   useCaseQuality?: {
     overlaps: number
     boxHits: number

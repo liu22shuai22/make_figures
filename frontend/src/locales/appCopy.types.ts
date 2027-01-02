@@ -382,6 +382,8 @@ export type AppCopy = {
     tabsAria: string
     conflictDrag: string
     routedOk: string
+    crossingsUnavoidable: (n: number) => string
+    crossingsUnavoidableHint: string
     pendingRatio: string
     pendingFormat: string
     pendingEditLayout: string

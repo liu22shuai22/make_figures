@@ -347,7 +347,11 @@ export function useWorkbenchRender(args: Args) {
         )
         options?.signal?.throwIfAborted()
         if (commit && !commit()) return false
-        setLayoutFeedback((current) => ({ ...current, usecase: response.layoutQuality }))
+        // 已出图且只剩无法避免的交叉时，由预览徽标说明，不再按排版失败报错。
+        setLayoutFeedback((current) => ({
+          ...current,
+          usecase: response.layout?.unavoidableCrossings ? undefined : response.layoutQuality,
+        }))
         const nodes = [
           ...snapshot.actors.map(({ id, name }) => ({ id, name })),
           ...snapshot.useCases.map(({ id, name }) => ({ id, name })),

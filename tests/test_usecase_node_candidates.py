@@ -86,6 +86,65 @@ class NodeCandidateTests(unittest.TestCase):
         scene = uc.layout_usecase(uc.normalize_usecase_spec(raw))
         self.assertFalse(any(scene['useCaseQuality'].values()), scene['useCaseQuality'])
 
+    def fixture(self, name):
+        er.init_font(None)
+        return uc.normalize_usecase_spec(next(raw for _, key, raw in fixtures() if key == name))
+
+    def test_stacked_actors_and_lines_through_actors_are_conflicts(self):
+        er.init_font(None)
+        model = uc.normalize_usecase_spec({'actors': ['甲', '乙'], 'useCases': ['借书', '还书'],
+            'links': [{'actor': '甲', 'useCase': '借书'}, {'actor': '乙', 'useCase': '还书'}], 'dependencies': []})
+
+        def quality(first, second):
+            scene = uc._usecase_candidate(
+                model, {'甲': first, '乙': second, '借书': (0, 0), '还书': (0, 3)}, route=False)
+            uc._finish_usecase_scene(model, scene)
+            return scene['useCaseQuality']
+
+        self.assertEqual(quality((-4, 1), (-4, 1))['overlaps'], 1)
+        self.assertGreaterEqual(quality((-6, 0), (-3, 0))['boxHits'], 1)
+        self.assertFalse(any(quality((-4, 0), (-4, 3)).values()))
+
+    def test_hotel_routes_around_the_actor_without_any_conflict(self):
+        model = self.fixture('hotel-shared-cases')
+        self.assertFalse(uc.usecase_needs_crossings(model))
+        scene = uc.layout_usecase(model)
+        self.assertFalse(any(scene['useCaseQuality'].values()), scene['useCaseQuality'])
+        self.assertNotIn('unavoidableCrossings', scene)
+
+    def test_nonplanar_graphs_render_with_only_clean_crossings(self):
+        for name, limit in (('shared-nonplanar', 3), ('dense-shared-24-cases', 75)):
+            with self.subTest(name=name):
+                model = self.fixture(name)
+                self.assertTrue(uc.usecase_needs_crossings(model))
+                scene = uc.layout_usecase(model)
+                quality = scene['useCaseQuality']
+                self.assertEqual((quality['overlaps'], quality['boxHits'], quality['labelConflicts']), (0, 0, 0))
+                self.assertTrue(0 < scene['unavoidableCrossings'] <= limit, scene['unavoidableCrossings'])
+                sx, _, sw, _ = scene['system']
+                self.assertTrue(all(x < sx or x > sx + sw for _, x, *_ in scene['actors']))
+                # Dragging starts from these positions and must keep producing an image.
+                positions = uc._usecase_positions_from_scene(model, scene)
+                layout = uc.render_usecase_spec(model, positions=positions)[0]['layout']
+                self.assertEqual(layout['unavoidableCrossings'], scene['unavoidableCrossings'])
+
+    def test_planar_or_ambiguous_conflicts_are_still_refused(self):
+        er.init_font(None)
+        planar = uc.normalize_usecase_spec({'actors': ['甲', '乙'], 'useCases': ['借书', '还书'],
+            'links': [{'actor': '甲', 'useCase': '还书'}, {'actor': '乙', 'useCase': '借书'}], 'dependencies': []})
+        crossed = {'甲': (-4, 0), '乙': (-4, 3), '借书': (0, 0), '还书': (0, 3)}
+        with patch.object(uc, '_route_usecase_paths', lambda paths, *args, **kwargs: list(paths)):
+            with self.assertRaises(er.SpecError):
+                uc.render_usecase_spec(planar, positions=crossed)
+        model = self.fixture('shared-nonplanar')
+        scene = uc.layout_usecase(model)
+        stacked = uc._usecase_positions_from_scene(model, scene)
+        names = [actor['name'] for actor in model['actors']]
+        stacked[names[0]] = stacked[names[1]]
+        with self.assertRaises(er.SpecError) as caught:
+            uc.render_usecase_spec(model, positions=stacked)
+        self.assertGreater(caught.exception.layout_quality['overlaps'], 0)
+
 
 if __name__ == '__main__':
     unittest.main()

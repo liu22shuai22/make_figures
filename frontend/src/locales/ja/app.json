@@ -381,6 +381,8 @@
     "tabsAria": "プレビューのタブ",
     "conflictDrag": "レイアウト衝突 · ドラッグで調整",
     "routedOk": "配線を確認済み",
+    "crossingsUnavoidable": "避けられない交差 {n} 件",
+    "crossingsUnavoidableHint": "この関係はどのように配置しても線が交差します。図形の重なり、図形を貫く線、ラベルの隠れはありません。交差を減らすには、依存関係を減らすか図を2枚に分けてください。",
     "pendingRatio": "キャンバス比率が未適用",
     "pendingFormat": "画像形式が未更新",
     "pendingEditLayout": "編集済み · レイアウト待ち",

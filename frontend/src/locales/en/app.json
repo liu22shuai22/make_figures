@@ -381,6 +381,8 @@
     "tabsAria": "Preview tabs",
     "conflictDrag": "Layout conflicts · drag to tweak",
     "routedOk": "Routing checked",
+    "crossingsUnavoidable": "{n} unavoidable crossing(s)",
+    "crossingsUnavoidableHint": "These relations cross in any arrangement. Nothing overlaps, runs through a shape or hides a label; to reduce crossings, remove dependencies or split the diagram in two.",
     "pendingRatio": "Canvas ratio pending",
     "pendingFormat": "Image format pending",
     "pendingEditLayout": "Edited · layout pending",

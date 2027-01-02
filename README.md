@@ -271,7 +271,7 @@ Aspect / reinsert / reference leaves / unseen set: [E-R auto-layout follow-ups](
 Only create the E-R baseline with `python -X utf8 benchmark_er.py` (writes `benchmarks/er_baseline.json`); everyday regression uses the compare commands above and keeps the original baseline.  
 E-R layout JSON round-trip: `node frontend/scripts/check-er-layout-roundtrip.cjs`.
 
-Web / E-R tiered budgets, conflict re-search, and use-case conflict render gates: [Stage-2 layout notes](docs/archive/layout-stage2.md) (`layout_budget.py` / `layout_quality.py`).
+Web / E-R tiered budgets, conflict re-search, and use-case conflict render gates: [Stage-2 layout notes](docs/archive/layout-stage2.md) (`layout_budget.py` / `layout_quality.py`). Use-case graphs proven non-planar are the one exception to the gate: they render with clean crossings only, reported as `layout.unavoidableCrossings`; overlaps, lines through shapes, hidden labels and ambiguous lines are still refused.
 
 Generate APIs add read-only `acceptance` (structure, explicit omissions, confirmations) without an extra model call; fields, optional semantic review, and bounds: [Spec acceptance](docs/spec-acceptance.md) (`spec_acceptance.py`).
 
@@ -294,6 +294,7 @@ Layout, acceptance, and **ER Motifs (stages 1–6)** are landed, with later auto
 ├── er_aspect.py           # Aspect candidates and branch experiments
 ├── er_skeleton.py         # Balanced-skeleton experiment (off by default)
 ├── usecase_generator.py   # Use-case generation and layout
+├── usecase_anneal.py      # Straight-line layout for non-planar use-case graphs
 ├── sequence_generator.py  # Sequence generation and layout
 ├── flow_generator.py      # Flowchart generation from text
 ├── layout_budget.py       # Web/E-R layout budget tiers

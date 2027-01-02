@@ -381,6 +381,8 @@
     "tabsAria": "预览切换",
     "conflictDrag": "仍有排版冲突 · 可拖拽微调",
     "routedOk": "走线已检查",
+    "crossingsUnavoidable": "{n} 处交叉无法避免",
+    "crossingsUnavoidableHint": "这些关系无论怎么摆放都会有连线交叉。图中没有重叠、穿框或标签遮挡；想减少交叉，可删减依赖或拆成两张图。",
     "pendingRatio": "待应用画布比例",
     "pendingFormat": "待更新图片格式",
     "pendingEditLayout": "有修改，待出图",

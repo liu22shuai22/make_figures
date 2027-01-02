@@ -922,6 +922,12 @@
         "string"
       ]
     ],
+    "preview/crossingsUnavoidable": [
+      [
+        "n",
+        "number"
+      ]
+    ],
     "preview/planarConflicts": [
       [
         "n",

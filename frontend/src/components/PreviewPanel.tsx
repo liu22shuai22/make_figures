@@ -114,8 +114,9 @@ export default function PreviewPanel({
     : undefined
   const quality = layout?.quality
   const useCaseQuality = isUseCase ? layout?.useCaseQuality : undefined
+  const unavoidableCrossings = isUseCase ? layout?.unavoidableCrossings ?? 0 : 0
   const useCaseConflicts =
-    useCaseQuality &&
+    useCaseQuality && !unavoidableCrossings &&
     useCaseQuality.overlaps + useCaseQuality.boxHits + useCaseQuality.lineConflicts + useCaseQuality.labelConflicts > 0
   const knownClean = (value: typeof useCaseQuality) => !!value &&
     [value.overlaps, value.boxHits, value.lineConflicts, value.labelConflicts].every(n => typeof n === 'number' && Number.isFinite(n) && n === 0)
@@ -186,11 +187,13 @@ export default function PreviewPanel({
         <div className="preview-actions">
           {useCaseQuality && (
             <span
-              className={`badge ${useCaseConflicts ? 'badge-warn' : 'badge-quiet'}`}
+              className={`badge ${useCaseConflicts || unavoidableCrossings ? 'badge-warn' : 'badge-quiet'}`}
               data-testid="usecase-layout-quality"
-              title={`line ${useCaseQuality.lineConflicts} · box ${useCaseQuality.boxHits} · overlap ${useCaseQuality.overlaps} · label ${useCaseQuality.labelConflicts}`}
+              title={unavoidableCrossings
+                ? p.crossingsUnavoidableHint
+                : `line ${useCaseQuality.lineConflicts} · box ${useCaseQuality.boxHits} · overlap ${useCaseQuality.overlaps} · label ${useCaseQuality.labelConflicts}`}
             >
-              {useCaseConflicts ? p.conflictDrag : knownClean(useCaseQuality) ? p.routedOk : (app.previewPanel.layoutQualityUnknown)}
+              {unavoidableCrossings ? p.crossingsUnavoidable(unavoidableCrossings) : useCaseConflicts ? p.conflictDrag : knownClean(useCaseQuality) ? p.routedOk : (app.previewPanel.layoutQualityUnknown)}
             </span>
           )}
           {activeKey === 'overview' && quality && (
