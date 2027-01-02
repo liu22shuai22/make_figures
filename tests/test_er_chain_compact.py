@@ -30,3 +30,24 @@ class ChainCompactTests(unittest.TestCase):
         self.assertEqual([b[2:] for b in fitted['boxes']], [b[2:] for b in stretched['boxes']])
         self.assertEqual(len(fitted['paths']), len(stretched['paths']))
         self.assertIs(compact_chain_nodes(display, stretched, 0), stretched)
+
+    def test_long_reference_chain_folds_instead_of_staying_a_strip(self):
+        import json
+        from pathlib import Path
+        raw = json.loads(Path('benchmarks/unseen/new-20-911.json').read_text(encoding='utf-8'))
+        model = er.normalize_spec(raw)
+        model, scene = er.layout_overview(model, parallel=False, render_deadline=time.monotonic() + 20)
+        x0, x1, y0, y1 = er._diagram_extents(scene['boxes'], scene['paths'], scene['labels'], 0.08)
+        width, height = x1 - x0, y1 - y0
+        canvas_w, canvas_h, _ = er._canvas_dimensions(width, height, 'png', (4, 3))
+        self.assertLess(canvas_w, 24)
+        self.assertLess(canvas_w * canvas_h, 30 * 22.5 * 0.7)
+        self.assertGreater(height, 8)
+        quality = scene['quality']
+        self.assertFalse(any(quality[key] for key in ('overlaps', 'boxHits', 'lineConflicts', 'labelConflicts')))
+        display = scene.get('display_model', model)
+        self.assertEqual(sum('reference_to' in entity for entity in display['ents']), 12)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -3573,6 +3573,134 @@ def _radial_forest_positions(trees, roots, widths, spacing, aspect, layer, phase
     return positions
 
 
+def _snake_forest_scene(model, connections, page_width, deadline):
+    """Fold a deep reference forest into rows so a long chain does not become a thin strip.
+
+    The longest path is the backbone. Side branches hang outward from their row, and each
+    row is only as tall as those branches need. A candidate is kept only when it is clear.
+    """
+    import networkx as nx
+
+    embedding, _ = overview_topology(model)
+    if embedding is None:
+        return None
+    forest = nx.Graph(embedding)
+    if forest.number_of_nodes() < 12 or not nx.is_forest(forest):
+        return None
+    widths = {("e", i): width for i, width in enumerate(model["ent_w"])}
+    widths.update({("d", k): width for k, width in enumerate(model["rel_w"])})
+    widths.update({("a", k, i): width for k, attrs in enumerate(model["attr_w"]) for i, width in enumerate(attrs)})
+    heights = {node: (EH if node[0] == "e" else DH if node[0] == "d" else AH) for node in forest}
+    if any(node not in widths for node in forest):
+        return None
+
+    def diameter_path(tree):
+        start = next(iter(tree))
+        far = nx.single_source_shortest_path_length(tree, start)
+        left = max(far, key=far.get)
+        far = nx.single_source_shortest_path_length(tree, left)
+        right = max(far, key=far.get)
+        return nx.shortest_path(tree, left, right)
+
+    gap = 0.32
+    best, best_rank = None, None
+    for component in nx.connected_components(forest):
+        tree = forest.subgraph(component)
+        if len(diameter_path(tree)) < 16:
+            continue
+        path = diameter_path(tree)
+        children = {node: [] for node in tree}
+        seen = set(path)
+        queue = list(path)
+        while queue:
+            node = queue.pop(0)
+            for other in sorted(tree[node], key=str):
+                if other not in seen:
+                    seen.add(other)
+                    children[node].append(other)
+                    queue.append(other)
+
+        def extent(node):
+            kids = children[node]
+            if not kids:
+                return widths[node], heights[node]
+            width = sum(extent(kid)[0] for kid in kids) + gap * (len(kids) - 1)
+            height = heights[node] + 0.55 + max(extent(kid)[1] for kid in kids)
+            return max(widths[node], width), height
+
+        for row_width in (14.0, 16.0, 18.0, 21.0, 24.0):
+            if time.monotonic() >= deadline:
+                return best
+            rows, current, used = [], [], 0.0
+            for node in path:
+                width = max(widths[node], extent(node)[0])
+                if current and used + gap + width > row_width:
+                    rows.append(current)
+                    current, used = [], 0.0
+                current.append((node, width))
+                used += (gap if len(current) > 1 else 0) + width
+            if current:
+                rows.append(current)
+            if len(rows) < 2:
+                continue
+            positions = {}
+
+            def place(node, cx, top, direction):
+                positions[node] = (cx, top + direction * heights[node] / 2)
+                kids = children[node]
+                if not kids:
+                    return
+                total = sum(extent(kid)[0] for kid in kids) + gap * (len(kids) - 1)
+                x = cx - total / 2
+                child_top = top + direction * (heights[node] + 0.55)
+                for kid in kids:
+                    kid_w, _ = extent(kid)
+                    place(kid, x + kid_w / 2, child_top, direction)
+                    x += kid_w + gap
+
+            y = 0.0
+            for index, row in enumerate(rows):
+                direction = 1 if index % 2 == 0 else -1
+                row_h = max(extent(node)[1] for node, _ in row)
+                half = max(heights[node] for node, _ in row) / 2
+                base = y + half if direction > 0 else y + row_h - half
+                x = 0.0
+                for node, width in row:
+                    cx = x + width / 2 if direction > 0 else row_width - x - width / 2
+                    positions[node] = (cx, base)
+                    kids = children[node]
+                    if kids:
+                        total = sum(extent(kid)[0] for kid in kids) + gap * (len(kids) - 1)
+                        xx = cx - total / 2
+                        child_top = base + direction * (heights[node] / 2 + 0.55)
+                        for kid in kids:
+                            kid_w, _ = extent(kid)
+                            place(kid, xx + kid_w / 2, child_top, direction)
+                            xx += kid_w + gap
+                    x += width + gap
+                y += row_h + 0.45
+            if any(node not in positions for node in forest):
+                continue
+            scene = _planar_scene(model, positions, connections)
+            if not _clear_planar_geometry(scene):
+                scene["paths"] = route_overview(scene)
+                if not _clear_planar_geometry(scene):
+                    continue
+            scene["labels"] = layout_cardinality_labels(model, scene, scene["paths"])
+            if _cardinality_conflicts(scene["boxes"], scene["paths"], scene["labels"]):
+                alternative = layout_cardinality_labels(model, scene, scene["paths"], reverse=True)
+                if _cardinality_conflicts(scene["boxes"], scene["paths"], alternative):
+                    continue
+                scene["labels"] = alternative
+            score = _planar_readability(scene, page_width)
+            if score is None:
+                continue
+            rank = _overview_candidate_rank(score)
+            if best_rank is None or rank < best_rank:
+                best, best_rank = scene, rank
+    return best
+
+
 def _connected_overview_fallback(model, page_width, deadline, *, tree_mode='input'):
     """保留每个连通分量的生成树，仅将成环的端点改接同名叶节点。"""
     import networkx as nx
@@ -3705,6 +3833,23 @@ def _connected_overview_fallback(model, page_width, deadline, *, tree_mode='inpu
     return None
 
 
+
+def _prefer_snake_forest(scene, page_width, deadline):
+    """Replace a long reference strip when a folded forest is clearer and still conflict-free."""
+    visual = scene.get("display_model")
+    if visual is None or not _needs_compaction(_planar_readability(scene, page_width)):
+        return scene
+    _, connections = overview_topology(visual)
+    folded = _snake_forest_scene(visual, connections, page_width, deadline)
+    if folded is None:
+        return scene
+    before, after = _planar_readability(scene, page_width), _planar_readability(folded, page_width)
+    if after is None or (before is not None and _overview_candidate_rank(after) >= _overview_candidate_rank(before)):
+        return scene
+    quality = dict(planar=True, overlaps=0, boxHits=0, lineConflicts=0, labelConflicts=0)
+    return dict(folded, display_model=visual, quality=quality)
+
+
 def _verify_overview(model, scene, page_width, *, try_planar, render_deadline=math.inf, topology=None,
                      relation_positions=None):
     manual_error = ("当前位置无法保持图形和连线清晰，请把联系菱形移到空白处或恢复自动排版"
@@ -3721,11 +3866,19 @@ def _verify_overview(model, scene, page_width, *, try_planar, render_deadline=ma
             if try_planar:
                 connected = _connected_overview_fallback(model, page_width, min(squeeze_deadline, time.monotonic() + 3))
                 if connected is not None:
-                    return connected
+                    return _prefer_snake_forest(connected, page_width, min(time.monotonic() + 1.6, squeeze_deadline))
             message = ("当前规格在排版时间内未找到可验证的零交叉方案，请缩小业务范围后重试"
                        if try_planar else _with_font_hint(manual_error))
             raise SpecError(message)
         visual, scene = referenced
+        if try_planar and _needs_compaction(_planar_readability(scene, page_width)):
+            _, visual_connections = overview_topology(visual)
+            folded = _snake_forest_scene(visual, visual_connections, page_width,
+                                         min(time.monotonic() + 1.6, render_deadline))
+            if folded is not None:
+                before, after = _planar_readability(scene, page_width), _planar_readability(folded, page_width)
+                if after is not None and (before is None or _overview_candidate_rank(after) < _overview_candidate_rank(before)):
+                    scene = folded
         if try_planar and _needs_compaction(_planar_readability(scene, page_width)) and "positions" in scene:
             _, visual_connections = overview_topology(visual)
             scene = _pack_pivot_groups(visual, scene, visual_connections, page_width,
@@ -3799,7 +3952,7 @@ def _verify_overview(model, scene, page_width, *, try_planar, render_deadline=ma
         if try_planar:
             connected = _connected_overview_fallback(model, page_width, min(squeeze_deadline, time.monotonic() + 3))
             if connected is not None:
-                return connected
+                return _prefer_snake_forest(connected, page_width, min(time.monotonic() + 1.6, squeeze_deadline))
         message = ("当前规格在排版时间内未找到可验证的零交叉方案，请缩小业务范围后重试"
                    if try_planar else _with_font_hint(manual_error))
         error = SpecError(message)
